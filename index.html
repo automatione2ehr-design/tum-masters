@@ -225,8 +225,9 @@ window.SITE = {
   fee: 1000,
   durationMins: 45,
 
-  // Payments (Razorpay) — use ONE of these:
-  razorpayButtonId: "",            // Payment Button id, e.g. "pl_ABC123xyz" (embedded button)
+  // Payments (Razorpay): the Payment Button embed is placed directly in the
+  // pricing card below (search for "payment_button_id"). razorpayPageUrl is
+  // only used as a fallback if that embed is removed.
   razorpayPageUrl: "",             // Payment Page link, e.g. "https://rzp.io/l/tum-consult"
 
   // Scheduling — shown as "pick a slot" link (set your Razorpay success redirect to this too)
@@ -365,7 +366,11 @@ window.SITE = {
         <li>Answers on SOP, APS, documents &amp; visa</li>
         <li>Short written summary of next steps after the call</li>
       </ul>
-      <div class="pay-box" id="payBox"></div>
+      <div class="pay-box" id="payBox">
+        <!-- Razorpay Payment Button (exact embed code from the Razorpay Dashboard).
+             To change buttons, replace the payment_button_id below. -->
+        <form><script src="https://checkout.razorpay.com/v1/payment-button.js" data-payment_button_id="pl_U5rMUfNTQiROYR" async> </script> </form>
+      </div>
       <p class="fine">Payments secured by Razorpay · UPI, cards, netbanking, wallets</p>
     </div>
   </div>
@@ -460,15 +465,7 @@ window.SITE = {
 
   // Payment
   const box = document.getElementById("payBox");
-  if (S.razorpayButtonId) {
-    const form = document.createElement("form");
-    const sc = document.createElement("script");
-    sc.src = "https://checkout.razorpay.com/v1/payment-button.js";
-    sc.async = true;
-    sc.dataset.payment_button_id = S.razorpayButtonId;
-    form.appendChild(sc);
-    box.appendChild(form);
-  } else {
+  if (!box.querySelector("form")) {
     const a = document.createElement("a");
     a.className = "btn btn-primary";
     a.textContent = `Pay ₹${fields.fee} & book`;

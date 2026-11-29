@@ -14,11 +14,8 @@ GitHub Pages only serves static files, so use a Razorpay option that needs **no 
 1. Razorpay Dashboard → **Payment Pages** (or **Payment Button**) → Create.
 2. Amount: ₹1,000 (fixed). Add custom fields: Name, Email, WhatsApp number.
 3. Under **after payment**, set the redirect URL to your booking calendar link (step 3).
-4. Paste the result into `index.html`:
-   - Payment Button → `razorpayButtonId: "pl_..."` (embeds the button on the page), **or**
-   - Payment Page → `razorpayPageUrl: "https://rzp.io/..."` (link-out button).
-
-Until one of these is set, the pay button sends visitors to your LinkedIn.
+4. The Payment Button embed code is already in `index.html` (search for `payment_button_id`). To switch buttons, replace that ID.
+   If you remove the embed, the page falls back to `razorpayPageUrl` (a Payment Page link) and, if that is also blank, to your LinkedIn.
 
 ## 3. Set up scheduling
 
