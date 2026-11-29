@@ -32,4 +32,20 @@ Only show that link after payment (via the Razorpay redirect). Every booking sho
 ## 4. Publish on GitHub Pages
 
 Repo → **Settings → Pages** → Source: *Deploy from a branch* → choose the branch holding `index.html`, folder `/ (root)` → Save.
-The site goes live at `https://<username>.github.io/tum-masters/` within a minute or two. You can add a custom domain on the same page.
+The site is served at **https://arpitkarwasara.in** (set by the `CNAME` file in this repo).
+
+### Custom domain DNS (at your domain registrar)
+
+| Type | Name / Host | Value |
+|---|---|---|
+| A | `@` | `185.199.108.153` |
+| A | `@` | `185.199.109.153` |
+| A | `@` | `185.199.110.153` |
+| A | `@` | `185.199.111.153` |
+| AAAA | `@` | `2606:50c0:8000::153` |
+| AAAA | `@` | `2606:50c0:8001::153` |
+| AAAA | `@` | `2606:50c0:8002::153` |
+| AAAA | `@` | `2606:50c0:8003::153` |
+| CNAME | `www` | `automatione2ehr-design.github.io` |
+
+Then in the repo: Settings → Pages → Custom domain = `arpitkarwasara.in` → Save, and tick **Enforce HTTPS** once it becomes available.
