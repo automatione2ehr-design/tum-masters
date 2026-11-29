@@ -12,7 +12,7 @@ window.SITE = {
 
   // Contact details: shown on the Contact page, footer and policies.
   // Razorpay's website review expects an email, a phone number and an address.
-  email: "",                       // e.g. "you@example.com"
+  email: "arpitkarwasara.personal@gmail.com",
   phone: "",                       // e.g. "+91 98xxx xxxxx" (also shown for the Grievance Officer)
   address: "",                     // postal address, lines separated by \n
                                    // e.g. "Flat 12, Example Road\nJaipur, Rajasthan 302001\nIndia"
