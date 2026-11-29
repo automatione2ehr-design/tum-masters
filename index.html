@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TUM Masters Guidance | Arpit Karwasara</title>
+<meta name="description" content="1:1 video consultation for Indian students applying to Master's programs at the Technical University of Munich (TUM), by a TUM postgraduate and IIT alumnus.">
+<meta property="og:title" content="TUM Masters Guidance with Arpit Karwasara">
+<meta property="og:description" content="Book a 1:1 video call with a TUM postgraduate and IIT alumnus. ₹1,000 per session.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f7f9fc;
+    --surface: #ffffff;
+    --text: #0f1b2d;
+    --muted: #55637a;
+    --line: #e3e8f0;
+    --tum: #0065bd;       /* TUM blue */
+    --tum-dark: #004a8a;
+    --accent: #f28c1b;    /* saffron accent */
+    --accent-soft: #fff3e6;
+    --blue-soft: #e8f1fb;
+    --radius: 16px;
+    --shadow: 0 10px 30px rgba(15, 27, 45, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1220;
+      --surface: #121b2e;
+      --text: #e8eef8;
+      --muted: #9aa8c0;
+      --line: #22304a;
+      --tum: #3b8fe0;
+      --tum-dark: #2a74c0;
+      --accent-soft: #2a1f12;
+      --blue-soft: #14243d;
+      --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--tum); }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+
+  /* Nav */
+  nav {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: blur(10px); border-bottom: 1px solid var(--line);
+  }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
+  .brand { font-weight: 800; letter-spacing: -.02em; text-decoration: none; color: var(--text); white-space: nowrap; }
+  .brand span { color: var(--tum); }
+  .links { display: flex; gap: 22px; align-items: center; }
+  .links a { color: var(--muted); text-decoration: none; font-weight: 500; font-size: 15px; }
+  .links a:hover { color: var(--text); }
+  @media (max-width: 760px) { .links a:not(.btn) { display: none; } }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; justify-content: center;
+    padding: 12px 22px; border-radius: 999px; font-weight: 600; font-size: 15px;
+    text-decoration: none; border: 0; cursor: pointer; transition: transform .15s, background .15s;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary { background: var(--tum); color: #fff !important; }
+  .btn-primary:hover { background: var(--tum-dark); }
+  .btn-ghost { background: var(--surface); color: var(--text) !important; border: 1px solid var(--line); }
+  .btn-sm { padding: 9px 16px; font-size: 14px; }
+
+  /* Hero */
+  .hero { padding: 72px 0 56px; }
+  .hero .wrap { display: grid; grid-template-columns: 1.3fr 1fr; gap: 48px; align-items: center; }
+  @media (max-width: 860px) { .hero .wrap { grid-template-columns: 1fr; } .hero { padding-top: 44px; } }
+  .eyebrow {
+    display: inline-block; background: var(--accent-soft); color: var(--accent);
+    font-weight: 600; font-size: 13px; padding: 6px 12px; border-radius: 999px; margin-bottom: 18px;
+  }
+  h1 { font-size: clamp(34px, 5vw, 54px); line-height: 1.08; letter-spacing: -.03em; margin: 0 0 18px; }
+  h1 em { font-style: normal; color: var(--tum); }
+  .lead { font-size: 18px; color: var(--muted); margin: 0 0 28px; max-width: 560px; }
+  .cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .creds { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 28px; }
+  .cred {
+    display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600;
+    background: var(--surface); border: 1px solid var(--line); padding: 8px 14px; border-radius: 10px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tum); }
+  .dot.orange { background: var(--accent); }
+
+  .profile {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 24px;
+    padding: 28px; box-shadow: var(--shadow); text-align: center;
+  }
+  .avatar {
+    width: 132px; height: 132px; border-radius: 50%; margin: 0 auto 16px; object-fit: cover;
+    background: linear-gradient(135deg, var(--tum), #00a3e0); color: #fff;
+    display: grid; place-items: center; font-size: 44px; font-weight: 800;
+    border: 4px solid var(--blue-soft);
+  }
+  .profile h3 { margin: 0; font-size: 22px; }
+  .profile .role { color: var(--muted); margin: 4px 0 18px; font-size: 15px; }
+  .edu { text-align: left; display: grid; gap: 10px; margin-bottom: 20px; }
+  .edu div { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 12px; background: var(--bg); }
+  .edu b { display: block; font-size: 15px; }
+  .edu small { color: var(--muted); font-size: 13px; }
+  .tag { flex: none; font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; color: #fff; background: var(--tum); }
+  .tag.iit { background: var(--accent); }
+  .li-btn { width: 100%; background: #0a66c2; color: #fff !important; }
+
+  /* Sections */
+  section { padding: 64px 0; }
+  .sec-head { max-width: 640px; margin-bottom: 36px; }
+  .sec-head h2 { font-size: clamp(26px, 3.5vw, 36px); letter-spacing: -.02em; margin: 0 0 10px; line-height: 1.15; }
+  .sec-head p { color: var(--muted); margin: 0; font-size: 17px; }
+  .alt { background: var(--surface); border-block: 1px solid var(--line); }
+
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px;
+  }
+  .alt .card { background: var(--bg); }
+  .card .ico {
+    width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--blue-soft); color: var(--tum); margin-bottom: 14px;
+  }
+  .card .ico svg { width: 22px; height: 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  .about { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
+  @media (max-width: 860px) { .about { grid-template-columns: 1fr; } }
+  .about p { color: var(--muted); font-size: 16.5px; }
+  .skills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .skills span { background: var(--blue-soft); color: var(--tum); font-weight: 600; font-size: 13.5px; padding: 6px 12px; border-radius: 999px; }
+  .timeline { display: grid; gap: 14px; }
+  .tl { border-left: 3px solid var(--tum); padding: 4px 0 4px 16px; }
+  .tl.iit { border-color: var(--accent); }
+  .tl b { display: block; }
+  .tl small { color: var(--muted); }
+
+  /* Steps */
+  .steps { counter-reset: s; }
+  .step { position: relative; padding-top: 52px; }
+  .step::before {
+    counter-increment: s; content: counter(s);
+    position: absolute; top: 18px; left: 22px; width: 30px; height: 30px; border-radius: 50%;
+    background: var(--tum); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 14px;
+  }
+  .step { padding-top: 60px; }
+
+  /* Pricing */
+  .price-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: center; }
+  @media (max-width: 860px) { .price-wrap { grid-template-columns: 1fr; } }
+  .price-card {
+    background: var(--surface); border: 2px solid var(--tum); border-radius: 24px; padding: 32px; box-shadow: var(--shadow);
+  }
+  .price { font-size: 52px; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+  .price small { font-size: 16px; color: var(--muted); font-weight: 500; letter-spacing: 0; }
+  .price-card ul { list-style: none; padding: 0; margin: 22px 0 26px; display: grid; gap: 10px; }
+  .price-card li { display: flex; gap: 10px; font-size: 15.5px; }
+  .price-card li::before { content: "✓"; color: var(--tum); font-weight: 800; }
+  .pay-box { display: grid; gap: 10px; }
+  .pay-box form { display: flex; justify-content: center; min-height: 0; }
+  .fine { font-size: 13px; color: var(--muted); text-align: center; margin: 4px 0 0; }
+
+  /* FAQ */
+  details {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-bottom: 10px;
+  }
+  .alt details { background: var(--bg); }
+  summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--tum); font-size: 20px; line-height: 1; }
+  details[open] summary::after { content: "–"; }
+  details p { color: var(--muted); margin: 10px 0 0; }
+
+  .final {
+    background: linear-gradient(135deg, var(--tum), #00559e); color: #fff; border-radius: 24px;
+    padding: 44px 32px; text-align: center;
+  }
+  .final h2 { margin: 0 0 10px; font-size: clamp(24px, 3.5vw, 34px); letter-spacing: -.02em; }
+  .final p { margin: 0 0 24px; opacity: .9; }
+  .final .btn { background: #fff; color: var(--tum-dark) !important; }
+
+  footer { padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!--
+  ============================================================
+  EDIT YOUR DETAILS HERE — everything on the page reads from this block.
+  Leave a field as "" to hide it / fall back to generic text.
+  ============================================================
+-->
+<script>
+window.SITE = {
+  name: "Arpit Karwasara",
+  linkedin: "https://www.linkedin.com/in/arpitkarwasara/",
+  email: "",                       // e.g. "you@example.com" (shown in footer)
+  photo: "",                       // e.g. "assets/arpit.jpg" — falls back to initials
+
+  // Education — fill in from your LinkedIn
+  tumProgram: "M.Sc. Informatics",  // e.g. "M.Sc. Informatics"
+  tumYears: "",                    // e.g. "2022 – 2025" (blank shows "Postgraduate · Munich, Germany")
+  iitCampus: "IIT Mandi",           // e.g. "IIT Roorkee"  (blank shows "Indian Institute of Technology")
+  iitDegree: "B.Tech, Computer Science & Engineering",
+  iitYears: "Class of 2018",
+  currentRole: "",                 // e.g. "Software Engineer at XYZ, Munich"
+
+  about: "I did my B.Tech in Computer Science & Engineering at IIT Mandi and then my M.Sc. in Informatics at the Technical University of Munich. At TUM I specialised in machine learning, computer vision and cloud & distributed systems. My Master's thesis was on a scalable architecture for serving protein language model embeddings, and I did an interdisciplinary project on anomaly detection for camera devices with ParkDepot GmbH, a Munich company. I went through every step myself: the TUM aptitude assessment, APS, the blocked account, the visa and finding a flat in Munich. In a focused 1:1 call I'll share what actually worked, what to avoid, and how to position your profile for TUM.",
+  skills: ["Machine Learning", "Deep Learning", "NLP", "Computer Vision", "Cloud Computing", "Distributed Systems", "Network Security", "German (A2)"],
+
+  // Consultation
+  fee: 1000,
+  durationMins: 45,
+
+  // Payments (Razorpay) — use ONE of these:
+  razorpayButtonId: "",            // Payment Button id, e.g. "pl_ABC123xyz" (embedded button)
+  razorpayPageUrl: "",             // Payment Page link, e.g. "https://rzp.io/l/tum-consult"
+
+  // Scheduling — shown as "pick a slot" link (set your Razorpay success redirect to this too)
+  bookingUrl: ""                   // e.g. "https://cal.com/arpit/tum-consult" or a Calendly link
+};
+</script>
+
+<nav>
+  <div class="wrap">
+    <a href="#" class="brand">TUM<span>Masters</span>.guide</a>
+    <div class="links">
+      <a href="#about">About</a>
+      <a href="#help">What we cover</a>
+      <a href="#how">How it works</a>
+      <a href="#faq">FAQ</a>
+      <a href="#book" class="btn btn-primary btn-sm">Book a call</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">🇮🇳 → 🇩🇪 For Indian students applying to TUM</span>
+      <h1>Get into <em>TUM</em> with guidance from someone who's done it.</h1>
+      <p class="lead">
+        A 1:1 video call with <b data-f="name"></b>, a TUM postgraduate and IIT alumnus.
+        Get honest feedback on your profile, a shortlist of programs, help with your SOP and documents,
+        and a clear plan from APS to visa.
+      </p>
+      <div class="cta-row">
+        <a href="#book" class="btn btn-primary"><span>Book consultation · ₹<span data-f="fee"></span></span></a>
+        <a data-href="linkedin" target="_blank" rel="noopener" class="btn btn-ghost">View LinkedIn ↗</a>
+      </div>
+      <div class="creds">
+        <div class="cred"><span class="dot"></span>TUM M.Sc. Informatics</div>
+        <div class="cred"><span class="dot orange"></span><span><span data-f="iitShort"></span> B.Tech</span></div>
+        <div class="cred"><span class="dot"></span><span><span data-f="durationMins"></span>-min video call</span></div>
+      </div>
+    </div>
+
+    <aside class="profile">
+      <div class="avatar" id="avatar"></div>
+      <h3 data-f="name"></h3>
+      <p class="role" data-f="roleLine"></p>
+      <div class="edu">
+        <div>
+          <span class="tag">TUM</span>
+          <span><b data-f="tumLine"></b><small data-f="tumYearsLine"></small></span>
+        </div>
+        <div>
+          <span class="tag iit">IIT</span>
+          <span><b data-f="iitLine"></b><small data-f="iitDegreeLine"></small></span>
+        </div>
+      </div>
+      <a data-href="linkedin" target="_blank" rel="noopener" class="btn li-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>
+        Connect on LinkedIn
+      </a>
+    </aside>
+  </div>
+</header>
+
+<section id="about" class="alt">
+  <div class="wrap about">
+    <div>
+      <div class="sec-head" style="margin-bottom:16px">
+        <h2>Hi, I'm <span data-f="firstName"></span> 👋</h2>
+      </div>
+      <p id="aboutText"></p>
+      <div class="skills" id="skills"></div>
+    </div>
+    <div class="timeline">
+      <div class="tl" id="roleTl"><b data-f="currentRole"></b><small>Current</small></div>
+      <div class="tl"><b data-f="tumLine"></b><small data-f="tumYearsLine"></small></div>
+      <div class="tl iit"><b data-f="iitLine"></b><small data-f="iitDegreeLine"></small></div>
+      <div class="tl iit" style="border-color:var(--line)">
+        <b>Why I do this</b>
+        <small>I went through the same confusing mix of APS, uni-assist, blocked accounts and visa appointments. I want to make it simpler for the next batch.</small>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="help">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>What we can cover on the call</h2>
+      <p>Bring your questions. We'll focus on whatever matters most for your application.</p>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div>
+        <h3>Profile evaluation</h3><p>An honest read of your CGPA, background, projects and experience against TUM's requirements.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+        <h3>Program shortlisting</h3><p>Which TUM Master's programs fit you (especially Informatics, Data Engineering, Robotics and other CS programs), how the aptitude assessment works, and backup universities.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div>
+        <h3>SOP, CV &amp; essays</h3><p>What TUM reviewers look for in a motivation letter, essay and German-style CV.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><rect x="3" y="4" width="18" height="16" rx="2"/></svg></div>
+        <h3>APS &amp; documents</h3><p>APS certificate, GRE/IELTS, transcripts, LORs and the full TUMonline application checklist.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/></svg></div>
+        <h3>Blocked account &amp; visa</h3><p>Blocked account, health insurance, the student visa process and timelines.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg></div>
+        <h3>Life in Munich</h3><p>Housing, cost of living, part-time jobs (HiWi and working student), and what student life is really like.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="how" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>How it works</h2>
+      <p>Three steps, about two minutes.</p>
+    </div>
+    <div class="grid steps">
+      <div class="card step"><h3>Pay ₹<span data-f="fee"></span></h3><p>Pay securely with UPI, card or netbanking via Razorpay. Add your name, email and WhatsApp number.</p></div>
+      <div class="card step"><h3>Pick a slot</h3><p>After payment you'll go straight to my calendar. Choose a time that works for you (IST).</p></div>
+      <div class="card step"><h3>Join the video call</h3><p>You'll get a Google Meet link by email. Bring your transcripts, CV and questions.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="book">
+  <div class="wrap price-wrap">
+    <div>
+      <div class="sec-head">
+        <h2>One consultation, everything you need to get started</h2>
+        <p>Fixed price, no packages and no upselling. If you need a follow-up later, just book another slot.</p>
+      </div>
+      <p style="color:var(--muted)">Already paid? <a data-href="bookingUrl" id="slotLink">Pick your slot here →</a></p>
+    </div>
+    <div class="price-card">
+      <div class="price">₹<span data-f="feeFmt"></span> <small>/ session</small></div>
+      <ul>
+        <li><span><span data-f="durationMins"></span>-minute 1:1 video call</span></li>
+        <li>Profile review &amp; program shortlist</li>
+        <li>Answers on SOP, APS, documents &amp; visa</li>
+        <li>Short written summary of next steps after the call</li>
+      </ul>
+      <div class="pay-box" id="payBox"></div>
+      <p class="fine">Payments secured by Razorpay · UPI, cards, netbanking, wallets</p>
+    </div>
+  </div>
+</section>
+
+<section id="faq" class="alt">
+  <div class="wrap" style="max-width:820px">
+    <div class="sec-head"><h2>Frequently asked questions</h2></div>
+    <details><summary>Are you an agent or affiliated with TUM?</summary>
+      <p>No. I'm an independent TUM alumnus sharing my personal experience. I'm not an admissions agent and I'm not affiliated with TUM. Admission decisions are made only by the university.</p></details>
+    <details><summary>Do you guarantee admission?</summary>
+      <p>No one can honestly guarantee admission. What I can give you is clear, first-hand advice so you can submit the strongest application possible.</p></details>
+    <details><summary>Is this only for TUM?</summary>
+      <p>TUM is my focus, but we can also talk about other German universities (TU9, RWTH, KIT, TU Berlin, etc.) as backups.</p></details>
+    <details><summary>When should I book?</summary>
+      <p>Ideally 3–6 months before the application deadline. That leaves time for APS, a GRE/IELTS if needed, and revising your SOP.</p></details>
+    <details><summary>Can I reschedule or get a refund?</summary>
+      <p>You can reschedule for free up to 24 hours before the call. If I have to cancel, you get a full refund or a new slot.</p></details>
+    <details><summary>Do you review my SOP before the call?</summary>
+      <p>Yes. Email your SOP/CV at least 24 hours before the call and I'll go through it with you live.</p></details>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="final">
+      <h2>Your TUM journey starts with one conversation.</h2>
+      <p>Talk to someone who has already made the move from IIT Mandi to TUM.</p>
+      <a href="#book" class="btn"><span>Book your call · ₹<span data-f="fee"></span></span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© <span id="yr"></span> <span data-f="name"></span> · Independent consultation, not affiliated with TUM or IIT.</span>
+    <span>
+      <a data-href="linkedin" target="_blank" rel="noopener">LinkedIn</a>
+      <span id="mailWrap"> · <a id="mailLink"></a></span>
+    </span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  const S = window.SITE;
+  const first = S.name.split(" ")[0];
+  const initials = S.name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
+  const iitShort = S.iitCampus || "IIT";
+
+  const fields = {
+    name: S.name,
+    firstName: first,
+    fee: S.fee.toLocaleString("en-IN"),
+    feeFmt: S.fee.toLocaleString("en-IN"),
+    durationMins: S.durationMins,
+    iitShort: iitShort,
+    tumLine: S.tumProgram ? S.tumProgram + ", TUM" : "Master's, Technical University of Munich",
+    tumYearsLine: S.tumYears || "Postgraduate · Munich, Germany",
+    iitLine: S.iitCampus || "Indian Institute of Technology",
+    iitDegreeLine: [S.iitDegree || "Bachelor's degree", S.iitYears].filter(Boolean).join(" · "),
+    roleLine: S.currentRole || "TUM Postgraduate · IIT Alumnus",
+    currentRole: S.currentRole
+  };
+  document.querySelectorAll("[data-f]").forEach(el => {
+    const v = fields[el.dataset.f];
+    if (v !== undefined && v !== "") el.textContent = v;
+  });
+  if (!S.currentRole) document.getElementById("roleTl").remove();
+
+  document.querySelectorAll("[data-href]").forEach(el => {
+    const v = S[el.dataset.href];
+    if (v) el.href = v; else el.removeAttribute("href");
+  });
+  if (!S.bookingUrl) document.getElementById("slotLink").parentElement.remove();
+
+  // Avatar
+  const av = document.getElementById("avatar");
+  if (S.photo) {
+    const img = document.createElement("img");
+    img.src = S.photo; img.alt = S.name; img.className = "avatar";
+    av.replaceWith(img);
+  } else av.textContent = initials;
+
+  // About
+  document.getElementById("aboutText").textContent = S.about ||
+    `I studied my Bachelor's at ${S.iitCampus || "an IIT"} and then moved to Germany for my Master's at the Technical University of Munich, one of Europe's top technical universities. ` +
+    `I know first-hand how confusing it can be to go from Indian engineering college to a German university: the aptitude assessments, APS, documents, finances and visa. ` +
+    `In a focused 1:1 call, I'll share what actually worked, what to avoid, and how to position your profile for TUM.`;
+  const sk = document.getElementById("skills");
+  S.skills.forEach(s => { const t = document.createElement("span"); t.textContent = s; sk.appendChild(t); });
+
+  // Payment
+  const box = document.getElementById("payBox");
+  if (S.razorpayButtonId) {
+    const form = document.createElement("form");
+    const sc = document.createElement("script");
+    sc.src = "https://checkout.razorpay.com/v1/payment-button.js";
+    sc.async = true;
+    sc.dataset.payment_button_id = S.razorpayButtonId;
+    form.appendChild(sc);
+    box.appendChild(form);
+  } else {
+    const a = document.createElement("a");
+    a.className = "btn btn-primary";
+    a.textContent = `Pay ₹${fields.fee} & book`;
+    a.href = S.razorpayPageUrl || S.linkedin;
+    a.target = "_blank"; a.rel = "noopener";
+    box.appendChild(a);
+    if (!S.razorpayPageUrl) {
+      const n = document.createElement("p");
+      n.className = "fine";
+      n.textContent = "Online payments opening soon. Message me on LinkedIn to book in the meantime.";
+      box.appendChild(n);
+    }
+  }
+
+  // Footer
+  document.getElementById("yr").textContent = new Date().getFullYear();
+  if (S.email) {
+    const m = document.getElementById("mailLink");
+    m.href = "mailto:" + S.email; m.textContent = S.email;
+  } else document.getElementById("mailWrap").remove();
+})();
+</script>
+</body>
+</html>
