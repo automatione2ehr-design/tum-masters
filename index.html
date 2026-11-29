@@ -8,9 +8,8 @@
 <meta property="og:title" content="TUM Masters Guidance with Arpit Karwasara">
 <meta property="og:description" content="Book a 1:1 video call with a TUM postgraduate and IIT alumnus. ₹1,000 per session.">
 <meta property="og:type" content="website">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<script src="config.js"></script>
 <style>
   :root {
     --bg: #f7f9fc;
@@ -197,43 +196,7 @@
 </head>
 <body>
 
-<!--
-  ============================================================
-  EDIT YOUR DETAILS HERE — everything on the page reads from this block.
-  Leave a field as "" to hide it / fall back to generic text.
-  ============================================================
--->
-<script>
-window.SITE = {
-  name: "Arpit Karwasara",
-  linkedin: "https://www.linkedin.com/in/arpitkarwasara/",
-  email: "",                       // e.g. "you@example.com" (shown in footer)
-  photo: "assets/arpit.jpg",       // e.g. "assets/arpit.jpg" — falls back to initials
-
-  // Education — fill in from your LinkedIn
-  tumProgram: "M.Sc. Informatics",  // e.g. "M.Sc. Informatics"
-  tumYears: "",                    // e.g. "2022 – 2025" (blank shows "Postgraduate · Munich, Germany")
-  iitCampus: "IIT Mandi",           // e.g. "IIT Roorkee"  (blank shows "Indian Institute of Technology")
-  iitDegree: "B.Tech, Computer Science & Engineering",
-  iitYears: "Class of 2018",
-  currentRole: "",                 // e.g. "Software Engineer at XYZ, Munich"
-
-  about: "I did my B.Tech in Computer Science & Engineering at IIT Mandi and then my M.Sc. in Informatics at the Technical University of Munich. At TUM I specialised in machine learning, computer vision and cloud & distributed systems. My Master's thesis was on a scalable architecture for serving protein language model embeddings, and I did an interdisciplinary project on anomaly detection for camera devices with ParkDepot GmbH, a Munich company. I went through every step myself: the TUM aptitude assessment, APS, the blocked account, the visa and finding a flat in Munich. In a focused 1:1 call I'll share what actually worked, what to avoid, and how to position your profile for TUM.",
-  skills: ["Machine Learning", "Deep Learning", "NLP", "Computer Vision", "Cloud Computing", "Distributed Systems", "Network Security", "German (A2)"],
-
-  // Consultation
-  fee: 1000,
-  durationMins: 60,
-
-  // Payments (Razorpay): the Payment Button embed is placed directly in the
-  // pricing card below (search for "payment_button_id"). razorpayPageUrl is
-  // only used as a fallback if that embed is removed.
-  razorpayPageUrl: "",             // Payment Page link, e.g. "https://rzp.io/l/tum-consult"
-
-  // Scheduling — shown as "pick a slot" link (set your Razorpay success redirect to this too)
-  bookingUrl: ""                   // e.g. "https://cal.com/arpit/tum-consult" or a Calendly link
-};
-</script>
+<!-- Your details live in config.js (shared by every page). -->
 
 <nav>
   <div class="wrap">
@@ -372,6 +335,7 @@ window.SITE = {
         <form><script src="https://checkout.razorpay.com/v1/payment-button.js" data-payment_button_id="pl_U5rMUfNTQiROYR" async> </script> </form>
       </div>
       <p class="fine">Payments secured by Razorpay · UPI, cards, netbanking, wallets</p>
+      <p class="fine">By paying, you agree to the <a href="terms.html">Terms</a> and <a href="refund.html">Refund Policy</a>.</p>
     </div>
   </div>
 </section>
@@ -388,7 +352,7 @@ window.SITE = {
     <details><summary>When should I book?</summary>
       <p>Ideally 3–6 months before the application deadline. That leaves time for APS, a GRE/IELTS if needed, and revising your SOP.</p></details>
     <details><summary>Can I reschedule or get a refund?</summary>
-      <p>You can reschedule for free up to 24 hours before the call. If I have to cancel, you get a full refund or a new slot.</p></details>
+      <p>You can reschedule or cancel for free up to 24 hours before the call and get a full refund. If I have to cancel, you get a full refund or a new slot. See the <a href="refund.html">Refund Policy</a> for details.</p></details>
     <details><summary>Do you review my SOP before the call?</summary>
       <p>Yes. Email your SOP/CV at least 24 hours before the call and I'll go through it with you live.</p></details>
   </div>
@@ -408,6 +372,10 @@ window.SITE = {
   <div class="wrap">
     <span>© <span id="yr"></span> <span data-f="name"></span> · Independent consultation, not affiliated with TUM or IIT.</span>
     <span>
+      <a href="terms.html">Terms</a> ·
+      <a href="refund.html">Refunds</a> ·
+      <a href="privacy.html">Privacy</a> ·
+      <a href="contact.html">Contact</a> ·
       <a data-href="linkedin" target="_blank" rel="noopener">LinkedIn</a>
       <span id="mailWrap"> · <a id="mailLink"></a></span>
     </span>

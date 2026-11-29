@@ -1,0 +1,53 @@
+/* Shared styles for the policy and contact pages. */
+:root {
+  --bg: #f7f9fc; --surface: #ffffff; --text: #0f1b2d; --muted: #55637a; --line: #e3e8f0;
+  --tum: #0065bd; --tum-dark: #004a8a; --blue-soft: #e8f1fb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1220; --surface: #121b2e; --text: #e8eef8; --muted: #9aa8c0; --line: #22304a;
+    --tum: #3b8fe0; --tum-dark: #2a74c0; --blue-soft: #14243d;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.65; -webkit-font-smoothing: antialiased;
+}
+a { color: var(--tum); }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+nav { border-bottom: 1px solid var(--line); background: var(--bg); }
+nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
+.brand { font-weight: 800; letter-spacing: -.02em; text-decoration: none; color: var(--text); white-space: nowrap; }
+.brand span { color: var(--tum); }
+.btn {
+  display: inline-block; padding: 9px 16px; border-radius: 999px; font-weight: 600; font-size: 14px;
+  text-decoration: none; background: var(--tum); color: #fff !important; white-space: nowrap;
+}
+.btn:hover { background: var(--tum-dark); }
+
+main.doc { max-width: 760px; margin: 0 auto; padding: 48px 20px 64px; }
+.doc h1 { font-size: clamp(28px, 4.5vw, 38px); letter-spacing: -.02em; line-height: 1.15; margin: 0 0 8px; }
+.doc .updated { color: var(--muted); font-size: 14px; margin: 0 0 28px; }
+.doc .intro { font-size: 17px; color: var(--muted); }
+.doc h2 { font-size: 20px; margin: 36px 0 8px; letter-spacing: -.01em; }
+.doc p, .doc li { font-size: 16px; }
+.doc ul { padding-left: 22px; }
+.doc li { margin-bottom: 6px; }
+.note {
+  background: var(--blue-soft); border-radius: 12px; padding: 14px 18px; font-size: 15px; margin: 20px 0;
+}
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; margin: 16px 0;
+}
+.card dl { display: grid; grid-template-columns: max-content 1fr; gap: 10px 20px; margin: 0; }
+.card dt { color: var(--muted); font-size: 15px; }
+.card dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .card dl { grid-template-columns: 1fr; gap: 2px; } .card dd { margin-bottom: 10px; } }
+.addr { white-space: pre-line; }
+
+footer { border-top: 1px solid var(--line); padding: 28px 0 44px; color: var(--muted); font-size: 14px; }
+footer .wrap { display: flex; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+footer a { color: var(--muted); }
+.legal-links a { margin-right: 14px; display: inline-block; }

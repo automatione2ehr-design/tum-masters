@@ -4,8 +4,15 @@ A single-page GitHub Pages site for booking paid 1:1 video consultations for Ind
 
 ## 1. Fill in your details
 
-Open `index.html` and edit the `window.SITE = { ... }` block near the top. Every field is commented.
-Copy your education, current role and skills from your LinkedIn profile. To add a photo, put it at `assets/arpit.jpg` and set `photo: "assets/arpit.jpg"`.
+Edit `config.js`. Every page (home, terms, refund, privacy, contact) reads from it, and every field is commented.
+Fill in `email`, `phone` and `address`: Razorpay's website review expects contact details, and a German postal address
+also turns on the Impressum (legal notice) on the Contact page.
+
+## Policy pages
+
+`terms.html`, `refund.html`, `privacy.html` and `contact.html` are linked from the footer and next to the pay button.
+They are written as reasonable starting templates, not legal advice. Review them, and keep the refund rules in line
+with what you actually do. If you change the policies, update `policiesUpdated` in `config.js`.
 
 ## 2. Set up payments (Razorpay)
 
