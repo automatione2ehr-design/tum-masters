@@ -5,8 +5,8 @@ A single-page GitHub Pages site for booking paid 1:1 video consultations for Ind
 ## 1. Fill in your details
 
 Edit `config.js`. Every page (home, terms, refund, privacy, contact) reads from it, and every field is commented.
-Fill in `email`, `phone` and `address`: Razorpay's website review expects contact details, and a German postal address
-also turns on the Impressum (legal notice) on the Contact page.
+Fill in `email`, `phone` and `address`: Razorpay's website review expects contact details. You are listed as the
+Grievance Officer on the Contact page, as India's e-commerce rules require.
 
 ## Policy pages
 

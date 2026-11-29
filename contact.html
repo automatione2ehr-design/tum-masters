@@ -34,15 +34,17 @@
 <p>For refunds, please include your name and the email or phone number you paid with (or your Razorpay payment ID).
 See the <a href="refund.html">Refund Policy</a> for details.</p>
 
-<section data-if="address">
-  <h2>Legal notice (Impressum)</h2>
-  <p>Information under § 5 DDG (German Digital Services Act):</p>
-  <p class="addr"><span data-f="name"></span>
-<span data-f="address"></span></p>
-  <p data-if="email">Email: <a data-f="email"></a></p>
-  <p data-if="phone">Phone: <a data-f="phone"></a></p>
-  <p>Responsible for content: <span data-f="name"></span>, address as above.</p>
-</section>
+<h2>Grievance Officer</h2>
+<p>In line with the Consumer Protection (E-Commerce) Rules, 2020 and the Digital Personal Data Protection Act, 2023,
+complaints about the service or about your personal data can be sent to:</p>
+<div class="card">
+  <dl>
+    <dt>Grievance Officer</dt><dd data-f="name"></dd>
+    <dt>Contact</dt><dd><a data-contact></a></dd>
+    <div data-if="phone" style="display:contents"><dt>Phone</dt><dd><a data-f="phone"></a></dd></div>
+  </dl>
+</div>
+<p>I will acknowledge your complaint within <b>48 hours</b> and aim to resolve it within <b>one month</b> of receiving it.</p>
 </main>
 
 <footer><div class="wrap">
