@@ -19,7 +19,7 @@ GitHub Pages only serves static files, so use a Razorpay option that needs **no 
 
 ## 3. Set up scheduling
 
-Create a free [Cal.com](https://cal.com) or [Calendly](https://calendly.com) event (45 min, Google Meet), and set `bookingUrl`.
+Create a free [Cal.com](https://cal.com) or [Calendly](https://calendly.com) event (60 min, Google Meet), and set `bookingUrl`.
 Only show that link after payment (via the Razorpay redirect). Every booking should match a Razorpay payment, so check new bookings against your Razorpay dashboard.
 
 ## 4. Publish on GitHub Pages
