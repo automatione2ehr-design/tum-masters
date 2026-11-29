@@ -14,7 +14,7 @@ window.SITE = {
   // Razorpay's website review expects an email, a phone number and an address.
   email: "arpitkarwasara.personal@gmail.com",
   phone: "+91 86280 39149",       // also shown for the Grievance Officer
-  address: "Jaipur, Rajasthan\nIndia", // postal address, lines separated by \n
+  address: "Bengaluru, Karnataka\nIndia", // postal address, lines separated by \n
                                    // e.g. "Flat 12, Example Road\nJaipur, Rajasthan 302001\nIndia"
                                    // a city and state is enough if you'd rather not publish your full address
 
