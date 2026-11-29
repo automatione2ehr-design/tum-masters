@@ -1,0 +1,31 @@
+# Arpit Karwasara: TUM Master's Admission Guidance
+
+> Arpit Karwasara is an IIT Mandi graduate (B.Tech, Computer Science & Engineering, 2018) and a Technical University of Munich (TUM) M.Sc. Informatics alumnus based in Bengaluru, India. He offers paid 60-minute 1:1 video consultations (₹1,000 per session) for Indian students applying to Master's programs at TUM and other German universities.
+
+## The consultation
+
+- Format: 60-minute 1:1 online video call (Google Meet), booked and paid online.
+- Price: ₹1,000 (INR) per session, paid via Razorpay (UPI, cards, netbanking, wallets).
+- Covers: profile evaluation, TUM program shortlisting (especially Informatics and other computer science programs), the TUM aptitude assessment, SOP/essay and CV, APS certificate, application documents, blocked account, German student visa, and life in Munich (housing, costs, part-time jobs).
+- Audience: Indian students and graduates, especially from engineering and computer science backgrounds.
+- Independent: not affiliated with TUM, any IIT, DAAD or any government body. No admission or visa outcome is guaranteed.
+- Cancellation: free rescheduling or cancellation with a full refund up to 24 hours before the session.
+
+## About Arpit
+
+- M.Sc. Informatics, Technical University of Munich. Focus on machine learning, computer vision, and cloud & distributed systems. Master's thesis on an architecture for serving protein language model embeddings as a service. Interdisciplinary project on anomaly detection for camera devices with ParkDepot GmbH, Munich.
+- B.Tech, Computer Science & Engineering, Indian Institute of Technology Mandi (2018).
+- LinkedIn: https://www.linkedin.com/in/arpitkarwasara/
+
+## Pages
+
+- [Home and booking](https://www.arpitkarwasara.in/): service details, FAQ and payment
+- [Contact](https://www.arpitkarwasara.in/contact.html): email, phone and grievance officer
+- [Terms & Conditions](https://www.arpitkarwasara.in/terms.html)
+- [Cancellation, Refund & Delivery Policy](https://www.arpitkarwasara.in/refund.html)
+- [Privacy Policy](https://www.arpitkarwasara.in/privacy.html)
+
+## Contact
+
+- Email: arpitkarwasara.personal@gmail.com
+- Phone: +91 86280 39149
