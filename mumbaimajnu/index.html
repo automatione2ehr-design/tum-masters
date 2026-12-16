@@ -217,7 +217,7 @@ const buildings=[],props=[],traffic=[],skyline=[],roads=[];
 const shops=['IRANI CAFÉ','MARINE PLAZA','CHAI • 10₹','BOMBAY TAXI','CHURCHGATE','MUMBAI','KIRANA STORES','VADA PAV','REGAL CINEMA','HOTEL SAHIL','FORT','BAY BAKERY'];
 const walls=['#b1a292','#cca57c','#987767','#829496','#dbbc97','#948e82'];
 const awnings=['#9f3023','#12605d','#1e344a','#cc641b'];
-const coastLine=[[0,-55],[0,20],[0,110],[0,225],[-5,286],[-17,354],[-40,410],[-83,452],[-145,471],[-210,471]];
+const coastLine=[[0,-55],[0,20],[0,120],[0,225],[-5,286],[-17,354],[-40,410],[-83,452],[-145,471],[-210,471]];
 // Local beach coordinates run along the water and inland from the tide line.
 const beaches=[
  {name:'Juhu Beach',x:-329,z:582,length:346,width:82,west:true,profile:[58,28,12,5,1,0,3,6,9,14,24,43,65]},
@@ -283,17 +283,19 @@ function taste(){
  stop.vendor.serving=clock+1.6;
  notice(stop.local+'  •  '+stop.name+'  ✓');
 }
-const busStops=[[10.7,113],[170,149],[310,73],[-227,788]];
+const busStops=[[10.7,105],[170,149],[310,73],[-227,788]];
 const parasols=[[-292,666],[-286,673],[-300,717],[-294,723],[-288,731],[-298,787],[-306,791],[-293,844],[-169,432],[-163,436],[-181,434],[-153,444]];
 const parks=[
+ {name:'Mint Garden',x:426,z:385,w:42,l:34},
+ {name:'Juhu Gardens',x:-107,z:885,w:18,l:25},
  {name:'Oval Maidan',x:240,z:122,w:52,l:94},
- {name:'Cross Maidan',x:267,z:346,w:43,l:99},
- {name:'Horniman Circle Garden',x:455,z:244,w:34,l:32}
+ {name:'Cross Maidan',x:267,z:341,w:43,l:87},
+ {name:'Horniman Circle Garden',x:455,z:244,w:30.5,l:29}
 ];
 const sites=[
  ['Marine Drive',-5,26],['Oval Maidan',235,119],['Churchgate',164,230],['Cross Maidan',257,330],
  ['Horniman Circle',450,238],['Rajabai Tower',298,68],['High Court',297,151],['Eros Cinema',202,218],
- ['Girgaon Chowpatty',-173,447],['Juhu Beach',-279,716]
+ ['Girgaon Chowpatty',-173,447],['Juhu Beach',-279,716],['Mint Garden',420,384],['Juhu Gardens',-111,886]
 ];
 function road(name,width,pts){
  for(let i=1;i<pts.length;i++){
@@ -301,24 +303,37 @@ function road(name,width,pts){
  roads.push({x,z,X,Z,len,u,v,width,name});
  }
 }
+// Connected, hand-authored street centrelines for the compressed districts.
 road('Marine Drive',9,coastLine);
-road('Veer Nariman Road',8,[[0,225],[95,225],[180,225],[300,225],[369,233],[414,244]]);
-road('Madame Cama Road',8,[[0,20],[95,20],[180,20],[300,20],[393,12],[493,38]]);
-road('Maharshi Karve Road',8,[[180,-44],[180,20],[180,225],[180,286],[172,354],[161,441]]);
+road('Veer Nariman Road',8,[[0,225],[47,225],[95,225],[138,225],[180,225],[300,225],[369,233],[414,244]]);
+road('Madame Cama Road',8,[[0,20],[47,20],[95,20],[138,20],[180,20],[300,20],[393,12],[440,24.22],[493,38]]);
+road('Maharshi Karve Road',8,[[180,-44],[180,20],[180,120],[180,225],[180,286],[172,354],[161,441]]);
 road('Karmaveer Bhaurao Patil Marg',7,[[300,20],[300,225]]);
-road('Mahatma Gandhi Road',7,[[393,12],[369,233],[354,339],[350,434]]);
-road('Sitaram Deora Marg',5, [[-5,286],[95,286],[180,286]]);
-road('A Road',5,[[-17,354],[172,354]]);
-road('Churchgate Street',5,[[95,20],[95,225],[95,286]]);
-road('Fort',6,[[493,38],[496,244],[507,346],[354,339]]);
+road('Mahatma Gandhi Road',7,[[393,12],[373,189],[369,233],[354,339],[350,434]]);
+road('Sitaram Deora Marg',5,[[-5,286],[42,286],[95,286],[180,286]]);
+road('A Road',5,[[-17,354],[42,354],[113,354],[172,354]]);
+road('Churchgate Street',5,[[95,20],[95,120],[95,225],[95,286]]);
+road('Fort',6,[[493,38],[495,189],[496,244],[507,346],[354,339]]);
 road('Horniman Circle',6,[[414,244],[426,216],[455,204],[484,216],[496,244],[484,273],[455,284],[426,273],[414,244]]);
 road('Azad Maidan Road',7,[[161,441],[350,434]]);
-road('Chowpatty',7,[[-210,471],[-205,520],[-67,525],[70,506],[161,441]]);
+road('Chowpatty',7,[[-210,471],[-205,520],[-136,522.5],[-67,525],[42,509.88],[70,506],[161,441]]);
 road('Coastal Link',8,[[-205,520],[-238,576],[-238,608]]);
-road('Juhu Tara Road',8,[[-238,608],[-238,706],[-238,810],[-238,922]]);
-road('Juhu Market',6,[[-238,706],[-136,706],[-136,810],[-238,810]]);
-road('Beach Road',6,[[-238,608],[-136,608],[-136,706]]);
+road('Juhu Tara Road',8,[[-238,608],[-238,706],[-238,810],[-238,914]]);
+road('Juhu Market',6,[[-238,706],[-194,706],[-136,706],[-136,810],[-194,810],[-238,810]]);
+road('Beach Road',6,[[-238,608],[-194,608],[-136,608],[-136,706]]);
 road('Nariman Point',6,[[0,-55],[180,-44]]);
+road('Queens Court Lane',5,[[47,20],[47,120],[47,225]]);
+road('Brabourne Lane',5,[[138,20],[138,120],[138,225]]);
+road('Churchgate Cross Road',5,[[0,120],[47,120],[95,120],[138,120],[180,120]]);
+road('Backbay Link',5,[[42,286],[42,354],[42,455],[42,509.88]]);
+road('Maidan Lane',5,[[113,354],[113,455]]);
+road('Girgaon Link',5,[[-40,410],[-18,427],[3,455],[42,455],[113,455],[161,441]]);
+road('Kala Ghoda Lane',5,[[440,24.22],[440,189]]);
+road('Fort Cross Road',5,[[373,189],[440,189],[495,189]]);
+road('Mint Road',6,[[350,434],[460,434],[493,421],[507,389],[507,346]]);
+road('Juhu Link Road',6,[[-136,522.5],[-136,608]]);
+road('Juhu Village Lane',4.5,[[-194,608],[-194,706],[-194,810],[-194,914]]);
+road('Juhu North Road',6,[[-136,810],[-136,890],[-147,907],[-164,914],[-194,914],[-238,914]]);
 // Neighbouring sections share a miter at uninterrupted bends. Leave junctions open.
 const ends=new Map();
 for(const r of roads)for(const [key,end] of [[r.x+','+r.z,0],[r.X+','+r.Z,1]]){
@@ -337,6 +352,33 @@ for(const list of ends.values()){
  if(list.length===2&&before.width===after.width){
  before.end=after.start=join;
  }
+}
+// Trim the two sides independently at T and angled junctions.
+for(const [id,list] of ends){
+ for(const {r,end} of list){
+ const sign=end?-1:1,ux=r.u*sign,uz=r.v*sign;
+ const join=end?r.end:r.start;
+ const setbacks=[-1,1].map(side=>{
+ if(join)return 0;
+ let length=0;
+ for(const {r:q,end:e} of list){
+ if(q===r)continue;
+ const vx=q.u*(e?-1:1),vz=q.v*(e?-1:1);
+ const cross=(r.v*vx-r.u*vz)*side;
+ if(cross<.12)continue;
+ length=max(length,(q.width+r.width*(ux*vx+uz*vz))/cross+2);
+ }
+ return min(length,r.len*.42);
+ });
+ if(end)r.outset=setbacks;else r.inset=setbacks;
+ }
+}
+function spanOf(r,side){
+ const k=side<0?0:1;
+ return [r.inset[k],r.len-r.outset[k]];
+}
+function crossingSpan(r){
+ return [max(...r.inset),r.len-max(...r.outset)];
 }
 function roadPoint(r,u,t,h=0){
  const a=r.start||(u<0&&r.seaStart),b=r.end||(u<0&&r.seaEnd);
@@ -379,7 +421,7 @@ const offices=[[28,8,12],[28,12,13],[23,6,2],[29,14,12]];
 row(1,21,33,deco);row(1,73,33,deco);row(1,116,33,deco);row(1,159,33,deco);
 row(0,245,10,bazaar);row(0,251,101,bazaar);row(0,307,8,bazaar);row(0,320,85,bazaar);
 row(1,5,367,bazaar);row(1,78,370,bazaar);row(1,140,367,bazaar);
-row(0,-7,14,offices);row(0,-19,112,offices.slice(0,2));row(0,-19,192,offices.slice(2));
+row(0,-7,14,offices.slice(0,3));row(0,-19,112,offices.slice(0,2));row(0,-19,192,offices.slice(2));
 row(1,337,30,deco);row(1,409,38,bazaar);row(1,408,112,bazaar);row(1,471,53,offices);
 row(1,518,65,deco);row(0,310,384,offices);row(1,332,258,bazaar);row(1,329,355,bazaar);
 row(0,465,173,offices);row(0,552,-170,offices);row(0,548,-58,offices);
@@ -388,34 +430,60 @@ row(1,-214,620,bazaar);row(1,-214,719,bazaar);row(1,-214,824,bazaar);
 row(1,-173,620,bazaar);row(1,-173,719,bazaar);row(1,-173,824,bazaar);
 row(1,-110,625,offices);row(1,-108,744,offices);
 row(0,491,-191,bazaar);row(0,491,-114,bazaar);
+// Split existing blocks at the new connections, including their physics footprints.
+function passage(axis,line,along,half){
+ for(let i=buildings.length-1;i>=0;i--){
+ const b=buildings[i],c=axis?'x':'z',d=axis?'w':'l',other=axis?'z':'x';
+ if(b[other]!==line)continue;
+ const lo=b[c]-b[d],hi=b[c]+b[d];
+ if(hi<=along-half||lo>=along+half)continue;
+ buildings.splice(i,1);
+ for(const [a,z] of [[lo,along-half],[along+half,hi]])if(z-a>7)buildings.push({...b,[c]:(a+z)/2,[d]:(z-a)/2});
+ }
+}
+for(const X of [21,73,116,159])passage(false,X,120,8.1);
+passage(true,307,42,8);
+passage(true,552,-136,9.4);
+row(1,379,357,bazaar);row(1,483,352,[[23,5,2],[20,4,1]]);
+row(1,-153,825,[[19,3,0],[18,5,3],[20,4,2]]);
+row(0,462,301,offices);
+row(0,467,-55,[[16,3,1],[17,4,3]]);
+row(0,478,55,[[16,3,1]]);
+row(1,535,254,bazaar);
+row(1,539,360,bazaar);
+
 function propAt(type,x,z,label=''){props.push({type,x,z,label})}
-for(let [X,Z] of [[-249,612],[-261,636],[-266,659],[-252,671],[-258,715],[-265,735],[-253,754],[-260,767],[-269,797],[-251,826],[-263,848],[-251,875],[-259,892],[-198,453],[-172,453],[-148,455]])propAt('palm',X,Z);
-for(let [X,Z] of [[-225,633],[-225,672],[-224,741],[-225,759],[-225,840],[-225,874],[-187,698],[-178,799],[-150,698],[-140,481],[-92,481],[-55,487],[10,96],[10,159],[10,189],[189,111],[290,161]])propAt('tree',X,Z);
-for(let [X,Z,label] of [[-198,482,'JUHU ↑'],[-164,460,'GIRGAON CHOWPATTY'],[-247,623,'JUHU BEACH'],[-248,733,'JUHU • FOOD COURT'],[-228,800,'JUHU MARKET →'],[-247,862,'JUHU BEACH']])propAt('sign',X,Z,label);
+for(let [X,Z] of [[-254,612],[-261,636],[-266,659],[-255,671],[-256,715],[-265,735],[-253,754],[-260,767],[-271,797],[-255,826],[-263,848],[-254,875],[-259,892],[-198,453],[-172,453],[-148,455]])propAt('palm',X,Z);
+for(let [X,Z] of [[-225,633],[-225,672],[-224,741],[-225,759],[-225,840],[-225,874],[-187,698],[-178,799],[-147,698],[-140,481],[-92,481],[-55,487],[10,96],[10,159],[10,189],[191,111],[291,161]])propAt('tree',X,Z);
+for(let [X,Z,label] of [[-198,482,'JUHU ↑'],[-164,460,'GIRGAON CHOWPATTY'],[-247,623,'JUHU BEACH'],[-247,733,'JUHU • FOOD COURT'],[-226,800,'JUHU MARKET →'],[-247,862,'JUHU BEACH']])propAt('sign',X,Z,label);
+for(const [X,Z] of [[406,366],[390,398],[402,408],[436,360],[441,399],[454,390],[460,376],[-109,868],[-101,878],[-97,898],[-114,889],[33,389],[30,410],[65,180],[62,133],[431,96],[432,157],[362,154],[449,72],[53,323],[99,400],[36,476]])propAt('tree',X,Z);
+for(const [X,Z] of [[418,364],[439,388],[399,381],[-103,886],[27,385],[357,167]])propAt('bench',X,Z);
 propAt('eros',204,251);propAt('tower',323,93);propAt('court',325,176);
 propAt('cricket',246,143);propAt('cricket',276,369);
-for(const [X,Z] of [[209,79],[217,167],[265,183],[273,80],[237,319],[281,403],[470,235],[438,257],[-11,84],[-11,185]])propAt('bench',X,Z);
-for(const [X,Z] of [[206,81],[208,99],[206,124],[208,149],[221,184],[251,198],[272,172],[282,137],[281,104],[270,72],[234,49],[249,271],[243,309],[239,343],[242,383],[263,420],[293,371],[292,325],[439,232],[442,260],[463,265],[472,234],[454,222],[31,239],[62,238],[105,212],[146,236],[314,124],[312,199],[379,248],[394,251],[88,69],[104,145],[167,155],[168,92]])propAt('tree',X,Z);
+for(const [X,Z] of [[209,79],[217,167],[265,183],[273,80],[237,319],[281,403],[470,235],[438,257],[-10.65,84],[-10.65,185]])propAt('bench',X,Z);
+for(const [X,Z] of [[206,81],[208,99],[206,126],[208,149],[224,181],[251,198],[272,172],[282,137],[281,104],[270,72],[234,49],[249,271],[243,309],[239,343],[246,383],[263,420],[293,371],[292,325],[439,232],[442,260],[461,262],[472,234],[454,222],[31,239],[62,238],[105,212],[146,236],[314,124],[312,199],[379,248],[394,251],[88,69],[104,145],[167,155],[168,92]])propAt('tree',X,Z);
 for(let r of roads){
  for(let i=13;i<r.len-7;i+=24){
  const X=r.x+i*r.u,Z=r.z+i*r.v;
  if(r.name==='Marine Drive'){
- propAt('palm',X-r.v*11,Z+r.u*11);
- propAt('lamp',X-r.v*10+r.u*8,Z+r.u*10+r.v*8);
+ propAt('palm',X-r.v*10.1,Z+r.u*10.1);
+ propAt('lamp',X-r.v*9.8+r.u*8,Z+r.u*9.8+r.v*8);
  }else{
- const U=X+r.v*(r.width+1),V=Z-r.u*(r.width+1),near=closest(U,V);
- if(near.d>near.r.width+.48)propAt('lamp',U,V);
+ const margin=r.name==='Maharshi Karve Road'?2.25:1;
+ const U=X+r.v*(r.width+margin),V=Z-r.u*(r.width+margin),near=closest(U,V);
+ if(near.d>near.r.width+.48&&!roads.some(q=>{if(q===r)return false;const t=clamp((U-q.x)*q.u+(V-q.z)*q.v,0,q.len);return (U-q.x-t*q.u)**2+(V-q.z-t*q.v)**2<(q.width+.5)**2}))propAt('lamp',U,V);
  }
  }
 }
-for(let [X,Z,name] of [[10.5,48,'MARINE DRIVE'],[10.5,199,'CHURCHGATE →'],[112,234,'EROS CINEMA'],[171,191,'OVAL MAIDAN'],[190,62,'KALA GHODA'],[309,120,'HIGH COURT'],[291,207,'FORT →'],[316,249,'CROSS MAIDAN'],[406,254,'HORNIMAN CIRCLE'],[-48,421,'CHOWPATTY'],[168,38,'NARIMAN POINT']])propAt('sign',X,Z,name);
-const flows=[[-238,596,910,1],[0,-22,223,1],[180,24,281,1],[300,28,219,1],[225,5,290,0],[20,12,287,0]];
+for(let [X,Z,name] of [[10.5,48,'MARINE DRIVE'],[10.5,199,'CHURCHGATE →'],[112,238,'EROS CINEMA'],[169,191,'OVAL MAIDAN'],[190,62,'KALA GHODA'],[309,120,'HIGH COURT'],[291,207,'FORT →'],[316,249,'CROSS MAIDAN'],[406,254,'HORNIMAN CIRCLE'],[-47,438,'CHOWPATTY'],[168,38,'NARIMAN POINT']])propAt('sign',X,Z,name);
+const flows=[[47,29,216,1],[138,29,216,1],[440,36,181,1],[-136,618,877,1],[-238,596,910,1],[0,-22,223,1],[180,24,281,1],[300,28,219,1],[225,5,290,0],[20,12,287,0]];
 for(let [line,start,end,vertical] of flows){
  for(let i=0;i<4;i++){
- const dir=i%2?-1:1,p=start+[.34,.42,.83,.96][i]*(end-start),lane=line+(vertical?-1:1)*dir*3.2;
- traffic.push({x:vertical?lane:p,z:vertical?p:lane,vertical,v:dir*(i===1?6:9+i),start,end,bus:i===1,taxi:i===0,bike:i===2,auto:i===3,color:'#27222a'});
+ const dir=i%2?-1:1,p=start+[.34,.42,.83,.96][i]*(end-start),lane=line+(vertical?-1:1)*dir*([47,138,440,-136].includes(line)?2.25:3.2);
+ traffic.push({finish:i===2?['#214970','#a82026','#276653','#df6217'][Math.floor(traffic.length/4)%4]:null,x:vertical?lane:p,z:vertical?p:lane,vertical,v:dir*(i===1?6:9+i),start,end,bus:i===1,taxi:i===0,bike:i===2,auto:i===3,color:'#27222a'});
  }
 }
+const finishes=['#f95416','#29689c','#dedbd3','#743a57','#43867c','#8e202e','#525760'];
 const initialTraffic=traffic.map(o=>({...o}));
 
 let x=-3,z=26,a=0,v=0,steer=0,cam=0,cx,cz,ca,sa,mid,eye,state='home',messageTime=0,hit=0;
@@ -476,14 +544,14 @@ function human(o,emit){
  }
  return [o.x+X,o.z+Z,Y];
  }
- const sprint=hero&&state==='drive'?runBlend:0;
+ const sprint=hero&&state==='drive'?runBlend:o.style===3?.85:0;
  const lean=hero&&state==='drive'?steer*motion:0;
  const lift=motion*(4+6*sprint)*cos(2*phase),sway=motion*5*sin(phase);
  const idle=hero?clock:clock+o.x*.41;
  const relax=(1-motion)*sin(idle*1.38);
- const skin=hero?[154,93,60]:[161-8*look,102-6*look,71-5*look],hair=[28,21,20];
+ const skin=hero?[154,93,60]:o.skin||[161-8*look,102-6*look,71-5*look],hair=[28,21,20];
  const shirt=hero?[128,53,37]:o.shirt||[[113,152,185],[17,123,129],[66,96,69],[218,109,31]][look];
- const jeans=hero?[47,43,43]:[[42,45,58],[174,112,72],[48,65,88],[173,64,28]][look];
+ const jeans=hero?[47,43,43]:o.pants||[[42,45,58],[174,112,72],[48,65,88],[173,64,28]][look];
  const shoes=hero?[226,213,187]:[47,35,29];
  const chestTwist=(.14+.12*sprint)*sin(phase)*motion+.032*relax,breath=1.7*sin(idle*2.6)*(1-.45*motion);
  const headTurn=hero?.23*lean+.092*relax-.48*chestTwist:.22*sin(idle*.7)-.43*chestTwist;
@@ -499,7 +567,7 @@ function human(o,emit){
  // Join elliptical cross sections into closed triangle strips. UVs are evaluated
  // in the rest pose so the clothing follows joint deformation during a stride.
  function mesh(rows,base,pose=torso,material='',segments=count){
- if(!hero&&dist>17){
+ if(!hero&&dist>14){
  segments=min(segments,5);
  if(rows.length>4)rows=rows.filter((r,i)=>!i||i===rows.length-1||i%2===1);
  }
@@ -583,7 +651,17 @@ function human(o,emit){
  for(let i of [-1,1])oval(i*9,49,25,4,1.7,1,hair,skull);
  oval(0,67,25,6,1,1,[94,45,31],skull);
  }
- if(female){
+ if(!hero&&dist<22){
+ if(o.style===3||o.style===7){
+ oval(0,22,0,30,14,32,o.pants,skull);
+ oval(0,31,29,26,3,20,o.pants,skull);
+ }
+ if(o.style===1||o.style===8){
+ for(const s of [-1,1])oval(s*30,140,31,7,52,5,o.pants);
+ oval(0,106,32,43,9,7,o.pants);
+ }
+ }
+ if(female||o.style===5){
  mesh([[220,45,28],[258,53,33],[287,56,42],[312,60,53],[316,1,1]],shirt,torso,'shirt');
  }
  if(!hero&&!o.vendor&&look===2&&dist<18){
@@ -667,16 +745,19 @@ function streets(){
  const L=r.len,w=r.width,sea=r.name==='Marine Drive';
  if(!collectGround&&hypot(x-r.x-r.u*L/2,z-r.z-r.v*L/2)>L/2+170)continue;
  const s=(...args)=>strip(r,...args);
- const start=r.start?0:10,end=r.end?L:L-10;
+ const [lineA,lineB]=crossingSpan(r);
  for(let side of [-1,1]){
- const edge=side*w;
+ const edge=side*w,[start,end]=spanOf(r,side);
  if(!(sea&&side<0&&!openBeach(r)))s('#968775',edge,start,side*(sea&&side<0?5:2.6),end-start);
  s('#d8c9ada6',edge-side*.45,start,.12,end-start);
- if(w>=7)for(let i=start+3;i<end-3;i+=8)s('#fff6dd9a',side*w*.49,i,.14,3.1);
+ if(w>=7)for(let i=lineA+4;i<lineB-3;i+=8)s('#fff6dd9a',side*w*.49,i,.14,3.1);
  }
  if(L>20){
- s('#eec06dbb',-.1,start,.2,end-start);
- if(w>=7&&!r.start)for(let i=-w+1;i<w-1;i+=1.45)s('#eadfc99f',i,8,.7,2.9,.008);
+ s('#eec06dbb',-.1,lineA+1,.2,max(.1,lineB-lineA-2));
+ if(w>=6&&lineB-lineA>12)for(const t of [lineA?lineA:null,lineB<L?lineB-2.5:null]){
+ if(t===null)continue;
+ for(let i=-w+1;i<w-1;i+=1.45)s('#eadfc99f',i,t,.68,2.5,.008);
+ }
  }
  if(sea&&!openBeach(r)){
  s('#9e8b78',-14,0,5,L);
@@ -686,18 +767,18 @@ function streets(){
  for(let i=0;i<L;i+=3)s('#473d364d',-13.4,i,4,.04);
  }
  }
- ground('#c4a275',181,344,165,4);
- ground('#c4a275',265,233,4,196);
+ ground('#c4a275',181,344,165,4,.052);
+ ground('#c4a275',265,233,4,196,.052);
  for(let p of parks){
  if(!collectGround&&hypot(x-p.x,z-p.z)>260)continue;
  const oval=(c,k)=>face(c,Array.from({length:48},(_,i)=>[p.x+p.w*k*cos(i*PI/24),p.z+p.l*k*sin(i*PI/24),0]));
  oval('#43532a',1);oval('#c9a36e',.93);oval(lawn,.87);
  ground('#cfac7b',p.x-1.25,p.z-p.l,2.5,p.l*2);
  ground('#d3ae79',p.x-p.w,p.z-1.3,p.w*2,2.6);
- if(p.w>40){
+ if(p.name==='Oval Maidan'||p.name==='Cross Maidan'){
  ground('#b39863',p.x+3,p.z+9,5,22);
  for(let t of [10,29])ground('#e8d8ac',p.x+3,p.z+t,5,.15);
- }else{oval('#416031',.36);oval('#aaa496',.22);oval('#618a89',.17)}
+ }else if(p.name==='Horniman Circle Garden'){oval('#416031',.36);oval('#aaa496',.22);oval('#618a89',.17)}
  }
 }
 const monuments=props.filter(o=>['court','tower','eros'].includes(o.type)).map(o=>{
@@ -708,7 +789,7 @@ const solidBuildings=buildings.concat(monuments);
 const majnu={person:true},tracks=[];
 let ride, parked, clock=0, viewAngle=0, stride=0;
 const pedestrians=[];
-for(let [X,start,end] of [[-11,-30,199],[10,39,203],[169,45,211],[310,32,206],[239,51,190],[266,276,405],[455,222,268],[82,56,198],[192,61,185]]){
+for(let [X,start,end] of [[-12.45,-30,199],[10,39,203],[171.25,45,211],[310,32,206],[239,51,190],[266,276,405],[455,222,268],[85,56,198],[192,61,185]]){
  for(let i=0;i<6;i++)pedestrians.push({look:i%4,person:true,x:X+i%2*.7,z:start+(end-start)*(i+.3)/6,start,end,a:i%2?PI:0,phase:i});
 }
 // Each promenade has its own pedestrian lanes. Keep only nearby walkers in Havok.
@@ -721,16 +802,69 @@ function promenade(horizontal,line,start,end,count){
  start,end,horizontal,dir,a:horizontal?dir*PI/2:dir>0?0:PI,phase:i*2.35});
  }
 }
-for(let lane of [[-11.68,22,208,13],[-9.96,41,218,10],[10.3,30,202,11],[106,42,199,9],[190,35,211,10],[289,47,203,9],[241,263,415,9],[466,222,259,5],
+for(let lane of [[-12.26,22,208,13],[-12.25,41,218,10],[10.3,30,202,11],[106,42,199,9],[188.66,35,211,10],[289,47,203,9],[241,263,415,9],[466,222,259,5],
  [-311,653,834,17],[-302,661,844,14],[-285,634,887,16],[-269,638,854,15],[-259,676,731,9],[-260,779,824,7],[-248.6,610,880,15],[-228,623,873,13]])promenade(false,...lane);
-for(let lane of [[214,25,169,15],[236,115,179,8],[123,198,283,8],[246,427,483,6],[450,-204,-135,11],[442,-197,-141,9],[429,-187,-157,5],[461,-206,-124,10],[18,26,84,6]])promenade(true,...lane);
+for(let lane of [[214,25,169,15],[233.95,115,175,8],[123,198,283,8],[246,427,483,6],[450,-204,-135,11],[442,-197,-141,9],[429,-187,-157,5],[458.7,-206,-128,10],[18,26,84,6]])promenade(true,...lane);
 // Keep foot traffic in the clear strip between the counters and curb.
 for(const o of pedestrians){
  if(o.horizontal)continue;
- if(o.x>=9.7&&o.x<=10.8&&o.z<210)o.x=9.44;
- if(o.x>=309&&o.x<=311)o.x=308.24;
- if(o.x>=-229&&o.x<=-227)o.x=-229.2;
+ if(o.x>=9.7&&o.x<=10.9&&o.z<210)o.x=9.24;
+ if(o.x>=189&&o.x<190)o.x=188.66;
+ if(o.x>=309&&o.x<=311)o.x=307.3;
+ if(o.x>=-229&&o.x<=-227)o.x=-228.25;
 }
+// The footway and crowd controller both use these hand-drawn paths.
+const walks=[
+ ['Queens Court',3.8,15,[[34,28],[34,77],[39,87],[39,111],[39,130],[34,144],[34,212]]],
+ ['Stadium Walk',4,18,[[59,29],[59,95],[55,109],[55,132],[59,146],[59,212]]],
+ ['Churchgate Parade',3.4,18,[[129,28],[129,82],[130,111],[130,128],[129,175],[129,214]]],
+ ['Fort Arcade',4,17,[[354,35],[354,96],[359,118],[355,158],[355,219]]],
+ ['Mint Walk',4.5,15,[[426,35],[426,96],[427,110],[426,165],[426,181]]],
+ ['Mint Garden',4,13,[[391,384],[396,384],[420,372],[444,384],[473,384]]],
+ ['Ballard Walk',3.6,11,[[410,353],[410,371],[420,384],[420,425]]],
+ ['Juhu Bazaar',3.6,20,[[-151,616],[-151,691],[-151,721],[-151,786],[-151,802]]],
+ ['Beach Promenade',4.4,24,[[-243,580],[-246,590],[-251,608],[-251,658],[-251,716],[-251,794],[-251,855],[-249,918]]],
+ ['Oval Loop',3,16,[[240,32],[220,54],[202,96],[200,132],[213,176],[240,207],[267,176],[280,132],[278,96],[260,54],[240,32]]],
+ ['Cross Maidan Walk',3.4,14,[[267,258],[244,290],[232,330],[239,379],[267,422],[295,379],[302,330],[290,290],[267,258]]],
+ ['Horniman Walk',3.2,10,[[455,219],[438,226],[431,244],[438,262],[455,269],[472,262],[479,244],[472,226],[455,219]]],
+ ['Girgaon Bazaar',3.8,12,[[22,370],[22,403],[30,422],[30,446]]],
+ ['Charni Road Walk',4.2,14,[[55,319],[58,345],[55,395],[55,444]]],
+ ['Marine Parade',1.9,16,[...marine.slice(3).map(r=>roadPoint(r,-12.27,0)),roadPoint(marine.at(-1),-12.27,marine.at(-1).len)]],
+ ['Juhu Gardens',3.4,10,[[-128,886],[-111,874],[-93,886],[-111,900],[-128,886]]],
+ ['Fort Court',3.8,14,[[455,38],[455,104],[451,136],[455,179]]],
+ ['Station Walk',3,19,[[19,234.6],[68,234.6],[103,234.6],[141,234.6],[168,234.6]]]
+];
+const footways=[];
+for(const [name,width,count,pts] of walks){
+ const parts=[];let length=0;
+ for(let i=1;i<pts.length;i++){
+ const [X,Z]=pts[i-1],[U,V]=pts[i],len=hypot(U-X,V-Z);
+ const part={name,width,X,Z,U,V,len,u:(U-X)/len,v:(V-Z)/len,at:length};
+ footways.push(part);parts.push(part);length+=len;
+ }
+ const loop=pts[0][0]===pts.at(-1)[0]&&pts[0][1]===pts.at(-1)[1];
+ for(let i=0;i<count;i++){
+ const s=(i+.5)*length/count,k=parts.findIndex(p=>s<p.at+p.len),p=parts[k],t=s-p.at;
+ const dir=i%2?1:-1,offset=-dir*.54;
+ pedestrians.push({person:true,route:parts,segment:k,dir,loop,look:(i+name.length)%4,
+ x:p.X+p.u*t+p.v*offset,z:p.Z+p.v*t-p.u*offset,a:Math.atan2(p.u*dir,p.v*dir),phase:i*2.35});
+ }
+}
+function pathName(X,Z){
+ for(const p of footways){
+ const t=clamp((X-p.X)*p.u+(Z-p.Z)*p.v,0,p.len);
+ if((X-p.X-t*p.u)**2+(Z-p.Z-t*p.v)**2<(p.width*.5)**2)return p.name;
+ }
+}
+const cloth=[[234,173,55],[33,94,131],[184,70,84],[33,136,117],[234,222,201],[81,50,120],[165,198,192],[205,104,44],[65,73,78],[212,134,155],[52,111,74],[160,190,229],[161,58,43],[236,226,112],[54,53,81],[136,63,104],[240,234,225]];
+const trousers=[[38,52,74],[208,193,164],[43,43,47],[113,71,49],[80,107,137],[94,92,72],[170,79,61]];
+pedestrians.forEach((o,i)=>{
+ o.shirt=cloth[(i*7+o.look)%cloth.length];o.pants=trousers[(i*3+o.look)%7];
+ o.stature=((i*7)%13-6)*.017;
+ o.skin=[[171,104,74],[119,73,53],[203,145,100],[148,91,65],[184,125,83]][i%5];
+ o.style=(i*7+Math.floor(i/8))%11;
+ o.pace=o.style===3?2.55:.92+(i%9)*.098;
+});
 function initCity(){
  clock=viewAngle=stride=0;
  ride={name:'Comet',color:'#ff6124',top:37};
@@ -743,6 +877,8 @@ function initCity(){
  }
 }
 initCity();
+let paintId=0;
+for(const o of parked)if(!o.auto&&!o.taxi)o.finish=finishes[++paintId%finishes.length];
 function nearby(){
  let best=null,dist=5;
  for(const o of parked){
@@ -776,7 +912,7 @@ function vehicleShape(o,occupied){
  const pos=[],rgb=[],uv=[],axles=[],indices=[];
  const black='#15161a',rubber='#17181b',metal='#b0b3b6',glass='#20303f',trim='#393b41',gold='#ffad0c',red='#c31418',white='#fff4dd';
  const bike=o.bike,auto=o.auto,taxi=o.taxi,bus=o.bus;
- const paint=bike?'#be2027':auto?'#1a1c22':taxi?'#202127':bus?'#ae2424':'#f95416';
+ const paint=o.finish||(bike?'#be2027':auto?'#1a1c22':taxi?'#202127':bus?'#ae2424':'#f95416');
  let axle=[0,0,0,0];
  // Finishes: matte 0, enamel 1, glass 2, chrome 3, stop lamp 4, bulb 5, plate 6.
  function face(c,k,...pts){
@@ -1154,7 +1290,7 @@ vec3 horizonColor(sampler2D envMap,float yaw,float v){
  function create(o){
  const occupied=!!(o.player||o.vertical!==undefined);
  const kind=o.bike?'Bike':o.auto?'Auto':o.bus?'Bus':o.taxi?'Taxi':'Comet';
- const key=kind+((o.bike||o.auto)&&occupied?(o.player?'Majnu':'Driver'):'');
+ const key=kind+(o.finish||'')+((o.bike||o.auto)&&occupied?(o.player?'Majnu':'Driver'):'');
  let mesh;
  if(templates.has(key))mesh=templates.get(key).clone(key,null,true);
  else{
@@ -1608,25 +1744,86 @@ function renderer(B,scene,engine,sun){
  const edge=coastEdge;
  for(let i=1;i<edge.length;i++){
  const [u,v]=edge[i-1],[U,V]=edge[i];if(V<=v)continue;const pts=[[u,v,0],[900,v,0],[900,V,0],[U,V,0]];
- panel('#d8dce0',pts,1,asphalt,pts.map(([x,z])=>[x/4.6,z/4.6]));
+ panel('#d4cdc2',pts.map(([X,Z])=>[X,Z,-.055]),1,paving,pts.map(([X,Z])=>[X/3.3,Z/3.3]));
+ }
+ const lane=pts=>panel('#d8dce0',pts,1,asphalt,pts.map(([X,Z])=>[X/4.6,Z/4.6]));
+ for(const r of roads){
+ const at=(s,t)=>roadPoint(r,s*r.width,t);
+ lane([at(-1,0),at(1,0),at(1,r.len),at(-1,r.len)]);
+ }
+ // Continue the same world-space asphalt texture through every shared node.
+ for(const list of ends.values()){
+ const {r,end}=list[0];
+ if(list.length===2&&(end?r.end:r.start))continue;
+ const X=end?r.X:r.x,Z=end?r.Z:r.z,R=max(...list.map(e=>e.r.width));
+ lane(Array.from({length:24},(_,i)=>[X+R*cos(PI*i/12),Z+R*sin(PI*i/12),0]));
+ 
+ }
+ // Rounded curb returns. Both ends reuse the actual sidewalk endpoints.
+ for(const list of ends.values()){
+ const arms=list.map(({r,end})=>{
+ const sign=end?-1:1;
+ return {r,end,sign,angle:Math.atan2(sign*r.v,sign*r.u)};
+ }).sort((a,b)=>a.angle-b.angle);
+ if(arms.length<2)continue;
+ for(let i=0;i<arms.length;i++){
+ const a=arms[i],b=arms[(i+1)%arms.length],gap=(b.angle-a.angle+2*PI)%(2*PI);
+ if(gap<.56||gap>2.72)continue;
+ if(a.end?a.r.end:a.r.start)continue;
+ const X=a.end?a.r.X:a.r.x,Z=a.end?a.r.Z:a.r.z;
+ const endpoint=(arm,s,d)=>{
+ const offset=arm.sign*s;
+ return roadPoint(arm.r,(arm.r.width+d)*offset,spanOf(arm.r,offset)[arm.end]);
+ };
+ const A=endpoint(a,-1,0),B=endpoint(b,1,0);
+ const dist=((B[0]-A[0])*sin(b.angle)-(B[1]-A[1])*cos(b.angle))/sin(gap);
+ if(dist>0||dist< -7)continue;
+ const mid=[A[0]+cos(a.angle)*dist,A[1]+sin(a.angle)*dist];
+ const curve=(t,d,h)=>{
+ const L=endpoint(a,-1,d),R=endpoint(b,1,d),k=1-t;
+ return [0,1].map(j=>k*k*L[j]+2*k*t*(mid[j]+d*((L[j]-A[j])+(R[j]-B[j]))/max(.01,d))+t*t*R[j]).concat(h);
+ };
+ for(let j=0;j<6;j++){
+ const l=j/6,r=(j+1)/6;
+ lane([[X,Z,0],curve(l,0,0),curve(r,0,0)]);
+ const pts=[curve(l,0,.004),curve(l,2.6,.004),curve(r,2.6,.004),curve(r,0,.004)];
+ panel('#ffffff',pts,1,paving,pts.map(([x,z])=>[x/2.25,z/2.25]));
+ const c=j<3?'#e8ae46':'#312d2b';
+ panel(c,[curve(l,0,.004),curve(r,0,.004),curve(r,0,.105),curve(l,0,.105)]);
+ panel(c,[curve(l,0,.105),curve(r,0,.105),curve(r,.34,.105),curve(l,.34,.105)]);
+ }
+ }
  }
  let layer=0;
  collectGround=(c,p)=>{
  const grass=c===lawn;
- const lift=p.length>4?(++layer*.003+.011):c==='#968775'||c==='#9e8b78'?.004:c==='#312d2b'||c==='#f3bc49'?.014: c==='#cfac7b'||c==='#d3ae79'||c==='#b39863'||c==='#e8d8ac'?.065+(c==='#e8d8ac'?.004:0):.009;
+ const lift=p.length>4?((layer++%3)*.004+.016):c==='#968775'||c==='#9e8b78'?.004:c==='#312d2b'||c==='#f3bc49'?.014: c==='#cfac7b'||c==='#d3ae79'||c==='#b39863'||c==='#e8d8ac'?.065+(c==='#e8d8ac'?.004:0):.009;
  panel(grass||c==='#968775'||c==='#9e8b78'?'#ffffff':c,p.map(([x,z,y])=>[x,z,y+lift]),1,grass?grassTile:c==="#968775"||c==="#9e8b78"?paving:white,p.map(([x,z])=>[x/(grass?3.4:2.25),z/(grass?3.4:2.25)]));
  };
  try{streets()}finally{collectGround=null}
+ // Textured paths overlap at rounded joints. Keep the road crossings clear.
+ for(const p of footways){
+ const r=p.width/2;
+ const point=(t,d)=>[p.X+p.u*t+p.v*d,p.Z+p.v*t-p.u*d,.047];
+ const plot=pts=>panel('#ffe2af',pts,1,paving,pts.map(([X,Z])=>[X/2.8,Z/2.8]));
+ for(let t=0;t<p.len;t+=1.5){
+ const T=min(t+1.5,p.len),[X,Z]=point((t+T)/2,0),near=closest(X,Z);
+ if(near.d<near.r.width-.15)continue;
+ plot([point(t,-r),point(t,r),point(T,r),point(T,-r)]);
+ }
+ for(const t of [0,p.len])plot(Array.from({length:12},(_,i)=>point(t+r*cos(i*PI/6),r*sin(i*PI/6))));
+ }
  // Embedded lane studs, kerbside grates and stone kerbs.
  for(let r of roads){
  pool=district((r.x+r.X)/2,(r.z+r.Z)/2);
  const p=(u,y,t)=>roadPoint(r,u,t,y);
  for(const side of [-1,1]){
- const a=r.start?0:10,b=r.end?r.len:r.len-10;
+ const [a,b]=spanOf(r,side);
  const pt=(d,t)=>p(side*(r.width-d),.018,t);
  panel('#ffffff',[pt(0,a),pt(.48,a),pt(.48,b),pt(0,b)],0,gutter);
  }
- for(let t=12;t<r.len-11;t+=6){
+ const [first,last]=crossingSpan(r);
+ for(let t=6*Math.ceil((first+3)/6);t<last-3;t+=6){
  block(p,'#e7b44c',0,.012,t,.15,.024,.11);
  for(let side of [-1,1]){
  const edge=side*r.width;
@@ -1638,7 +1835,7 @@ function renderer(B,scene,engine,sun){
  }
  }
  for(let side of [-1,1]){
- const start=r.start?0:10,end=r.end?r.len:r.len-10;
+ const [start,end]=spanOf(r,side);
  const count=max(1,round((end-start)/2));
  for(let i=0;i<count;i++){
  const t=start+(end-start)*i/count,T=i===count-1?end:start+(end-start)*(i+1)/count;
@@ -1944,7 +2141,7 @@ function renderer(B,scene,engine,sun){
  function person(o){
  shade({...o,person:true});
  const dist=depth(o.x,o.z);
- if(o.player||dist<11||fallPose(o)){drawPerson(o);return}
+ if(o.player||dist<(mobile?7:10)||fallPose(o)){drawPerson(o);return}
  // Reuse only the pose. Translation still follows the rigid body every frame.
  let saved=poses.get(o);
  if(saved&&clock>=saved.at&&clock<saved.until&&abs(saved.a-o.a)<.1){
@@ -1961,7 +2158,7 @@ function renderer(B,scene,engine,sun){
  drawPerson(o);
  if(!photos.people)return;
  const parts=starts.filter(([b,n])=>b.n>n).map(([b,n])=>[b,b.data.slice(n,b.n)]);
- if(parts.length)poses.set(o,{parts,x:o.x,z:o.z,a:o.a,at:clock,until:clock+1/(dist<22?19:12)});
+ if(parts.length)poses.set(o,{parts,x:o.x,z:o.z,a:o.a,at:clock,until:clock+1/(dist<22?17:10)});
  }
  function drawPerson(o){
  const img=o.player?photos.majnu:photos.people;
@@ -1994,7 +2191,7 @@ function renderer(B,scene,engine,sun){
  }
  for(let group of [traffic,parked,pedestrians])for(let o of group){
  let d=depth(o.x,o.z);
- if(d<.6||d>(o.person?(quality===2?46:62):(quality===2?165:215))||abs((o.x-cx)*ca-(o.z-cz)*sa)>d*mid/F+5)continue;
+ if(d<.6||d>(o.person?(quality===2?40:mobile?49:62):(quality===2?165:215))||abs((o.x-cx)*ca-(o.z-cz)*sa)>d*mid/F+5)continue;
  if(o.person)person(o);else {if(d<55)shade(o);fleet.show(o,o)}
  }
  if(ride&&boom>(ride.bike?1.35:ride.auto?1.95:2.85)){const driver={...ride,x,z,a,player:true};shade(driver);fleet.show(driver,ride.name)}else if(!ride&&boom>1.36)person({x,z,a,phase:stride,player:true});
@@ -2232,7 +2429,9 @@ function radar(){
  map.fillStyle='#225363';map.beginPath();map.moveTo(-600,-400);for(const [X,Z] of coastEdge)map.lineTo(X,Z);map.lineTo(-600,1050);map.fill();
  map.fillStyle='#ecc582';for(const b of beaches){map.beginPath();for(let [X,Z] of beachOutline(b))map.lineTo(X,Z);map.fill()}
  map.fillStyle='#488859';for(let p of parks){map.beginPath();map.ellipse(p.x,p.z,p.w,p.l,0,0,7);map.fill()}
- map.lineCap='round';map.strokeStyle='#c5c3b9';for(let r of roads){map.lineWidth=r.width*2;map.beginPath();map.moveTo(r.x,r.z);map.lineTo(r.X,r.Z);map.stroke()}
+ map.lineCap='round';map.strokeStyle='#d6ae79';
+ for(const p of footways){map.lineWidth=p.width;map.beginPath();map.moveTo(p.X,p.Z);map.lineTo(p.U,p.V);map.stroke()}
+ map.strokeStyle='#c5c3b9';for(let r of roads){map.lineWidth=r.width*2;map.beginPath();map.moveTo(r.x,r.z);map.lineTo(r.X,r.Z);map.stroke()}
  if(!ride){
  map.fillStyle='#ffad42';map.strokeStyle='#4b2512';map.lineWidth=2;
  for(const o of foodStops){
@@ -2381,7 +2580,7 @@ function onRoad(X,Z){
 function valid(X,Z){
  if(ride)return onRoad(X,Z);
  const p=closest(X,Z);
- if(p.d<p.r.width+2.7||parkAt(X,Z)||beachAt(X,Z))return true;
+ if(p.d<p.r.width+2.7||pathName(X,Z)||parkAt(X,Z)||beachAt(X,Z))return true;
  if(p.r.name==='Marine Drive'&&p.d<13.3&&((X-p.x)*p.r.v-(Z-p.z)*p.r.u)<0)return true;
  return (abs(Z-346)<3&&X>=165&&X<=355)||(abs(X-267)<3&&Z>=225&&Z<=439)||(abs(Z-122)<3&&X>180&&X<300);
 }
@@ -2593,21 +2792,38 @@ function physicsWorld(B,scene,hk){
  for(let entry of agents){
  const o=entry.o;
  if(o.person){
- const distance=hypot(x-o.x,z-o.z);
- if(distance>91&&entry.item){entry.item.drop();entry.item=null}
- if(!entry.item){if(distance>75)continue;entry.item=entry.make()}
+ const dx=x-o.x,dz=z-o.z,distance2=dx*dx+dz*dz;
+ if(distance2>91*91&&entry.item){entry.item.drop();entry.item=null}
+ if(!entry.item){if(distance2>75*75)continue;entry.item=entry.make()}
  }
  const item=entry.item,p=item.node.position,vel=item.lastVelocity;
  if(o.stun>clock||o.brakeUntil>clock){coast(item);entry.limit=0;entry.look=0;continue}
  const current=item.node.rotationQuaternion.toEulerAngles().y;
  let target,heading;
  if(o.person){
+ const pace=o.pace;
+ if(o.route){
+ let p0=o.route[o.segment];
+ const at=(p.x-p0.X)*p0.u+(p.z-p0.Z)*p0.v;
+ if(o.dir>0?at>p0.len-.52:at<.52){
+ const next=o.segment+o.dir;
+ if(next>=0&&next<o.route.length)o.segment=next;
+ else if(o.loop)o.segment=(next+o.route.length)%o.route.length;
+ else o.dir*=-1;
+ p0=o.route[o.segment];
+ }
+ const across=(p.x-p0.X)*p0.v-(p.z-p0.Z)*p0.u;
+ const adjust=clamp((-o.dir*.54-across)*1.45,-1.15,1.15);
+ target=new V(p0.u*pace*o.dir+p0.v*adjust,0,p0.v*pace*o.dir-p0.u*adjust);
+ heading=Math.atan2(target.x,target.z);
+ o.a+=clamp(Math.atan2(sin(heading-o.a),cos(heading-o.a)),-dt*5,dt*5);
+ }else{
  if(o.horizontal){if(p.x>=o.end)o.dir=-1;if(p.x<=o.start)o.dir=1;o.a=o.dir*PI/2}
  else{if(p.z>=o.end)o.a=PI;if(p.z<=o.start)o.a=0}
  heading=o.a;
- const pace=1.22+.085*o.look;
  target=o.horizontal?new V(o.dir*pace,0,clamp((entry.home-p.z)*.8,-.65,.65)):new V(clamp((entry.home-p.x)*.8,-.65,.65),0,cos(o.a)*pace);
- o.phase+=hypot(vel.x,vel.z)*dt*2*PI/1.16;
+ }
+ o.phase+=hypot(vel.x,vel.z)*dt*2*PI/(o.style===3?1.88:1.16);
  }else{
  const k=o.vertical?'z':'x';
  if(o.v>0?p[k]>o.end:p[k]<o.start){
@@ -2719,7 +2935,7 @@ function hud(){
  $('action').classList.toggle('foot',!ride);
  const heading=(round(a*180/PI)%360+360)%360;
  $('goal').textContent=ride?ride.name+' • '+heading+'°':'Majnu • On foot';
- $('nav').textContent=beachAt(x,z)?.name||parkAt(x,z)?.name||closest(x,z).r.name;
+ $('nav').textContent=beachAt(x,z)?.name||parkAt(x,z)?.name||(!ride&&pathName(x,z))||closest(x,z).r.name;
  $('toast').hidden=messageTime<=0;
  if(gain){osc.frequency.value=(ride?.bike?91:ride?.auto?78:48)+abs(v)*2.2+(abs(v)%9)*5;gain.gain.value=muted||!ride?0:.065}
  radar();
@@ -2741,7 +2957,8 @@ function openMap(){
  path('#165473',[[-570,-170],...coastEdge,[-570,1100]]);
  for(const b of beaches)path('#e3b579',beachOutline(b));
  for(let p of parks)path('#438953',Array.from({length:48},(_,i)=>[p.x+p.w*cos(i*PI/24),p.z+p.l*sin(i*PI/24)]));
- g.lineCap='round';for(let r of roads)path('#bcb9ae',[[r.x,r.z],[r.X,r.Z]],r.width*1.5);
+ g.lineCap='round';for(const p of footways)path('#e1b884',[[p.X,p.Z],[p.U,p.V]],2.2);
+ for(let r of roads)path('#bcb9ae',[[r.x,r.z],[r.X,r.Z]],r.width*1.5);
  const lots=[...solidBuildings];
  for(let {x:X,z:Z,w,l,h} of lots.sort((a,b)=>b.z-a.z)){
  path('#865f52',[[X-w,Z-l],[X+w,Z-l],[X+w,Z-l,h],[X-w,Z-l,h]]);
@@ -2776,7 +2993,7 @@ function openMap(){
  if(state==='paused')run();
  if(ride){ride.stun=0;v=lateral=0;changeRide()}
  majnu.fall=null;majnu.stun=0;shake=0;x=X;z=Z;v=steer=viewAngle=0;
- a=cam=[0,.48,1.05,.5,.4,.77,.62,0,PI*1.18,-.64][i];clearMotion();notice(name);
+ a=cam=[0,.48,1.05,.5,.4,.77,.62,0,PI*1.18,-.64,.42,-.8][i];clearMotion();notice(name);
  };
  $('places').appendChild(b);
  });
