@@ -1405,16 +1405,16 @@ function physicsWorld(B,scene,hk){
  if(!scene.enablePhysics(new V(0,-9.81,0),new B.HavokPlugin(true,hk)))throw Error('Havok startup');
  const physics=scene.getPhysicsEngine();
  physics.setTimeStep(dt);physics.setSubTimeStep(dt*1000);
- function hull(X,Z,y,w,h,l,angle,mass=0,capsule=false,animated=false){
+ function hull(X,Z,y,w,h,l,angle,mass=0,capsule=false){
  const node=new B.TransformNode(capsule?'walker':'hull',scene);
  node.position.set(X,y,Z);node.rotationQuaternion=Q.RotationYawPitchRoll(angle,0,0);
- const body=new B.PhysicsBody(node,animated?M.ANIMATED:mass?M.DYNAMIC:M.STATIC,false,scene);
+ const body=new B.PhysicsBody(node,mass?M.DYNAMIC:M.STATIC,false,scene);
  const shape=capsule?new B.PhysicsShapeCapsule(new V(0,-.56,0),new V(0,.56,0),.31,scene):
  new B.PhysicsShapeBox(V.Zero(),Q.Identity(),new V(w,h,l),scene);
  shape.material={friction:.01,restitution:.035};body.shape=shape;
  if(mass){
  body.setMassProperties({mass,inertia:new V(1e8,mass*(capsule?.2:1.8),1e8)});
- body.setAngularDamping(capsule?0:1.1);body.setLinearDamping(.045);
+ if(B.PhysicsActivationControl)body.setActivationControl?.(B.PhysicsActivationControl.ALWAYS_ACTIVE);body.setAngularDamping(capsule?0:1.1);body.setLinearDamping(.045);
  }
  return {node,body,mass,drop(){body.dispose();shape.dispose();node.dispose()}};
  }
@@ -1434,25 +1434,49 @@ function physicsWorld(B,scene,hk){
  respawn();
  const agents=[...traffic,...pedestrians].map(o=>{
  const angle=o.person?o.a:(o.vertical?0:PI/2)+(o.v<0?PI:0);
- const make=()=>hull(o.x,o.z,o.person?.88:o.bus?1.56:.76,o.bus?2.46:2,o.bus?3:1.46,o.bus?8.6:4.36,angle,0,o.person,true);
- return {o,make,item:make(),angle};
+ const make=()=>hull(o.x,o.z,o.person?.88:o.bus?1.56:.76,o.bus?2.46:2,o.bus?3:1.46,o.bus?8.6:4.36,angle,o.person?75:o.bus?6200:1360,!!o.person);
+ return {o,make,item:make(),angle,lane:o.vertical?"x":"z",center:o.vertical?o.x:o.z,home:o.x,look:0,limit:0};
  });
  function control(){
  clock+=dt;hit-=dt;messageTime-=dt;
  if(drag===null&&(ride||keys.w||keys.s||keys.a||keys.d))viewAngle=Math.atan2(sin(viewAngle),cos(viewAngle))*Math.exp(-8*dt);
  for(let entry of agents){
- const {o,item}=entry,p=item.node.position.clone();
+ const {o,item}=entry,p=item.node.position,vel=item.body.getLinearVelocity();
+ const current=item.node.rotationQuaternion.toEulerAngles().y;
+ let target,heading;
  if(o.person){
  if(p.z>=o.end)o.a=PI;if(p.z<=o.start)o.a=0;
+ heading=o.a;
  const pace=1.22+.085*o.look;
- p.z+=cos(o.a)*pace*dt;o.phase+=pace*dt*2*PI/1.16;
+ target=new V(clamp((entry.home-p.x)*.8,-.65,.65),0,cos(o.a)*pace);
+ o.phase+=hypot(vel.x,vel.z)*dt*2*PI/1.16;
  }else{
- const k=o.vertical?'z':'x';p[k]+=o.v*dt;
- if(p[k]>o.end||p[k]<o.start){
- o[k]=o.v>0?o.start:o.end;item.drop();entry.item=entry.make();continue;
+ const k=o.vertical?'z':'x';
+ if(o.v>0?p[k]>o.end:p[k]<o.start){
+ o[k]=o.v>0?o.start:o.end;o[entry.lane]=entry.center;
+ item.drop();entry.item=entry.make();entry.limit=0;entry.look=0;continue;
+ }
+ const direction=new V(sin(entry.angle),0,cos(entry.angle));
+ const across=new V(direction.z,0,-direction.x);
+ if(entry.look--<=0){
+ entry.look=5;entry.limit=abs(o.v);
+ const front=p.add(direction.scale(o.bus?4.38:2.25));front.y=.77;
+ for(let edge of [-.88,0,.88]){
+ const from=front.add(across.scale(edge));
+ const result=physics.raycast(from,from.add(direction.scale(16)));
+ if(result.hasHit)entry.limit=min(entry.limit,max(0,(result.hitDistance-1.9)*.91));
  }
  }
- item.body.setTargetTransform(p,Q.RotationYawPitchRoll(o.person?o.a:entry.angle,0,0));
+ const correction=clamp((entry.center-p[entry.lane])*1.1,-1.4,1.4);
+ target=direction.scale(entry.limit);target[entry.lane]=correction;
+ heading=entry.angle;
+ o.a=current;
+ }
+ const diff=target.subtract(vel);diff.y=0;
+ const accel=o.person?4:entry.limit<abs(o.v)?10:3.8;
+ item.body.applyImpulse(diff.scale(item.mass*min(1,dt*accel/max(.001,diff.length()))),p);
+ const turn=Math.atan2(sin(heading-current),cos(heading-current));
+ item.body.setAngularVelocity(new V(0,clamp(turn*5,-2,2),0));
  }
  const {body,node,mass}=player,velocity=body.getLinearVelocity();
  const forward=new V(sin(a),0,cos(a)),side=new V(cos(a),0,-sin(a));
