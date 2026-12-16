@@ -531,6 +531,121 @@ function loadArt(name,retry=false){
  img.src='/'+name+'.webp'+(retry?'?retry=1':'');
  });
 }
+// Majnu's single indexed skin uses the existing photo atlas. This reader
+// handles only the packed, non-interleaved glTF layout shipped with the game.
+let majnuAsset;
+async function loadMajnu(){
+ for(let i=0;i<2;i++){
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),16000);
+ try{
+ const res=await fetch('./majnu-v2.gltf',{signal:abort.signal,cache:i?'reload':'default'});
+ if(!res.ok)throw Error('Model HTTP '+res.status);
+ const file=await res.json(),raw=atob(file.buffers[0].uri.split(',')[1]);
+ if(raw.length!==file.buffers[0].byteLength)throw Error('Incomplete model');
+ const data=new Uint8Array(raw.length);
+ for(let j=0;j<raw.length;j++)data[j]=raw.charCodeAt(j);
+ majnuAsset={file,buffer:data.buffer};return;
+ }catch(e){console.warn('Majnu model',e)}
+ finally{clearTimeout(timer)}
+ }
+ // Keep the original on-foot mesh available during a failed asset download.
+}
+function rigMajnu(B,scene,shadows){
+ const {file,buffer}=majnuAsset,primitive=file.meshes[0].primitives[0];
+ const V=B.Vector3,Q=B.Quaternion;
+ const mesh=new B.Mesh('Majnu • Bandra cotton',scene);
+ function read(index){
+ const a=file.accessors[index],v=file.bufferViews[a.bufferView];
+ const Type={5126:Float32Array,5123:Uint16Array,5121:Uint8Array}[a.componentType];
+ const src=new Type(buffer,v.byteOffset,v.byteLength/Type.BYTES_PER_ELEMENT);
+ if(Type===Float32Array||a.type==='SCALAR')return src;
+ const scale=a.normalized?(Type===Uint16Array?65535:255):1;
+ return Float32Array.from(src,x=>x/scale);
+ }
+ for(const [key,kind,size] of [['POSITION','position',3],['NORMAL','normal',3],['TEXCOORD_0','uv',2],['COLOR_0','color',4],['JOINTS_0','matricesIndices',4],['WEIGHTS_0','matricesWeights',4]]){
+ mesh.setVerticesData(kind,read(primitive.attributes[key]),false,size);
+ }
+ // Local +Z is forward. Reverse glTF triangle winding for the LH scene.
+ const indices=read(primitive.indices).slice();
+ for(let i=0;i<indices.length;i+=3){const a=indices[i];indices[i]=indices[i+1];indices[i+1]=a}
+ mesh.setIndices(indices);mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;
+ const skeleton=new B.Skeleton('Majnu','majnu02',scene),bones={},parents=[];
+ file.nodes.forEach((node,i)=>{for(const child of node.children||[])parents[child]=i});
+ for(const id of file.skins[0].joints){
+ const node=file.nodes[id],parent=skeleton.bones[parents[id]]||null;
+ bones[node.name]=new B.Bone(node.name,skeleton,parent,B.Matrix.Translation(...node.translation));
+ }
+ mesh.skeleton=skeleton;mesh.numBoneInfluencers=2;
+ const image=photos.majnu;
+ const tex=new B.DynamicTexture('Majnu portrait',{width:image.width,height:image.height},scene,true,B.Texture.TRILINEAR_SAMPLINGMODE);
+ tex.getContext().drawImage(image,0,0);tex.update(false,false);
+ tex.anisotropicFilteringLevel=4;tex.wrapU=tex.wrapV=B.Texture.CLAMP_ADDRESSMODE;
+ const mat=mesh.material=new B.PBRMaterial('Cotton and denim',scene);
+ mat.albedoTexture=tex;mat.roughness=.85;mat.metallic=0;mat.specularIntensity=.35;
+ mat.directIntensity=1.33;mat.backFaceCulling=false;mat.twoSidedLighting=true;
+ mesh.receiveShadows=true;shadows.addShadowCaster(mesh);
+ const unit=1.81/480,rest=V.FromArray(file.nodes[0].translation);
+ function turn(name,pitch,yaw=0,roll=0){
+ bones[name].rotationQuaternion=Q.RotationYawPitchRoll(yaw,pitch,roll);
+ }
+ function pose(){
+ const visible=!ride&&boom>1.36;
+ mesh.setEnabled(visible);if(!visible)return;
+ const fall=fallPose(majnu),down=fall?.amount||0;
+ const motion=clamp(walkBlend,0,1)*(1-down),run=runBlend*motion;
+ const sway=sin(stride)*motion,breath=sin(clock*2.25)*(1-motion);
+ const lean=steer*motion,twist=sway*(.14+.105*run);
+ const bob=motion*(.014+.021*run)*cos(2*stride);
+ const shift=.016*sway;
+ let hip=rest.y-.012+bob-.012*run;
+ // Lower the hips at heel strike so the planted shoe stays within leg reach.
+ const support=.51-.17*run;
+ const phase=((stride/(2*PI)+.75)%1+1)%1;
+ const span=motion*(1.45+.85*run)*support*.5;
+ for(const s of [-1,1]){
+ const beat=(phase+(s<0?.5:0))%1;
+ if(beat>support)continue;
+ const zFoot=(1-2*beat/support)*span+s*.012;
+ hip=min(hip,32*unit+Math.sqrt(max(0,(205*unit)**2-zFoot*zFoot)));
+ }
+ bones.Pelvis.position=new V(shift,hip,0);
+ turn('Spine',.037*motion+.135*run,twist*.56,-lean*.086);
+ turn('Chest',.015*breath+.075*run,twist*.44,-.017*sway);
+ turn('Neck',-.07*run,-twist*.35);
+ turn('Head',-.045*run+.012*breath,.10*sin(clock*1.32)*(1-motion)+.25*lean-.44*twist,.018*breath);
+ for(const s of [-1,1]){
+ const k=s<0?'L':'R',swing=s*sway;
+ // Place a foot on the ground for the support portion of each stride,
+ // then solve the thigh and shin angles to meet the ankle in the air.
+ const beat=(phase+(s<0?.5:0))%1;
+ const t=clamp((beat-support)/(1-support),0,1);
+ const lift=sin(PI*t)*motion;
+ const reach=beat<support?1-2*beat/support:-cos(PI*t);
+ const dz=reach*span+s*.012+down*.13*s;
+ const pitch=lift*(.34+.58*run)*cos(t*PI);
+ const dy=hip-32*unit-lift*(.12+.23*run)-.12*down;
+ const bend=Math.acos(clamp(hypot(dy,dz)/(206*unit),.05,1));
+ const thigh=-Math.atan2(dz,dy)-bend;
+ turn(k+'Thigh',thigh,0,-shift*.86);
+ turn(k+'Shin',2*bend);
+ turn(k+'Foot',pitch-thigh-2*bend,.082*s);
+ const arm=swing*(.39+.31*run)+.09+.19*run+.012*breath;
+ turn(k+'Arm',arm,0,s*(.026+.10*run+.38*down));
+ turn(k+'Forearm',-.18-.14*motion-.94*run-.095*swing);
+ turn(k+'Hand',-.065+.073*swing,s*.14);
+ }
+ const yaw=Q.RotationYawPitchRoll(a,0,0);
+ if(down){
+ const tilt=down*1.52;
+ const rot=Q.RotationAxis(new V(fall.dz,0,-fall.dx).normalize(),tilt);
+ mesh.rotationQuaternion=rot.multiply(yaw);
+ mesh.position.set(x-hip*sin(tilt)*fall.dx,.24*down,z-hip*sin(tilt)*fall.dz);
+ }else{
+ mesh.rotationQuaternion=yaw;mesh.position.set(x,.014,z);
+ }
+ }
+ return pose;
+}
 function human(o,emit){
  const hero=o.player,look=o.look||0,female=!hero&&look%2===1;
  const dist=depth(o.x,o.z),K=F/max(.05,dist),X=mid+((o.x-cx)*ca-(o.z-cz)*sa)*K;
@@ -2231,6 +2346,7 @@ function renderer(B,scene,engine,sun){
  }
  const plate=surface(256,64,g=>{fill(g,'#fff4cd',0,0,256,64);g.fillStyle='#191a21';g.textAlign='center';g.font='bold 38px Arial';g.fillText('MH 01 AR 007',128,46,234)});
  const fleet=garage(B,scene,shadows,plate,mirror);
+ const poseMajnu=majnuAsset?rigMajnu(B,scene,shadows):null;
  const skyPass=evening(B,scene,fleet.env);
  const bloom=surface(128,128,g=>{
  const r=g.createRadialGradient(64,64,0,64,64,64);
@@ -2331,6 +2447,7 @@ function renderer(B,scene,engine,sun){
  });
  }
  function actors(){
+ if(poseMajnu)poseMajnu();
  for(const {vendor:o} of foodStops){
  const d=depth(o.x,o.z);
  if(d>.7&&d<42&&abs((o.x-cx)*ca-(o.z-cz)*sa)<d*mid/F+1)person(o);
@@ -2347,7 +2464,10 @@ function renderer(B,scene,engine,sun){
  if(d<.6||d>(o.person?(quality===2?40:mobile?49:62):(quality===2?165:215))||abs((o.x-cx)*ca-(o.z-cz)*sa)>d*mid/F+5)continue;
  if(o.person)person(o);else {if(d<55)shade(o);fleet.show(o,o)}
  }
- if(ride&&boom>(ride.bike?1.35:ride.auto?1.95:2.85)){const driver={...ride,x,z,a,player:true};shade(driver);fleet.show(driver,ride.name+(ride.finish||""))}else if(!ride&&boom>1.36)person({x,z,a,phase:stride,player:true});
+ if(ride&&boom>(ride.bike?1.35:ride.auto?1.95:2.85)){const driver={...ride,x,z,a,player:true};shade(driver);fleet.show(driver,ride.name+(ride.finish||""))}else if(!ride&&boom>1.36){
+ if(poseMajnu)shade({x,z,a,person:true});
+ else person({x,z,a,phase:stride,player:true});
+ }
  fleet.finish();
  }
 
@@ -3247,13 +3367,13 @@ async function launch(check=false){
  const [hk]=await Promise.all([
  loadPhysics(),
  script('https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js','BABYLON').catch(()=>script('https://unpkg.com/babylonjs@7.54.3/babylon.js','BABYLON')),
- ...artNames.map(name=>loadArt(name))
+ loadMajnu(),...artNames.map(name=>loadArt(name))
  ]);
  boot(hk,check);
  gameScene.onBeforeRenderObservable.add(()=>{stage='Drawing street life';render();stage='Rendering the city'});
  if(check){
  stage='Checking scene';gameScene.render(false,false);gameScene.render(false,false);
- $('startup').textContent='Game files and physics loaded. WebGL 2 is required to play.';
+ $('startup').textContent=(majnuAsset?'Majnu’s 3D model, game files and physics loaded.':'Game files and physics loaded with the original character.')+' WebGL 2 is required to play.';
  gameScene.dispose();bEngine.dispose();
  }
 }
