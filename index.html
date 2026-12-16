@@ -123,7 +123,7 @@ body:not(.home) #car{display:none}
 <div id="menu" hidden><div><small id="kicker">★ &nbsp; MUMBAI &nbsp; / &nbsp; MARINE DRIVE</small>
 <h1>MUMBAI<br><em>RUSH</em></h1>
 <div id="brief"><small id="tag">Majnu &nbsp; • &nbsp; Mumbai</small>
-<p id="copy">Marine Drive • Churchgate • Fort<br>Free Roam • Paused</p>
+<p id="copy">Marine Drive • Churchgate • Fort<br>Free Roam • Babylon.js + Havok</p>
 <div id="actions"><button class="primary" id="start">RESUME ▶</button><button id="graphics" style="font-size:11px;padding:9px">Graphics · Auto</button></div>
 <button id="openCity" style="margin-top:14px;padding:9px 12px;font-size:11px">EXPLORE SOUTH MUMBAI • 3D MAP</button><div id="help">WASD / arrows · Space run / handbrake · M map · E enter / exit<br>C view · R reset · Esc pause</div></div></div></div>
 <div id="cityMap" hidden><canvas id="atlas" width="860" height="600"></canvas><section><small>SOUTH MUMBAI • CITY MAP</small><p id="directions"></p><div id="places"></div><button class="primary" id="closeMap">BACK</button></section></div>
@@ -1022,111 +1022,16 @@ function actor(o){
  ctx.fillStyle='#8efafa';ctx.font='bold 14px Arial';ctx.textAlign='center';ctx.fillText(o.name.toUpperCase()+' ▼',X,Y);
  }
 }
-// World coordinates are east, north, altitude. Static mesh buffers survive between frames.
-let collectGround=null, gpu=null, useGPU=true;
-function renderer(canvas){
- const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,depth:true,stencil:false});
- if(!gl)return null;
- const vertex=`#version 300 es
- layout(location=0) in vec3 point;
- layout(location=1) in vec2 uv;
- layout(location=2) in vec4 tint;
- uniform vec4 camera,lens;
- uniform vec2 origin;
- uniform bool casting;
- out vec3 pos,lightPos;
- out vec2 tex;
- out vec4 color;
- void main(){
- pos=point;tex=uv;color=tint;
- vec2 p=point.xy-camera.xy;
- float d=dot(p,camera.zw);
- float side=dot(p,vec2(camera.w,-camera.z));
- lightPos=vec3((point.xy-origin+point.z*vec2(.91,-.68))/34.,-point.z/65.);
- gl_Position=casting?vec4(lightPos,1.):vec4(side*lens.x,(point.z-lens.z)*lens.y+d*lens.w,1.002*d-.5,d);
- }`;
- const fragment=`#version 300 es
- precision highp float;
- precision highp sampler2DShadow;
- uniform sampler2D imageMap;
- uniform sampler2DShadow sunMap;
- uniform vec4 camera,lens;
- uniform bool casting;
- in vec3 pos,lightPos;
- in vec2 tex;
- in vec4 color;
- out vec4 pixel;
- void main(){
- float kind=color.w>7.?color.w:floor(color.w+.5);
- vec4 sampleColor=texture(imageMap,tex);
- if(kind==2. && sampleColor.a<.48)discard;
- if(casting){pixel=vec4(1.);return;}
- vec3 c=color.rgb*sampleColor.rgb;
- if(kind>7.)c=sampleColor.a>.70?sampleColor.rgb*(kind-8.):color.rgb;
- vec3 delta=pos-vec3(camera.xy,lens.z);
- float dist=length(delta);
- vec3 ray=normalize(delta);
- vec3 normal=normalize(cross(dFdx(pos),dFdy(pos)));
- if(dot(normal,ray)>0.)normal=-normal;
- vec3 sun=normalize(vec3(-.91,.68,1.));
- vec3 st=lightPos*.5+.5;
- float shade=1.;
- if(kind!=2. && kind<6.){
- float edge=max(abs(lightPos.x),abs(lightPos.y));
- if(edge<1.){
- st.z-=.0013;
- shade=mix(texture(sunMap,st),1.,smoothstep(.79,1.,edge));
- }
- float diffuse=max(0.,dot(normal,sun));
- c*=vec3(.71,.74,.8)+vec3(.53,.425,.29)*diffuse*shade;
- if(kind==4.||kind==5.){
- vec3 r=reflect(ray,normal);
- vec3 sky=mix(vec3(.09,.095,.12),vec3(.93,.73,.58),smoothstep(-.14,.22,r.z));
- sky=mix(sky,vec3(.32,.46,.62),smoothstep(.2,.9,r.z));
- float fres=pow(1.-abs(dot(ray,normal)),3.);
- c=mix(c,sky,(kind==5.?.49:.085)+.38*fres);
- c+=vec3(1.,.77,.56)*pow(max(dot(sun,r),0.),65.)*shade;
- }
- }
- float haze=smoothstep(14.,230.,dist);
- pixel=vec4(mix(c,vec3(.93,.787,.69),haze*.94),1.);
- }`;
- const program=gl.createProgram();
- for(const [stage,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
- const sh=gl.createShader(stage);gl.shaderSource(sh,src);gl.compileShader(sh);
- if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
- gl.attachShader(program,sh);gl.deleteShader(sh);
- }
- gl.linkProgram(program);
- if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
- gl.useProgram(program);
- const uniform=name=>gl.getUniformLocation(program,name);
- const cast=uniform('casting'),camera=uniform('camera'),lens=uniform('lens'),origin=uniform('origin');
- gl.uniform1i(uniform('sunMap'),1);
- gl.enable(gl.DEPTH_TEST);
- const shadowSize=innerWidth<950?1024:2048,fb=gl.createFramebuffer(),sun=gl.createTexture();
- gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,sun);
- gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,shadowSize,shadowSize);
- const param=(k,v)=>gl.texParameteri(gl.TEXTURE_2D,k,v);
- param(gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
- param(gl.TEXTURE_MIN_FILTER,gl.LINEAR);param(gl.TEXTURE_MAG_FILTER,gl.LINEAR);
- gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
- gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,sun,0);
- gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
- if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Shadow framebuffer');
- gl.activeTexture(gl.TEXTURE0);
- const white=surface(2,2,g=>fill(g,'#fff',0,0,2,2)),textures=new Map(),colors=new Map();
- function texture(img){
- if(textures.has(img))return textures.get(img);
- let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
- gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
- gl.generateMipmap(gl.TEXTURE_2D);
- textures.set(img,t);return t;
- }
+let collectGround=null,gameScene=null,bEngine=null,bCamera=null,gpu=null,useGPU=true;
+function renderer(B,scene,engine,sun){
+ const white=surface(2,2,g=>fill(g,'#fff',0,0,2,2)),colors=new Map();
  const fixed=new Map(),moving=new Map();
+ const shadows=new B.ShadowGenerator(innerWidth<950?1024:2048,sun);
+ shadows.usePercentageCloserFiltering=true;shadows.filteringQuality=B.ShadowGenerator.QUALITY_LOW;
+ shadows.bias=.0004;shadows.normalBias=.025;shadows.setDarkness(.28);
  let pool=fixed;
  function batch(img=white){
- if(!pool.has(img))pool.set(img,{tex:texture(img),buffer:gl.createBuffer(),data:new Float32Array(8192),n:0});
+ if(!pool.has(img))pool.set(img,{img,data:new Float32Array(8192),n:0});
  return pool.get(img);
  }
  function add(b,p,u,v,r,g,blue,k){
@@ -1266,68 +1171,118 @@ function renderer(canvas){
  }
  if(ride)carMesh({...ride,x,z,a,player:true});else person({x,z,a,phase:stride,player:true});
  }
+
  function upload(group){
  for(let b of group.values()){
- gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);
- gl.bufferData(gl.ARRAY_BUFFER,b.data.subarray(0,b.n),group===fixed?gl.STATIC_DRAW:gl.STREAM_DRAW);
+ const {n,data:d,img}=b;
+ if(!n){b.mesh?.setEnabled(false);continue}
+ const count=n/9, dynamic=group===moving;
+ if(!b.mesh){
+ const mesh=b.mesh=new B.Mesh(dynamic?'Street life':'Mumbai',scene);
+ mesh.alwaysSelectAsActiveMesh=true;mesh.isPickable=false;
+ const mat=mesh.material=new B.StandardMaterial(mesh.name,scene);
+ mat.backFaceCulling=false;mat.twoSidedLighting=true;
+ mat.specularColor=new B.Color3(.035,.03,.025);
+ if(img!==white){
+ const tex=new B.DynamicTexture('Mumbai atlas',{width:img.width,height:img.height},scene,true,B.Texture.TRILINEAR_SAMPLINGMODE);
+ tex.getContext().drawImage(img,0,0);tex.update(false);
+ tex.wrapU=tex.wrapV=B.Texture.WRAP_ADDRESSMODE;
+ tex.anisotropicFilteringLevel=4;mat.diffuseTexture=tex;
+ if(img===photos.fort||img===photos.traffic||img===photos.bombay){
+ tex.hasAlpha=true;mat.transparencyMode=B.Material.MATERIAL_ALPHATEST;mat.alphaCutOff=.48;
+ }
+ }else if(dynamic){mat.specularPower=56;mat.specularColor=new B.Color3(.42,.35,.27)}
+ mesh.receiveShadows=true;
+ if(img!==turf&&!(img.width===512&&img.height===512))shadows.addShadowCaster(mesh);
+ }
+ const mesh=b.mesh;mesh.setEnabled(true);
+ const grow=!b.capacity||count>b.capacity;
+ if(grow){
+ const size=b.capacity=dynamic?Math.ceil(count/600)*600:count;
+ b.pos=new Float32Array(size*3);b.norm=new Float32Array(size*3);
+ b.uv=new Float32Array(size*2);b.color=new Float32Array(size*4);
+ b.indices=size>65535?new Uint32Array(size):new Uint16Array(size);
+ for(let i=0;i<size;i++)b.indices[i]=i;
+ }
+ for(let i=0,j=0;i<count;i++,j+=9){
+ b.pos[3*i]=d[j];b.pos[3*i+1]=d[j+2];b.pos[3*i+2]=d[j+1];
+ b.uv[2*i]=d[j+3];b.uv[2*i+1]=d[j+4];
+ const k=d[j+8],light=k>7?k-8:0;
+ for(let c=0;c<3;c++)b.color[4*i+c]=light||d[j+5+c];
+ b.color[4*i+3]=1;
+ }
+ b.pos.fill(0,count*3);
+ B.VertexData.ComputeNormals(b.pos,b.indices,b.norm);
+ for(let [name,data] of [['position',b.pos],['normal',b.norm],['uv',b.uv],['color',b.color]]){
+ if(grow)mesh.setVerticesData(name,data,dynamic);
+ else mesh.updateVerticesData(name,data,name==='position');
+ }
+ if(grow)mesh.setIndices(b.indices);
  }
  }
- function draw(){
- for(let group of [fixed,moving])for(let [img,b] of group){
- if(!b.n)continue;
- gl.bindTexture(gl.TEXTURE_2D,b.tex);gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);
- gl.vertexAttribPointer(0,3,gl.FLOAT,false,36,0);gl.vertexAttribPointer(1,2,gl.FLOAT,false,36,12);gl.vertexAttribPointer(2,4,gl.FLOAT,false,36,20);
- gl.drawArrays(gl.TRIANGLES,0,b.n/9);
- }
- }
- for(let i=0;i<3;i++)gl.enableVertexAttribArray(i);
  world();upload(fixed);pool=moving;
- const dummy=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,dummy);
- gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,1,1);
- param(gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
- let scale=1,frames=0,begin=performance.now();
+ let frames=0,start=performance.now(),scale=1;
  return ()=>{
  if(++frames===60){
- let elapsed=performance.now()-begin;begin=performance.now();frames=0;
+ const elapsed=performance.now()-start;start=performance.now();frames=0;
  scale=clamp(scale+(elapsed>2200?-.12:elapsed<1200?.06:0),.66,1);
  }
- const res=min(ratio,Math.sqrt(1800000/(W*H)))*scale;
- if(canvas.width!==round(W*res)||canvas.height!==round(H*res)){canvas.width=round(W*res);canvas.height=round(H*res)}
+ const res=min(ratio,Math.sqrt(1700000/(W*H)))*scale;
+ engine.setSize(round(W*res),round(H*res));
+ sun.position.set(x-46+sa*12,55,z+34+ca*12);
+ bCamera.position.set(cx,eye,cz);bCamera.rotation.set(0,cam,0);
+ const proj=B.Matrix.PerspectiveFovLH(2*Math.atan(H/(2*F)),W/H,.23,250);
+ proj.setRowFromFloats(2,0,1-2*horizon/H,proj.m[10],1);
+ bCamera.freezeProjectionMatrix(proj);
  for(let b of moving.values())b.n=0;
  actors();upload(moving);
- gl.uniform4f(camera,cx,cz,sa,ca);gl.uniform4f(lens,2*F/W,2*F/H,eye,1-2*horizon/H);
- const snap=shadowSize/68;
- gl.uniform2f(origin,round((x+sa*10)*snap)/snap,round((z+ca*10)*snap)/snap);
- gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,dummy);gl.activeTexture(gl.TEXTURE0);
- gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,shadowSize,shadowSize);
- gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniform1i(cast,1);draw();
- gl.bindFramebuffer(gl.FRAMEBUFFER,null);
- gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,sun);gl.activeTexture(gl.TEXTURE0);
- gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- gl.uniform1i(cast,0);draw();
  };
 }
 function gpuFrame(){
- if(typeof window==='undefined'||!useGPU||!photos.street||!photos.bay)return false;
- const canvas=$('gpu');
+ if(!gpu||!useGPU)return false;
+ ctx.clearRect(0,0,W,H);panorama();gpu();return true;
+}
+function graphics(){
+ const active=!!gpu&&useGPU;
+ $('gpu').hidden=!active;
+ if(gameScene){gameScene.renderTargetsEnabled=active;gameScene.meshesEnabled=active;}
+ $('graphics').textContent=active?'Babylon.js · 3D':'Canvas · Havok';
+ $('graphics').disabled=!gpu;
+}
+$('graphics').onclick=()=>{if(gpu){useGPU=!useGPU;graphics();dirty=true}};
+function script(url){
+ return new Promise((ok,fail)=>{
+ const tag=document.createElement('script');tag.src=url;
+ tag.onload=ok;tag.onerror=()=>fail(Error('Script unavailable '+url));document.head.appendChild(tag);
+ });
+}
+async function boot(){
+ const B=window.BABYLON,canvas=$('gpu');
+ const hk=await window.HavokPhysics();
+ let webgl=false;
  try{
- if(!gpu)gpu=renderer(canvas);
- if(gpu){
- ctx.clearRect(0,0,W,H);panorama();gpu();canvas.hidden=false;
- $('graphics').textContent='Graphics · WebGL 2';return true;
+ if(canvas.getContext('webgl2',{alpha:true,antialias:true,stencil:true})){
+ bEngine=new B.Engine(canvas,true,{alpha:true,stencil:true,preserveDrawingBuffer:false});webgl=true;
  }
- }catch(err){console.warn('WebGL unavailable',err)}
- canvas.hidden=true;useGPU=false;$('graphics').textContent='Graphics · Compatibility';return false;
+ }catch(e){console.warn(e)}
+ if(!bEngine)bEngine=new B.NullEngine({renderWidth:W,renderHeight:H});
+ const scene=gameScene=new B.Scene(bEngine);
+ scene.clearColor=new B.Color4(0,0,0,0);
+ bCamera=new B.FreeCamera('Chase',new B.Vector3(0,2,-5),scene);
+ scene.activeCamera=bCamera;
+ worldSim=physicsWorld(B,scene,hk);
+ if(webgl){
+ scene.fogMode=B.Scene.FOGMODE_LINEAR;scene.fogStart=24;scene.fogEnd=230;
+ scene.fogColor=new B.Color3(.93,.785,.68);
+ const ambient=new B.HemisphericLight('Arabian Sea',new B.Vector3(0,1,0),scene);
+ ambient.intensity=.8;ambient.groundColor=new B.Color3(.62,.55,.5);
+ const sun=new B.DirectionalLight('Golden hour',new B.Vector3(.84,-1,-.62),scene);
+ sun.diffuse=new B.Color3(1,.82,.63);sun.intensity=.58;
+ sun.shadowFrustumSize=72;sun.shadowMinZ=1;sun.shadowMaxZ=160;
+ try{gpu=renderer(B,scene,bEngine,sun)}catch(e){console.warn('3D unavailable',e)}
+ }
+ graphics();notice('Babylon.js • Havok Physics');dirty=true;
 }
-$('graphics').onclick=()=>{
- useGPU=!useGPU;$('gpu').hidden=!useGPU;dirty=true;
- $('graphics').textContent=useGPU?'Graphics · Auto':'Graphics · Compatibility';
-};
-if(typeof window!=='undefined'){
- $('gpu').addEventListener('webglcontextlost',e=>{e.preventDefault();gpu=null;useGPU=false;$('gpu').hidden=true;dirty=true;$('graphics').textContent='Graphics · Compatibility'});
- $('gpu').addEventListener('webglcontextrestored',()=>{gpu=null;useGPU=true;dirty=true});
-}
-
 function render(){
  const home=false;
  mid=W*(home&&W/H>=.8?.66:.5);eye=home?2.26:ride?2.65:2.24;
@@ -1439,118 +1394,114 @@ function valid(X,Z){
  return (abs(Z-346)<3&&X>=165&&X<=355)||(abs(X-267)<3&&Z>=225&&Z<=439)||(abs(Z-122)<3&&X>180&&X<300);
 }
 
-// Forward and lateral velocities are in the vehicle's local frame (m/s).
-let lateral=0,yawRate=0,roll=0,pitch=0,reverseDelay=0,runBlend=0,braking=false;
-const handling={
- Comet:{wheelbase:2.66,torque:10.6,brake:17,grip:18,steering:.58,weight:.13},
- Taxi:{wheelbase:2.8,torque:7.5,brake:14,grip:15,steering:.58,weight:.18},
- Auto:{wheelbase:1.98,torque:5.8,brake:11,grip:12,steering:.62,weight:.22}
-};
+let lateral=0,roll=0,pitch=0,runBlend=0,braking=false,worldSim=null;
 function clearMotion(){
- lateral=yawRate=roll=pitch=reverseDelay=runBlend=walkBlend=0;braking=false;
+ lateral=roll=pitch=runBlend=walkBlend=0;braking=false;
+ worldSim?.respawn();
 }
 function ease(current,target,rate,dt){return current+(target-current)*(1-Math.exp(-dt*rate))}
-function approach(value,goal,delta){return value+clamp(goal-value,-delta,delta)}
-function drive(dt,input){
- const car=handling[ride.name],speed=abs(v),before=v,slide=keys.space&&speed>3;
- const curve=car.torque*(1-.52*(speed/ride.top)**2);
- const resistance=.78+.00245*speed*speed;
- reverseDelay=max(0,reverseDelay-dt);
- braking=!!(keys.s&&v>0||keys.w&&v<0||keys.space);
- if(keys.space)v=approach(v,0,dt*(slide?7:14));
- else if(keys.s){
- if(v>0){v=max(0,v-car.brake*dt);reverseDelay=.32}
- else if(!reverseDelay)v=max(-8,v-5*dt);
- }else if(keys.w)v=v<0?min(0,v+car.brake*dt):min(ride.top,v+dt*(curve-resistance));
- else v=approach(v,0,resistance*dt);
- steer=ease(steer,input,input?8.2:12,dt);
- const wheel=steer*car.steering/(1+.0016*speed*speed);
- const requested=v*Math.tan(wheel)/car.wheelbase;
- const limit=min(2.1,car.grip/max(speed,1))*(slide?1.75:1);
- let desired=clamp(requested,-limit,limit);
- const straight=round(a/(PI/2))*PI/2;
- if(!input&&!slide&&abs(straight-a)<.14&&speed>1)desired+=(straight-a)*4;
- yawRate=abs(v)<.05?0:ease(yawRate,desired,slide?6:12,dt);
- const turn=yawRate*dt;
- a+=turn;
- // Rotate the velocity into the new heading, then restore tyre grip.
- const side=lateral*cos(turn)-v*sin(turn);
- v=v*cos(turn)+lateral*sin(turn);
- lateral=ease(side,0,slide?1.75:11,dt);
- v=approach(v,0,abs(lateral)*abs(yawRate)*dt*.3);
- roll=ease(roll,clamp(yawRate*v/car.grip,-1,1)*car.weight,7,dt);
- pitch=ease(pitch,clamp((v-before)/dt,-18,12)*.004,6,dt);
-}
-function movePlayer(dt){
- let vx=sin(a)*v+cos(a)*lateral,vz=cos(a)*v-sin(a)*lateral;
- let X=x+vx*dt,Z=z+vz*dt;
- if(ride){
- // Approximate each hull with front and rear circles. Only remove closing
- // velocity along the contact normal so a glancing blow retains momentum.
- for(const fleet of [parked,traffic])for(const o of fleet){
- if(abs(X-o.x)>5||abs(Z-o.z)>5)continue;
- const A=o.a??(o.vertical?0:PI/2),len=ride.auto?.61:1.13,other=o.auto?.61:1.13;
- const radius=(ride.auto?.78:.98)+(o.auto?.78:.98);
- const ox=o.vertical?0:o.v||0,oz=o.vertical?o.v:0;
- for(const s of [-len,0,len]){
- const dx=X+s*sin(a)-o.x,dz=Z+s*cos(a)-o.z;
- const u=clamp(dx*sin(A)+dz*cos(A),-other,other);
- let nx=dx-u*sin(A),nz=dz-u*cos(A),d=hypot(nx,nz);
- if(d>=radius||d<.0001)continue;
- nx/=d;nz/=d;
- const impact=max(0,-((vx-ox)*nx+(vz-oz)*nz));
- const push=radius-d;
- if(valid(X+nx*push,Z+nz*push)){X+=nx*push;Z+=nz*push}
- if(impact>0){
- const impulse=min(impact*1.08,hypot(vx,vz)+3);
- vx+=nx*impulse;vz+=nz*impulse;
- yawRate+=clamp((nx*cos(a)-nz*sin(a))*s*impulse*.056,-.72,.72);
- if(impact>5&&hit<=0){hit=.75;notice('Impact');pitch=-.09}
+function physicsWorld(B,scene,hk){
+ const V=B.Vector3,Q=B.Quaternion,M=B.PhysicsMotionType,dt=1/60;
+ if(!scene.enablePhysics(new V(0,-9.81,0),new B.HavokPlugin(true,hk)))throw Error('Havok startup');
+ const physics=scene.getPhysicsEngine();
+ physics.setTimeStep(dt);physics.setSubTimeStep(dt*1000);
+ function hull(X,Z,y,w,h,l,angle,mass=0,capsule=false,animated=false){
+ const node=new B.TransformNode(capsule?'walker':'hull',scene);
+ node.position.set(X,y,Z);node.rotationQuaternion=Q.RotationYawPitchRoll(angle,0,0);
+ const body=new B.PhysicsBody(node,animated?M.ANIMATED:mass?M.DYNAMIC:M.STATIC,false,scene);
+ const shape=capsule?new B.PhysicsShapeCapsule(new V(0,-.56,0),new V(0,.56,0),.31,scene):
+ new B.PhysicsShapeBox(V.Zero(),Q.Identity(),new V(w,h,l),scene);
+ shape.material={friction:.01,restitution:.035};body.shape=shape;
+ if(mass){
+ body.setMassProperties({mass,inertia:new V(1e8,mass*(capsule?.2:1.8),1e8)});
+ body.setAngularDamping(capsule?0:1.1);body.setLinearDamping(.045);
  }
+ return {node,body,mass,drop(){body.dispose();shape.dispose();node.dispose()}};
  }
+ hull(150,200,-1,1300,2,1300,0);
+ for(let o of buildings)hull(o.x,o.z,o.h/2,2*o.w,o.h,2*o.l,0);
+ for(let o of props)if(['lamp','palm','tree','sign'].includes(o.type))hull(o.x,o.z,1,.35,2,.35,0);
+ function wall(x,z,X,Z){hull((x+X)/2,(z+Z)/2,1,.55,2,hypot(X-x,Z-z)+.5,Math.atan2(X-x,Z-z))}
+ for(let r of roads)if(r.name==='Marine Drive')wall(r.x-r.v*13.6,r.z+r.u*13.6,r.X-r.v*13.6,r.Z+r.u*13.6);
+ for(let line of [[-14,-65,560,-65],[560,-65,560,580],[560,580,-224,580],[-224,580,-224,470],[-14,-65,-14,-55]])wall(...line);
+ let player,parkBodies=[],delay=0;
+ function respawn(){
+ player?.drop();parkBodies.forEach(p=>p.drop());
+ parkBodies=parked.map(o=>hull(o.x,o.z,.74,2,1.48,4.36,o.a));
+ player=ride?hull(x,z,.76,2.04,1.46,4.36,a,ride.taxi?1470:1280):hull(x,z,.89,.62,1.74,.62,a,76,true);
+ delay=0;
  }
- }
- if(!valid(X,Z)){
- if(!valid(X,z)){X=x;vx*=-.08}
- if(!valid(x,Z)){Z=z;vz*=-.08}
- if(!valid(X,Z)){X=x;Z=z;vx=vz=0}
- if(ride&&hit<=0){hit=.85;notice('Tap speed to reset')}
- }
- if(ride){
- v=clamp(vx*sin(a)+vz*cos(a),-9,ride.top);
- lateral=clamp(vx*cos(a)-vz*sin(a),-12,12);
+ respawn();
+ const agents=[...traffic,...pedestrians].map(o=>{
+ const angle=o.person?o.a:(o.vertical?0:PI/2)+(o.v<0?PI:0);
+ const make=()=>hull(o.x,o.z,o.person?.88:o.bus?1.56:.76,o.bus?2.46:2,o.bus?3:1.46,o.bus?8.6:4.36,angle,0,o.person,true);
+ return {o,make,item:make(),angle};
+ });
+ function control(){
+ clock+=dt;hit-=dt;messageTime-=dt;
+ if(drag===null&&(ride||keys.w||keys.s||keys.a||keys.d))viewAngle=Math.atan2(sin(viewAngle),cos(viewAngle))*Math.exp(-8*dt);
+ for(let entry of agents){
+ const {o,item}=entry,p=item.node.position.clone();
+ if(o.person){
+ if(p.z>=o.end)o.a=PI;if(p.z<=o.start)o.a=0;
+ const pace=1.22+.085*o.look;
+ p.z+=cos(o.a)*pace*dt;o.phase+=pace*dt*2*PI/1.16;
  }else{
- const distance=hypot(X-x,Z-z);
+ const k=o.vertical?'z':'x';p[k]+=o.v*dt;
+ if(p[k]>o.end||p[k]<o.start){
+ o[k]=o.v>0?o.start:o.end;item.drop();entry.item=entry.make();continue;
+ }
+ }
+ item.body.setTargetTransform(p,Q.RotationYawPitchRoll(o.person?o.a:entry.angle,0,0));
+ }
+ const {body,node,mass}=player,velocity=body.getLinearVelocity();
+ const forward=new V(sin(a),0,cos(a)),side=new V(cos(a),0,-sin(a));
+ steer=ease(steer,Number(!!keys.d)-Number(!!keys.a),ride?9:14,dt);
+ if(!ride){
+ runBlend=ease(runBlend,keys.w&&(keys.shift||keys.space)?1:0,6,dt);
+ const target=keys.w?2.12+runBlend*2.8:keys.s?-1.65:0;
+ body.setAngularVelocity(new V(0,steer*(2.65-.48*runBlend),0));
+ const change=forward.scale(target).subtract(velocity);change.y=0;
+ body.applyImpulse(change.scale(mass*min(1,dt*(target?12:18)/max(.001,change.length()))),node.position);
+ return;
+ }
+ const speed=V.Dot(velocity,forward);
+ delay=max(0,delay-dt);
+ braking=!!(keys.space||keys.s&&speed>.18||keys.w&&speed<-.18);
+ if(keys.s&&speed>.18)delay=.29;
+ const goal=braking?0:keys.w?ride.top:keys.s&&!delay?-8:0;
+ const power=braking?(keys.space?10:17):goal>0?(ride.taxi?7.7:10.6):goal<0?5:1.15;
+ const force=clamp((goal-speed)*mass/dt,-power*mass,power*mass);
+ body.applyForce(forward.scale(force),node.position);
+ // Front and rear tyre impulses act at the axles. Havok integrates yaw and contacts.
+ const yaw=body.getAngularVelocity().y;
+ for(let axle of [-1,1]){
+ const offset=axle*(ride.taxi?1.4:1.33);
+ const angle=axle>0?steer*.58/(1+.0016*speed*speed):0;
+ const normal=side.scale(cos(angle)).subtract(forward.scale(sin(angle)));
+ const slip=V.Dot(velocity.add(side.scale(yaw*offset)),normal);
+ const grip=keys.space&&axle<0?1.4:ride.taxi?7.5:9.5;
+ body.applyImpulse(normal.scale(mass*clamp(-slip*.42,-grip*dt,grip*dt)),node.position.add(forward.scale(offset)));
+ }
+ roll=ease(roll,clamp(yaw*speed/18,-1,1)*.13,7,dt);
+ pitch=ease(pitch,force/mass*.004,6,dt);
+ }
+ function read(){
+ const p=player.node.position,velocity=player.body.getLinearVelocity();
+ const distance=hypot(p.x-x,p.z-z);
+ x=p.x;z=p.z;
+ const yaw=player.node.rotationQuaternion.toEulerAngles().y;
+ a+=Math.atan2(sin(yaw-a),cos(yaw-a));
+ v=velocity.x*sin(a)+velocity.z*cos(a);lateral=velocity.x*cos(a)-velocity.z*sin(a);
+ if(!ride){
  walkBlend=ease(walkBlend,min(1,distance/dt/1.25),13,dt);
  stride+=distance*Math.sign(v)*2*PI/(1.45+.85*runBlend);
  }
- x=X;z=Z;
-}
-
-function step(dt){
- clock+=dt;
- if(drag===null&&(ride||keys.w||keys.s||keys.a||keys.d)){
- viewAngle=Math.atan2(sin(viewAngle),cos(viewAngle))*max(0,1-8*dt);
- }
- for(let o of pedestrians){
- const pace=1.22+.085*o.look; o.z+=cos(o.a)*dt*pace;o.phase+=dt*pace*2*PI/1.16;
- if(o.z>o.end)o.a=PI;if(o.z<o.start)o.a=0;
- }
- hit-=dt;messageTime-=dt;
- let input=(keys.d?1:0)-(keys.a?1:0);
- if(!ride){
- steer=ease(steer,input,14,dt);
- runBlend=ease(runBlend,keys.w&&(keys.shift||keys.space)?1:0,6,dt);
- const target=keys.w?2.12+runBlend*2.8:keys.s?-1.65:0;
- v=approach(v,target,dt*(target?11:16));
- a+=steer*dt*(2.65-.48*runBlend);
- }else drive(dt,input);
  cam=ease(cam,a,ride?7:10,dt);
- movePlayer(dt);
- for(let o of traffic){
- let k=o.vertical?'z':'x';o[k]+=o.v*dt;
- if(o[k]>o.end)o[k]=o.start;if(o[k]<o.start)o[k]=o.end;
+ for(let {o,item} of agents){o.x=item.node.position.x;o.z=item.node.position.z}
  }
+ scene.onBeforePhysicsObservable.add(control);scene.onAfterPhysicsObservable.add(read);
+ return {respawn};
 }
 function hud(){
  $('speed').textContent=round(hypot(v,lateral)*3.6);
@@ -1603,8 +1554,8 @@ function openMap(){
  closeMap();
  if(state==='paused')run();
  if(ride){v=lateral=0;changeRide()}
- clearMotion();x=X;z=Z;v=steer=viewAngle=0;
- a=cam=[0,.48,1.05,.5,.4,.77,.62,0][i];notice(name);
+ x=X;z=Z;v=steer=viewAngle=0;
+ a=cam=[0,.48,1.05,.5,.4,.77,.62,0][i];clearMotion();notice(name);
  };
  $('places').appendChild(b);
  });
@@ -1613,20 +1564,43 @@ function openMap(){
 function closeMap(){cityMap.hidden=true;state=previousState;dirty=true}
 $('openCity').onclick=$('map').onclick=openMap;$('closeMap').onclick=closeMap;
 
-let last=performance.now(),dirty=true;
-run();changeRide();hud();notice('Tap the minimap to explore');
+let dirty=true;
+run();changeRide();hud();
+$('toast').hidden=false;$('toast').textContent='Loading Babylon.js and Havok…';
 ['majnu','people','bay','coupe','street','traffic','fort','bombay'].forEach(loadArt);
 addEventListener('resize',()=>dirty=true);
-function frame(t){
- let dt=min(.1,(t-last)/1000);last=t;
- if(state==='drive'){
- while(dt>0&&state==='drive'){step(min(dt,.016));dt-=.016}
- if(state==='drive')hud();dirty=true;
- }
-
+function frame(){
+ if(!worldSim){
  if(dirty){render();dirty=false}
+ }else if(state==='drive'||dirty){
+ gameScene.physicsEnabled=state==='drive';
+ try{
+ bEngine.beginFrame();
+ gameScene.render(false,false);
+ bEngine.endFrame();
+ if(state==='drive')hud();dirty=false;
+ }catch(e){
+ console.error(e);
+ if(useGPU&&gpu){useGPU=false;graphics();dirty=true}
+ else{failed();return}
+ }
+ }
  requestAnimationFrame(frame);
 }
+function failed(){
+ $('toast').hidden=false;$('toast').textContent='Physics unavailable • Tap to reload';
+ $('toast').style.pointerEvents='auto';$('toast').onclick=()=>location.reload();
+}
+async function launch(){
+ await Promise.all([
+ script('https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js').catch(()=>script('https://cdn.babylonjs.com/babylon.js')),
+ script('https://cdn.babylonjs.com/havok/HavokPhysics_umd.js').catch(()=>script('https://cdn.jsdelivr.net/npm/@babylonjs/havok@1.3.10/lib/umd/HavokPhysics_umd.js')),
+ new Promise((ok,fail)=>{let tries=0;const poll=()=>photos.street&&photos.bay?ok():tries++<600?setTimeout(poll,100):fail(Error('Missing city art'));poll()})
+ ]);
+ await boot();
+ gameScene.onBeforeRenderObservable.add(()=>{render()});
+}
+launch().catch(e=>{console.error(e);failed()});
 requestAnimationFrame(frame);
 </script>
 </body></html>
