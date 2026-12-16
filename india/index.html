@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#221733">
 <meta name="robots" content="noindex">
-<title>Mumbai Rush • Street Motion</title>
+<title>Mumbai Rush • South Mumbai</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#201736;color:#fff9df;font: bold 14px Arial,sans-serif;overflow:hidden}
@@ -72,6 +72,16 @@ body:not(.home) #car{display:none}
 @media(max-width:420px){#brief p{font-size:12px}#toast{top:34%}#actions button{font-size:12px}}
 #action{position:absolute;bottom:calc(max(18px,env(safe-area-inset-bottom)) + clamp(58px,15vmin,88px) + 10px);right:4%;color:#ffd575;font-size:12px;background:#19162cdc}
 @media(pointer:fine) and (min-width:761px){#action{bottom:105px}}
+#map{pointer-events:auto;cursor:pointer}
+#cityMap{position:fixed;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;background:#0f1426f7;padding:3vmin;gap:3vmin}
+#atlas{position:static;width:min(60vw,118vh);height:auto;border-radius:16px}
+#places{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#places button{font-size:12px;letter-spacing:0;text-align:left;padding:12px 8px}
+#places button:disabled{opacity:.5}
+#closeMap{margin-top:12px}
+#cityMap section{max-width:370px}
+@media(max-aspect-ratio:1/1){#cityMap{flex-direction:column}#atlas{width:min(94vw,60vh)}}
+@media(max-height:480px){#places button{padding:8px 4px;font-size:11px}#cityMap p{margin:4px;font-size:11px}#closeMap{padding:8px}#atlas{width:52vw;max-width:114vh}}
 </style>
 <body class="home">
 <canvas id="view"></canvas>
@@ -107,15 +117,16 @@ body:not(.home) #car{display:none}
 <header><div class="panel"><small id="time"></small><div id="goal"></div><div id="nav"></div></div>
 <div class="group"><button id="sound" aria-label="Toggle engine sound">♪</button><button id="pause" aria-label="Pause">❚❚</button></div></header>
 <div id="tools"><button id="swap">EXIT</button><button id="orbit">↻ VIEW</button><button id="chase">★ CHASE</button></div><button data-key="space" id="action">RUN</button><div id="toast" hidden></div>
-<footer id="desktop"><canvas id="map" width="300" height="300"></canvas><div class="panel" id="dash"><span id="speed">0</span> <small>km/h</small></div></footer>
+<footer id="desktop"><canvas aria-label="Open South Mumbai map" id="map" width="300" height="300"></canvas><div class="panel" id="dash"><span id="speed">0</span> <small>km/h</small></div></footer>
 <footer id="touch"><div class="group"><button data-key="a">❮</button><button data-key="d">❯</button></div><div class="group"><button data-key="s" id="brake">BRK<br>REV</button><button data-key="w" id="gas">▲</button></div></footer>
 </div>
 <div id="menu"><div><small id="kicker">★ &nbsp; MUMBAI &nbsp; / &nbsp; MARINE DRIVE</small>
 <h1>MUMBAI<br><em>RUSH</em></h1>
 <div id="brief"><small id="tag">Majnu &nbsp; • &nbsp; Mumbai</small>
-<p id="copy">Free roam • Explore Mumbai as Majnu.<br>Sunset Express • Deliver the reel in 90s.</p>
+<p id="copy">Marine Drive • Churchgate • Fort<br>Sunset Express • Deliver the reel in 90s.</p>
 <div id="actions"><button class="primary" id="start">MISSION</button><button id="free">FREE ROAM ▶</button></div>
-<button id="regen" style="margin-top:14px;padding:9px 12px;font-size:11px">NEW MAP</button><div id="help">WASD / arrows · Space run / handbrake · E enter / exit<br>C view · P chase · R reset · Esc pause</div></div></div></div>
+<button id="regen" style="margin-top:14px;padding:9px 12px;font-size:11px">EXPLORE SOUTH MUMBAI • 3D MAP</button><div id="help">WASD / arrows · Space run / handbrake · M map · E enter / exit<br>C view · P chase · R reset · Esc pause</div></div></div></div>
+<div id="cityMap" hidden><canvas id="atlas" width="860" height="600"></canvas><section><small>SOUTH MUMBAI • CITY MAP</small><p id="directions"></p><div id="places"></div><button class="primary" id="closeMap">BACK</button></section></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), ctx=$('view').getContext('2d'), map=$('map').getContext('2d');
@@ -127,55 +138,106 @@ function resize(){
  F=min(H*.91,W*1.13);horizon=H*(W/H<.8?.46:.406);
 }
 resize();addEventListener('resize',resize);
-let cityId=2708;
-try{cityId=Number(localStorage.mumbaiSeed)||cityId}catch{}
-let seed=cityId;
+// Fixed South Mumbai game map. Local metres, east +X, north +Z.
+// The waterfront and Fort are compressed to keep the district walkable.
+let seed=141;
 function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}
 const pick=list=>list[Math.floor(rand()*list.length)];
-const buildings=[],props=[],traffic=[],skyline=[],lanes=[],blocks=[];
-const shops=['IRANI CAFÉ','MASALA HOUSE','CHAI • 10₹','BOMBAY TAXI','लस्सी • LASSI','MUMBAI','KIRANA STORES','VADA PAV','REGAL CINEMA','HOTEL SAHIL','कोलाबा • COLABA','BAY BAKERY'];
+const buildings=[],props=[],traffic=[],skyline=[],roads=[];
+const shops=['IRANI CAFÉ','MARINE PLAZA','CHAI • 10₹','BOMBAY TAXI','CHURCHGATE','MUMBAI','KIRANA STORES','VADA PAV','REGAL CINEMA','HOTEL SAHIL','FORT','BAY BAKERY'];
 const walls=['#b1a292','#cca57c','#987767','#829496','#dbbc97','#948e82'];
 const awnings=['#9f3023','#12605d','#1e344a','#cc641b'];
-const grid=[0, ...[90,180,270,360,450].map(n=>n+round(rand()*32-16)),540];
-function near(n){let k=0;for(let t of grid)if(abs(t-n)<abs(k-n))k=t;return k}
-function next(n,dir){return grid[clamp(grid.indexOf(n)+Math.sign(dir),0,6)]}
-for(let i=0;i<130;i++)skyline.push([rand(),rand()**2,rand()]);
-for(let i=0;i<6;i++)for(let j=0;j<6;j++){
- const X=grid[i],Z=grid[j],w=grid[i+1]-X,l=grid[j+1]-Z;
- const district=rand(),tower=district>.65,park=district<.14&&(i+j>1);
- const across=l>84&&rand()<.44&&!park,along=w>86&&rand()<.39&&!park;
- if(across)lanes.push({x:X,z:Z+l/2-5,w,l:10});
- if(along)lanes.push({x:X+w/2-5,z:Z,w:10,l});
- const split=(n,d)=>d?[[11,n/2-7],[n/2+7,n-11]]:[[11,n-11]];
- for(let [u,U] of split(w,along))for(let [v,V] of split(l,across)){
- blocks.push({x:X+u-3,z:Z+v-3,w:U-u+6,l:V-v+6,park});
- if(park){
- for(let t=0;t<19;t++)props.push({x:X+u+rand()*(U-u),z:Z+v+rand()*(V-v),type:'palm'});
- continue;
- }
- const cols=max(1,round((U-u)/(tower?24:16))),rows=max(1,round((V-v)/(tower?24:16)));
- const dx=(U-u)/cols,dz=(V-v)/rows;
- for(let m=0;m<cols;m++)for(let n=0;n<rows;n++){
- if(m&&n&&m<cols-1&&n<rows-1)continue;
- buildings.push({x:X+u+(m+.5)*dx,z:Z+v+(n+.5)*dz,w:dx/2-.22,l:dz/2-.22,h:4+3.25*Math.floor(tower?7+rand()*12:2+rand()*5),tex:Math.floor(rand()*12)+(tower?12:0),tower});
- }
+const coastLine=[[0,-55],[0,20],[0,110],[0,225],[-5,286],[-17,354],[-40,410],[-83,452],[-145,471],[-210,471]];
+const parks=[
+ {name:'Oval Maidan',x:240,z:122,w:52,l:94},
+ {name:'Cross Maidan',x:267,z:346,w:43,l:99},
+ {name:'Horniman Circle Garden',x:455,z:244,w:34,l:32}
+];
+const sites=[
+ ['Marine Drive',-5,26],['Oval Maidan',235,119],['Churchgate',164,230],['Cross Maidan',257,330],
+ ['Horniman Circle',450,238],['Rajabai Tower',298,68],['High Court',297,151],['Eros Cinema',202,218]
+];
+const route=[[0,225,'Marine Drive'],[180,225,'Churchgate'],[180,20,'Oval Maidan'],[300,20,'Kala Ghoda'],[300,225,'Fort'],[414,244,'Horniman Circle']];
+function road(name,width,pts){
+ for(let i=1;i<pts.length;i++){
+ const [x,z]=pts[i-1],[X,Z]=pts[i],len=hypot(X-x,Z-z),u=(X-x)/len,v=(Z-z)/len;
+ roads.push({x,z,X,Z,len,u,v,width,name});
  }
 }
-for(let i of grid)for(let j=12;j<540;j+=15){
- if(abs(near(j)-j)<10)continue;
- for(let s of [-9,9]){
- props.push({x:i+s,z:j,type:i===0&&s<0||rand()<.32?'palm':'lamp'});
- props.push({x:j,z:i+s,type:rand()<.32?'palm':'lamp'});
+road('Marine Drive',9,coastLine);
+road('Veer Nariman Road',8,[[0,225],[95,225],[180,225],[300,225],[369,233],[414,244]]);
+road('Madame Cama Road',8,[[0,20],[95,20],[180,20],[300,20],[393,12],[493,38]]);
+road('Maharshi Karve Road',8,[[180,-44],[180,20],[180,225],[180,286],[172,354],[161,441]]);
+road('Karmaveer Bhaurao Patil Marg',7,[[300,20],[300,225]]);
+road('Mahatma Gandhi Road',7,[[393,12],[369,233],[354,339],[350,434]]);
+road('Sitaram Deora Marg',5, [[-5,286],[95,286],[180,286]]);
+road('A Road',5,[[-17,354],[172,354]]);
+road('Churchgate Street',5,[[95,20],[95,225],[95,286]]);
+road('Fort',6,[[493,38],[496,244],[507,346],[354,339]]);
+road('Horniman Circle',6,[[414,244],[426,216],[455,204],[484,216],[496,244],[484,273],[455,284],[426,273],[414,244]]);
+road('Azad Maidan Road',7,[[161,441],[350,434]]);
+road('Chowpatty',7,[[-210,471],[-205,520],[-67,525],[70,506],[161,441]]);
+road('Nariman Point',6,[[0,-55],[180,-44]]);
+function closest(X,Z){
+ let best=Infinity,r,t;
+ for(let s of roads){
+ const i=clamp((X-s.x)*s.u+(Z-s.z)*s.v,0,s.len);
+ const d=(X-s.x-i*s.u)**2+(Z-s.z-i*s.v)**2;
+ if(d<best){best=d;r=s;t=i}
+ }
+ return {r,t,d:Math.sqrt(best),x:r.x+t*r.u,z:r.z+t*r.v}
+}
+const parkAt=(X,Z)=>parks.find(p=>((X-p.x)/p.w)**2+((Z-p.z)/p.l)**2<1);
+function coastX(Z){
+ for(let i=1;i<coastLine.length;i++){
+ const [a,b]=coastLine[i-1],[c,d]=coastLine[i];
+ if(Z<=d)return a+(c-a)*clamp((Z-b)/(d-b),0,1);
+ }
+ return -210;
+}
+// Fixed frontage schedule: centreline, starting coordinate, facade lengths, floors.
+function row(axis,c,start,plan){
+ for(let [span,floors,tex] of plan){
+ const mid=start+span/2;
+ buildings.push({x:axis?c:mid,z:axis?mid:c,w:axis?9:span/2-.25,l:axis?span/2-.25:9,h:4+floors*3.25,tex,tower:tex>=12});
+ start+=span;
  }
 }
-
-for(let i of grid)for(let n=0;n<6;n++){
- let dir=n%2?1:-1,vertical=n%3!==0;
- let pos=40+n*81+rand()*22;
- traffic.push({x:vertical?i-dir*3:pos,z:vertical?pos:i+dir*3,v:(6+rand()*6)*dir,vertical,auto:n%3===1||n===0,color:pick(['#efe0c9','#ec4355','#267695','#824873','#f6c349'])});
+const deco=[[23,5,0],[18,4,1],[24,5,3],[22,5,2],[20,4,1],[26,6,0],[22,5,2],[23,4,3]];
+const bazaar=[[16,3,1],[19,5,2],[16,4,0],[17,4,3]];
+const offices=[[28,8,12],[28,12,13],[23,6,2],[29,14,12]];
+row(1,21,33,deco);row(1,73,33,deco);row(1,116,33,deco);row(1,159,33,deco);
+row(0,245,10,bazaar);row(0,251,105,bazaar);row(0,307,8,bazaar);row(0,320,85,bazaar);
+row(1,5,367,bazaar);row(1,78,370,bazaar);row(1,140,367,bazaar);
+row(0,-7,14,offices);row(0,-19,126,offices);
+row(1,337,30,deco);row(1,409,38,bazaar);row(1,408,112,bazaar);row(1,471,53,offices);
+row(1,518,65,deco);row(0,310,394,offices);row(1,332,258,bazaar);row(1,329,355,bazaar);
+row(0,465,173,offices);row(0,552,-170,offices);row(0,548,-58,offices);
+row(1,200,257,bazaar);row(1,198,353,bazaar);
+function propAt(type,x,z,label=''){props.push({type,x,z,label})}
+propAt('eros',204,251);propAt('tower',323,93);propAt('court',325,176);
+propAt('cricket',246,143);propAt('cricket',276,369);
+for(const [X,Z] of [[209,79],[217,167],[265,183],[273,80],[237,319],[281,403],[470,235],[438,257],[-11,84],[-11,185]])propAt('bench',X,Z);
+for(const [X,Z] of [[206,81],[208,99],[206,124],[208,149],[221,184],[251,198],[272,172],[282,137],[281,104],[270,72],[234,49],[249,271],[243,309],[239,343],[242,383],[263,420],[293,371],[292,325],[439,232],[442,260],[463,265],[472,234],[454,222],[31,239],[62,238],[105,212],[146,236],[314,124],[312,199],[372,248],[394,251],[88,69],[104,145],[167,155],[168,92]])propAt('tree',X,Z);
+for(let r of roads){
+ for(let i=13;i<r.len-7;i+=24){
+ const X=r.x+i*r.u,Z=r.z+i*r.v;
+ if(r.name==='Marine Drive'){
+ propAt('palm',X-r.v*11,Z+r.u*11);
+ propAt('lamp',X-r.v*10+r.u*8,Z+r.u*10+r.v*8);
+ }else propAt('lamp',X+r.v*(r.width+1),Z-r.u*(r.width+1));
+ }
+}
+for(let [X,Z,name] of [[8,48,'MARINE DRIVE'],[9,199,'CHURCHGATE →'],[112,234,'EROS CINEMA'],[171,191,'OVAL MAIDAN'],[188,62,'KALA GHODA'],[309,120,'HIGH COURT'],[291,207,'FORT →'],[316,249,'CROSS MAIDAN'],[406,254,'HORNIMAN CIRCLE'],[-48,421,'CHOWPATTY'],[168,38,'NARIMAN POINT']])propAt('sign',X,Z,name);
+const flows=[[0,-22,223,1],[180,24,281,1],[300,28,219,1],[225,5,290,0],[20,12,287,0]];
+for(let [line,start,end,vertical] of flows){
+ for(let i=0;i<4;i++){
+ const dir=i%2?-1:1,p=start+[.34,.42,.83,.96][i]*(end-start),lane=line+(vertical?-1:1)*dir*3.2;
+ traffic.push({x:vertical?lane:p,z:vertical?p:lane,vertical,v:dir*(i===1?6:9+i),start,end,bus:i===1,taxi:i!==1,color:'#27222a'});
+ }
 }
 const initialTraffic=traffic.map(o=>({...o}));
-const route=[[0,180,'Marine Drive'],[180,180,'Crawford Market'],[180,360,'Dadar'],[360,360,'Film City'],[360,90,'Colaba'],[90,90,'Regal Cinema']].map(([u,v,name])=>[grid[u/90],grid[v/90],name]);
+
 let x=-3,z=26,a=0,v=0,steer=0,cam=0,cx,cz,ca,sa,mid,eye,state='home',timed=true,gate=0,remaining=90,messageTime=0,hit=0;
 function depth(X,Z){return (X-cx)*sa+(Z-cz)*ca}
 function project(X,Z,y=0){
@@ -613,17 +675,6 @@ function human(o){
  ctx.drawImage(figureCanvas,0,0,n,n,-size*.5,-size*.89,size,size);
  ctx.restore();return true;
 }
-function seawall(){
- const start=round(z/4)*4;
- for(let i=-28;i<=28;i++){
- const t=start+i*4;
- if(t<0||t>540)continue;
- face('#544a42',[[-11.7,t,0],[-11.7,t+4,0],[-11.7,t+4,.57],[-11.7,t,.57]]);
- face('#d5b388',[[-12,t,.57],[-12,t+4,.57],[-11.7,t+4,.57],[-11.7,t,.57]]);
- ground('#211e1a48',-11.7,t,.46,4);
- ground('#372e2544',-11.7,t,3.4,.035);
- }
-}
 
 function sky(){
  if(photos.bay)panorama();
@@ -675,44 +726,93 @@ function face(color,pts){
  if(out.length>=3)poly(color,...out);
 }
 function ground(c,X,Z,w,l,y=0){face(c,[[X,Z,y],[X+w,Z,y],[X+w,Z+l,y],[X,Z+l,y]])}
+function strip(r,color,offset,start,width,length,h=0){
+ const pt=(u,t)=>[r.x+r.u*t+r.v*u,r.z+r.v*t-r.u*u,h];
+ face(color,[pt(offset,start),pt(offset+width,start),pt(offset+width,start+length),pt(offset,start+length)]);
+}
+const turf=surface(256,256,(g,w,h)=>{
+ fill(g,'#778242',0,0,w,h);
+ for(let i=0;i<3000;i++)fill(g,i%2?'#454b1433':'#c2ba6c33',(i*137)%256,(i*i*17+i*61)%257,2,4);
+ noise(g,w,h,42);
+});
+const lawn=ctx.createPattern(turf,'repeat');
 function streets(){
  if(photos.bay){
  ctx.save();ctx.beginPath();
- const coast=[[-900,-900],[-12,-900],[-12,1400],[-900,1400]];
- let prev=coast[3],last=depth(...prev);
+ const coast=[[-900,-900],[-14,-900],...coastLine.map(([X,Z])=>[X-14,Z]),[-900,471]];
+ let prev=coast.at(-1),last=depth(...prev);
  for(let p of coast){let d=depth(...p);if((d>.3)!==(last>.3)){const t=(.3-last)/(d-last);const [X,Y]=project(...p.map((n,i)=>prev[i]+t*(n-prev[i])));ctx.lineTo(X,Y)}if(d>.3){const [X,Y]=project(...p);ctx.lineTo(X,Y)}prev=p;last=d}
  ctx.clip();panorama();ctx.restore();
- }else{
- ground('#566c77',-600,-600,588,1800);
- for(let j=-80;j<150;j++){
- let Z=round(z)+j;
- ground('#eeae77',-13-(j*j%47),Z,-(2+j*j%8),.12);
+ }
+ for(let r of roads){
+ const L=r.len,w=r.width,sea=r.name==='Marine Drive';
+ if(hypot(x-r.x-r.u*L/2,z-r.z-r.v*L/2)>L/2+170)continue;
+ const s=(...args)=>strip(r,...args);
+ for(let side of [-1,1]){
+ const edge=side*w;
+ s('#968775',edge,10,side*(sea&&side<0?5:2.6),L-20);
+ s('#d8c9ada6',edge-side*.45,9,.10,L-18);
+ for(let i=10;i<L-10;i+=2)s(i%4===2?'#312d2b':'#f3bc49',edge,i,side*.34,2);
+ if(w>=7)for(let i=14;i<L-10;i+=8)s('#fff6dd9a',side*w*.49,i,.12,3.1);
+ }
+ if(L>20){
+ s('#eec06dbb',-.1,9,.2,L-18);
+ if(w>=7)for(let i=-w+1;i<w-1;i+=1.45)s('#eadfc99f',i,8,.7,2.9);
+ }
+ if(sea){
+ s('#9e8b78',-14,0,5,L);
+ const point=(t,u,h)=>[r.x+t*r.u+u*r.v,r.z+t*r.v-u*r.u,h];
+ face('#463f39',[point(0,-13.4,0),point(L,-13.4,0),point(L,-13.4,.69),point(0,-13.4,.69)]);
+ s('#e8c7a0',-14,0,.6,L,.69);
+ for(let i=0;i<L;i+=3)s('#473d364d',-13.4,i,4,.04);
  }
  }
- for(let o of blocks){
- if(abs(x-o.x)>205||abs(z-o.z)>205)continue;
- ground('#383638',o.x,o.z,o.w,o.l);
- ground(o.park?'#475633':'#978976',o.x+.35,o.z+.35,o.w-.7,o.l-.7);
- }
- for(let i of grid)for(let k=0;k<6;k++){
- const j=grid[k],L=grid[k+1]-j;
- for(let dir=0;dir<2;dir++){
- if(abs((dir?z:x)-i)>140||abs((dir?x:z)-j-L/2)>178)continue;
- const strip=(c,u,t,w,l)=>dir?ground(c,j+t,i+u,l,w):ground(c,i+u,j+t,w,l);
- strip('#dfb775bd',-.08,10,.16,L-20);
- for(let s of [-1,1]){
- strip('#d9cfc0a1',s*7.65,8,.1,L-16);
- for(let t=14;t<L-12;t+=9)strip('#e4d9c99c',s*4,t,.12,3.3);
- }
- if(i!==0&&abs((dir?x:z)-j)<70)for(let t=-7;t<7;t+=1.4)strip('#c7bbb0',t,8,.68,2.3);
- }
- }
- ground('#94806e',-12,-20,4,580);if(x<100)seawall();
- for(let j=0;j<540;j+=4)ground('#322e28',-8.5,j,.5,2);
- for(let o of props)if(o.type==='palm'&&abs(x-o.x)<48&&abs(z-o.z)<48){
- face('#171e2555',[[o.x-.2,o.z,0],[o.x+.2,o.z,0],[o.x+6,o.z-11,0],[o.x+5,o.z-11,0]]);
+ ground('#c4a275',181,344,165,4);
+ ground('#c4a275',265,233,4,196);
+ for(let p of parks){
+ if(hypot(x-p.x,z-p.z)>260)continue;
+ const oval=(c,k)=>face(c,Array.from({length:48},(_,i)=>[p.x+p.w*k*cos(i*PI/24),p.z+p.l*k*sin(i*PI/24),0]));
+ oval('#43532a',1);oval('#c9a36e',.93);oval(lawn,.87);
+ ground('#cfac7b',p.x-1.25,p.z-p.l,2.5,p.l*2);
+ ground('#d3ae79',p.x-p.w,p.z-1.3,p.w*2,2.6);
+ if(p.w>40){
+ ground('#b39863',p.x+3,p.z+9,5,22);
+ for(let t of [10,29])ground('#e8d8ac',p.x+3,p.z+t,5,.15);
+ }else{oval('#416031',.36);oval('#aaa496',.22);oval('#618a89',.17)}
  }
 }
+const details={
+ eros:['fort',8,1,530,574,23,25],tower:['fort',570,0,520,574,42,48],court:['fort',0,630,547,458,43,35],
+ tree:['fort',548,633,552,451,14,11],cricket:['bombay',520,0,580,533,3.9,3.45],bench:['bombay',3,640,564,409,1.95,1.32]
+};
+function landmark(o,X,Y,S){
+ if(o.type==='sign'){
+ if(S<3||S>F/1.6)return;
+ const width=4.4*S;
+ rect('#443d36',X-S*.06,Y-3.7*S,.12*S,3.7*S);
+ rect('#eee7cb',X-width/2,Y-4*S,width,1.15*S);
+ rect('#0a594d',X-width/2+.05*S,Y-3.95*S,width-.1*S,1.05*S);
+ ctx.textAlign='center';ctx.fillStyle='#fff';
+ ctx.font='bold '+S*.34+'px Arial';ctx.fillText('मुंबई  •  MUMBAI',X,Y-3.55*S,width*.92);
+ ctx.font='bold '+S*.43+'px Arial';ctx.fillText(o.label,X,Y-3.04*S,width*.92);return;
+ }
+ let [src,u,v,w,h,W,H]=details[o.type];
+ if(!photos[src])return;
+ if(o.type==='tree'||o.type==='bench'){
+ ctx.fillStyle='#19201654';ctx.beginPath();ctx.ellipse(X+.12*W*S,Y,.39*W*S,.047*W*S,0,0,7);ctx.fill();
+ }
+ ctx.drawImage(photos[src],u,v,w,h,X-W*S/2,Y-H*S,W*S,H*S);
+}
+function localVehicle(o,rx,rz){
+ if(!photos.bombay||o.player||o.cop||o.person||abs(rx)>abs(rz)*1.4)return false;
+ const bus=o.bus&&rz>0,taxi=o.taxi&&rz<0;
+ if(!bus&&!taxi)return false;
+ const [X,Y,k]=project(o.x,o.z),w=k*(bus?2.7:2.1),h=k*(bus?3.98:1.96);
+ ctx.fillStyle='#120f12a0';ctx.beginPath();ctx.ellipse(X,Y,w*.56,k*.13,0,0,7);ctx.fill();
+ ctx.drawImage(photos.bombay,...(bus?[68,4,415,551]:[579,574,510,513]),X-w/2,Y-h,w,h);
+ return true;
+}
+
 function building(o,d){
  const tex=photos.walls?photos.walls[o.tower?4+o.tex%2:o.tex%4]:facades[o.tex];
  for(let axis=0;axis<2;axis++){
@@ -744,12 +844,13 @@ function building(o,d){
  }
 }
 function prop(o,X,Y,S){
+ if(o.type==='sign'||details[o.type]){landmark(o,X,Y,S);return}
  if(o.type==='palm'&&photos.traffic){
  const scale=S*(.94+.14*sin(o.x+o.z));
  ctx.drawImage(photos.traffic,685,605,510,647,X-1.48*scale,Y-10*scale,7.89*scale,10*scale);return
  }
  if(o.type==='palm'){ctx.drawImage(palm,X-3.58*S,Y-10.45*S,S*7.16,S*10.45);return}
- const s=near(o.x)>o.x?1:-1;
+ const s=closest(o.x,o.z).x>o.x?1:-1;
  line('#2e302f',max(.7,S*.095),[X,Y],[X,Y-S*6.5],[X+S*s*.6,Y-S*7.1],[X+S*s*1.6,Y-S*7.1]);
  ctx.shadowColor='#ffbd72';ctx.shadowBlur=8;
  rect('#fff5c0',X+S*s*1.6-S*.45,Y-S*7.1,S*.9,S*.14);ctx.shadowBlur=0;
@@ -758,18 +859,15 @@ function prop(o,X,Y,S){
 // World actors share the same perspective projection as the streets.
 let ride, parked, police, clock=0, capture=0, escapes=0, viewAngle=0, stride=0;
 const pedestrians=[];
-for(let i=0;i<7;i++)for(let j=0;j<22;j++){
- const side=j%2?1:-1;
- pedestrians.push({look:(i*3+j*7)%4,person:true,x:grid[i]+side*9.7,z:rand()*540,a:j%3?0:PI,color:pick(['#ffb42e','#eb536a','#45cebd','#ffc8a5','#825ab4']),phase:rand()*6});
+for(let [X,start,end] of [[-11,-30,199],[10,39,203],[169,45,211],[310,32,206],[239,51,190],[266,276,405],[455,222,268],[82,56,198],[192,61,185]]){
+ for(let i=0;i<6;i++)pedestrians.push({look:i%4,person:true,x:X+i%2*.7,z:start+(end-start)*(i+.3)/6,start,end,a:i%2?PI:0,phase:i});
 }
 function initCity(){
  clock=capture=escapes=viewAngle=stride=0;police=null;
  ride={name:'Comet',color:'#ff6124',top:37};
  parked=[];
- for(let i of grid)for(let j of grid.slice(0,-1)){
- parked.push({x:i-6,z:j+31,a:0,name:'Auto',auto:true,color:'#292038',top:20},
- {x:i+6,z:j+(next(j,1)-j)*.54,a:PI,name:'Taxi',taxi:true,color:'#27233b',top:29},
- {x:i-6,z:j+(next(j,1)-j)*.73,a:0,name:'Comet',color:pick(['#25cccb','#df477f','#ff6124']),top:37});
+ for(let [X,Z,type] of [[-7,52,1],[7,90,1],[7,167,0],[88,89,0],[173.8,125,1],[186,186,0],[293.8,94,1],[293.8,186,0],[186,277,1],[363,230,0],[401,245,1],[489,154,0],[-11,285,1]]){
+ parked.push({x:X,z:Z,a:0,name:type?'Taxi':'Comet',taxi:!!type,color:type?'#252532':'#ff6124',top:type?29:37});
  }
 }
 initCity();
@@ -801,10 +899,11 @@ function chase(){
  if(timed||police||state!=='drive')return;
  if(!ride){notice('Enter a vehicle first');return}
  let spots=[];
- for(let i of grid)for(let j=0;j<=540;j+=10)for(let p of [[i,j],[j,i]]){
- let d=hypot(x-p[0],z-p[1]);
- if(d>26&&d<55)spots.push([d+((p[0]-x)*sin(a)+(p[1]-z)*cos(a))*.8,...p]);
+ for(let r of roads)for(let i=0;i<r.len;i+=8){
+ const X=r.x+r.u*i,Z=r.z+r.v*i,d=hypot(x-X,z-Z);
+ if(d>26&&d<55)spots.push([d+((X-x)*sin(a)+(Z-z)*cos(a))*.8,X,Z]);
  }
+ if(!spots.length)return;
  const [,X,Z]=spots.sort((a,b)=>a[0]-b[0])[0];
  police={x:X,z:Z,a:0,cop:true,color:'#faf2d8',age:0};
  capture=0;notice('Build a 100 m lead to escape');
@@ -817,14 +916,12 @@ function pursuit(dt){
  if(d>=100){police=null;escapes++;notice('Escaped!  +₹2,000');return}
  capture=d<5?capture+dt:max(0,capture-dt*2);
  if(capture>1.8){police=null;v=0;clearMotion();notice('Caught! Ready to try again');return}
- // Take the next junction when a building blocks the direct path.
  if(!p.turn&&d>7){
- for(let k=1;k<10;k++)if(!valid(p.x+dx*k/10,p.z+dz*k/10)){
- let X=near(p.x),Z=near(p.z);
- if(abs(X-p.x)>7)X=clamp(near(x),0,540);
- else if(abs(Z-p.z)>7)Z=clamp(near(z),0,540);
- else if(abs(dx)>abs(dz))X=next(X,dx);else Z=next(Z,dz);
- p.turn=[clamp(X,0,540),clamp(Z,0,540)];break;
+ for(let k=1;k<10;k++)if(!onRoad(p.x+dx*k/10,p.z+dz*k/10)){
+ const {r}=closest(p.x,p.z);
+ const ends=[[r.x,r.z],[r.X,r.Z]].filter(([u,v])=>hypot(u-p.x,v-p.z)>2);
+ const score=([u,v])=>hypot(u-x,v-z)+hypot(u-p.x,v-p.z)*.6;
+ p.turn=ends.sort((a,b)=>score(a)-score(b))[0];break;
  }
  }
  if(p.turn){dx=p.turn[0]-p.x;dz=p.turn[1]-p.z;if(hypot(dx,dz)<1)p.turn=null}
@@ -899,7 +996,7 @@ function actor(o){
  const angle=o.a??((o.vertical?0:PI/2)+(o.v<0?PI:0)),C=cos(angle),S=sin(angle);
  const rx=(cx-o.x)*C-(cz-o.z)*S,rz=(cx-o.x)*S+(cz-o.z)*C;
  if(o.person){human(o);return}
- if(photoVehicle(o,rx,rz))return;
+ if(localVehicle(o,rx,rz)||photoVehicle(o,rx,rz))return;
  const point=(u,y,l)=>[o.x+u*C+l*S,o.z+l*C-u*S,y];
  const panel=(c,...p)=>face(c,p.map(q=>point(...q)));
  function box(u,y,l,w,h,b,c,top=c,side=c,taper=1){
@@ -967,10 +1064,7 @@ function mirror(){
  W=w;H=h;mid=w/2;eye=1.65;horizon=h*.4;F=w*.69;
  ca=-cos(a);sa=-sin(a);cx=x;cz=z;
  rect('#fa9777',0,0,w,h);rect('#49334b',0,horizon,w,h);
- for(let i of grid){
- ground('#f4c888',i-.08,-8,.16,556);
- ground('#f4c888',-8,i-.08,556,.16);
- }
+ for(let r of roads)strip(r,'#f4c888',-.08,0,.16,r.len);
  for(let o of props){
  const d=depth(o.x,o.z);
  if(d>4&&d<60&&abs((o.x-x)*ca-(o.z-z)*sa)<d)prop(o,...project(o.x,o.z));
@@ -981,19 +1075,6 @@ function mirror(){
  [W,H,F,horizon,mid,eye,ca,sa,cx,cz]=saved;
  ctx.restore();
 }
-function seaLink(){
- if(x>85)return;
- for(let j=-60;j<640;j+=72){
- let X=-63,Z=j;
- if(depth(X,Z)<8||depth(X,Z)>205)continue;
- const p=(z,y)=>project(X,z,y);
- line('#955575',max(1,p(Z,0)[2]*1.6),p(Z,0),p(Z,22));
- for(let i=-5;i<=5;i++){
- if(depth(X,Z+i*7)>1)line('#ffb284',1,p(Z,21-abs(i)*.75),p(Z+i*7,5));
- }
- face('#824860',[[X,Z-36,4],[X,Z+36,4],[X,Z+36,5.2],[X,Z-36,5.2]]);
- }
-}
 
 function render(){
  const home=state==='home';
@@ -1001,7 +1082,7 @@ function render(){
  cam+=viewAngle;
  const distance=home?(W/H<.8?7.4:6.42):ride?(W/H<.8?6.4:7.4):(W/H<.8?3.88:4.47);
  ca=cos(cam);sa=sin(cam);cx=x-sa*distance;cz=z-ca*distance;
- sky();streets();if(!photos.bay)seaLink();
+ sky();streets();
  const list=[];
  for(let objects of [buildings,props,traffic,parked,pedestrians,police?[police]:[]])for(let o of objects){
  let d=depth(o.x,o.z),r=objects===buildings?12:objects===props?4:2;
@@ -1052,13 +1133,13 @@ function render(){
 }
 function radar(){
  map.clearRect(0,0,300,300);map.save();map.translate(150,150);map.rotate(-cam);map.scale(.82,-.82);map.translate(-x,-z);
- map.fillStyle='#365679';map.fillRect(-300,-300,288,1100);
- map.fillStyle='#79687d';for(let o of lanes)map.fillRect(o.x,o.z,o.w,o.l);
- for(let i of grid){map.fillRect(i-8,-8,16,556);map.fillRect(-8,i-8,556,16)}
+ map.fillStyle='#365679';map.beginPath();map.moveTo(-600,-400);map.lineTo(-14,-400);for(let p of coastLine)map.lineTo(...p);map.lineTo(-600,471);map.fill();
+ map.fillStyle='#488859';for(let p of parks){map.beginPath();map.ellipse(p.x,p.z,p.w,p.l,0,0,7);map.fill()}
+ map.strokeStyle='#948994';for(let r of roads){map.lineWidth=r.width*2;map.beginPath();map.moveTo(r.x,r.z);map.lineTo(r.X,r.Z);map.stroke()}
  if(timed&&gate<6){
  let [gx,gz]=route[gate],k=min(1,154/hypot(gx-x,gz-z));
  map.strokeStyle='#f8b956';map.lineWidth=4;map.beginPath();map.moveTo(x,z);
- if(abs(x-near(x))<9)map.lineTo(x,gz);else map.lineTo(gx,z);
+
  map.lineTo(gx,gz);map.stroke();
  map.fillStyle='#ffdc52';map.beginPath();map.arc(x+(gx-x)*k,z+(gz-z)*k,11,0,7);map.fill();
  }
@@ -1087,7 +1168,7 @@ function run(mode){
  notice(timed?'6 gates • Follow the gold route':'Stop and exit to switch rides');
  }
  clearKeys();state='drive';document.body.className='';$('menu').hidden=true;$('play').hidden=false;
- if(spawnOnFoot){changeRide();notice('Drag to orbit Majnu')}
+ if(spawnOnFoot){changeRide();notice('Tap the minimap to explore')}
 }
 function menu(reason){
  clearKeys();state=reason;$('regen').hidden=true;$('menu').hidden=false;$('play').hidden=true;
@@ -1113,13 +1194,8 @@ $('view').onpointerdown=e=>{drag=e.clientX-viewAngle*W/(2*PI);$('view').setPoint
 $('view').onpointermove=e=>{if(drag!==null)viewAngle=(e.clientX-drag)*2*PI/W};
 $('view').onlostpointercapture=()=>drag=null;
 function reset(){
- let X=clamp(near(x),0,540),Z=clamp(near(z),0,540);
- if(abs(X-x)<abs(Z-z)){x=X;a=z>270?PI:0}else{z=Z;a=x>270?-PI/2:PI/2}
- if(timed){
- let [gx,gz]=route[gate];
- if(x===X&&abs(gz-z)>9)a=gz>z?0:PI;
- else if(z===Z&&abs(gx-x)>9)a=gx>x?PI/2:-PI/2;
- }
+ const p=closest(x,z);x=p.x;z=p.z;a=Math.atan2(p.r.u,p.r.v);
+ if(timed&&(route[gate][0]-x)*p.r.u+(route[gate][1]-z)*p.r.v<0)a+=PI;
  clearMotion();cam=a;v=steer=0;notice('Back on the road');
 }
 $('dash').style.pointerEvents='auto';$('dash').onclick=reset;$('dash').title='Reset car';
@@ -1127,6 +1203,8 @@ const arrow={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};
 function key(e,down){
  let k=e.key.toLowerCase();if(k===' '){k='space';e.preventDefault()}k=arrow[k]||k;
  if(down&&!e.repeat){
+ if(k==='m'&&['drive','home','map'].includes(state)){openMap();return}
+ if(state==='map'){if(k==='escape')closeMap();return}
  if(k==='escape'){if(state==='drive')menu('paused');else if(state==='paused')run()}
  if(k==='c')orbit();if(k==='e')changeRide();if(k==='p')chase();
  if(k==='r'&&state==='drive')reset();
@@ -1141,9 +1219,17 @@ for(let b of document.querySelectorAll('[data-key]')){
 }
 addEventListener('blur',()=>{if(state==='drive')menu('paused')});
 document.oncontextmenu=e=>e.preventDefault();
-function valid(X,Z){
- return X>=-7&&Z>=-7&&X<=547&&Z<=547&&(min(abs(X-near(X)),abs(Z-near(Z)))<8||lanes.some(o=>X>o.x+.6&&X<o.x+o.w-.6&&Z>o.z+.6&&Z<o.z+o.l-.6));
+function onRoad(X,Z){
+ const p=closest(X,Z);return p.d<p.r.width-.4;
 }
+function valid(X,Z){
+ if(ride)return onRoad(X,Z);
+ const p=closest(X,Z);
+ if(p.d<p.r.width+2.7||parkAt(X,Z))return true;
+ if(p.r.name==='Marine Drive'&&p.d<13.3&&((X-p.x)*p.r.v-(Z-p.z)*p.r.u)<0)return true;
+ return (abs(Z-346)<3&&X>=165&&X<=355)||(abs(X-267)<3&&Z>=225&&Z<=439)||(abs(Z-122)<3&&X>180&&X<300);
+}
+
 // Forward and lateral velocities are in the vehicle's local frame (m/s).
 let lateral=0,yawRate=0,roll=0,pitch=0,reverseDelay=0,runBlend=0,braking=false;
 const handling={
@@ -1245,7 +1331,7 @@ function step(dt){
  }
  for(let o of pedestrians){
  const pace=1.22+.085*o.look; o.z+=cos(o.a)*dt*pace;o.phase+=dt*pace*2*PI/1.16;
- if(o.z>540)o.a=PI;if(o.z<0)o.a=0;
+ if(o.z>o.end)o.a=PI;if(o.z<o.start)o.a=0;
  }
  hit-=dt;messageTime-=dt;
  let input=(keys.d?1:0)-(keys.a?1:0);
@@ -1260,7 +1346,7 @@ function step(dt){
  movePlayer(dt);
  for(let o of traffic){
  let k=o.vertical?'z':'x';o[k]+=o.v*dt;
- if(o[k]>550)o[k]=-10;if(o[k]<-10)o[k]=550;
+ if(o[k]>o.end)o[k]=o.start;if(o[k]<o.start)o[k]=o.end;
  }
  pursuit(dt);
  if(timed){
@@ -1268,7 +1354,7 @@ function step(dt){
  let [gx,gz]=route[gate];
  if(hypot(x-gx,z-gz)<9){
  gate++;if(gate===6){menu('win');return}
- notice(['','Turn right →','← Turn left','Turn right →','Turn right →','Turn right →'][gate]);
+ notice(['','Turn right →','Turn right →','← Turn left','← Turn left','Turn right →'][gate]);
  }
  if(!remaining)menu('lost');
  }
@@ -1289,20 +1375,64 @@ function hud(){
  $('nav').textContent=['↑','↗','→','↘','↓','↙','←','↖'][(round(angle*4/PI)%8+8)%8]+'   '+round(hypot(gx-x,gz-z))+' m';
  }
  if(ride&&timed&&gate<5&&hypot(x-route[gate][0],z-route[gate][1])<42){
- $('toast').textContent=gate===1?'Left at the gate':'Right at the gate';messageTime=.1;
+ $('toast').textContent=(gate===2||gate===3)?'Left at the gate':'Right at the gate';messageTime=.1;
  }
- if(!timed)$('nav').textContent=police?'Lead '+round(hypot(x-police.x,z-police.z))+' / 100 m':!ride?'Blue dots • parked rides':'₹'+(escapes*2000)+' • Mumbai';
+ if(!timed)$('nav').textContent=police?'Lead '+round(hypot(x-police.x,z-police.z))+' / 100 m':(parkAt(x,z)?.name||closest(x,z).r.name)+(escapes?' • ₹'+escapes*2000:'');
  $('toast').hidden=messageTime<=0;$('lights').setAttribute('opacity',keys.s?1:0);
  if(gain){osc.frequency.value=(ride?.auto?78:48)+abs(v)*2.2+(abs(v)%9)*5;gain.gain.value=muted||!ride?0:.065}
  radar();
 }
-$('regen').textContent='↻  NEW MAP   •   '+cityId;
-$('regen').onclick=()=>{
- try{localStorage.mumbaiSeed=1+Math.floor(Math.random()*999999);location.reload()}
- catch{$('regen').textContent='Enable storage for new maps'}
-};
+const cityMap=$('cityMap');
+let previousState;
+function openMap(){
+ if(state==='map'){closeMap();return}
+ previousState=state;clearKeys();state='map';if(gain)gain.gain.value=0;
+ cityMap.hidden=false;
+ const g=$('atlas').getContext('2d');
+ const pos=(X,Z,h=0)=>[X+248+.16*(Z-220),520-Z*.79-h*.71];
+ function path(c,pts,w=0){
+ g.beginPath();for(let pt of pts)g.lineTo(...pos(...pt));
+ if(w){g.strokeStyle=c;g.lineWidth=w;g.stroke()}else{g.fillStyle=c;g.fill()}
+ }
+ fill(g,'#243043',0,0,860,600);
+ path('#165473',[[-400,-150],[-12,-150],...coastLine,[-400,471]]);
+ for(let p of parks)path('#438953',Array.from({length:48},(_,i)=>[p.x+p.w*cos(i*PI/24),p.z+p.l*sin(i*PI/24)]));
+ for(let r of roads)path('#9c928a',[[r.x,r.z],[r.X,r.Z]],r.width*1.5);
+ const lots=[...buildings,...props.filter(o=>['court','tower','eros'].includes(o.type)).map(o=>({...o,w:9,l:9,h:details[o.type][6]}))];
+ for(let {x:X,z:Z,w,l,h} of lots.sort((a,b)=>b.z-a.z)){
+ path('#865f52',[[X-w,Z-l],[X+w,Z-l],[X+w,Z-l,h],[X-w,Z-l,h]]);
+ path('#5c4946',[[X+w,Z-l],[X+w,Z+l],[X+w,Z+l,h],[X+w,Z-l,h]]);
+ path('#d2ab7b',[[X-w,Z-l,h],[X+w,Z-l,h],[X+w,Z+l,h],[X-w,Z+l,h]]);
+ }
+ g.font='italic 22px Georgia';g.fillStyle='#a3d1d7';g.fillText('Arabian Sea',20,325);
+ g.font='bold 17px Arial';g.fillText('N ↑',782,42);
+ if(previousState==='drive'){
+ const [u,v]=pos(x,z);g.fillStyle='#fff';g.beginPath();g.arc(u,v,10,0,7);g.fill();
+ }
+ sites.forEach(([name,X,Z],i)=>{
+ const [u,v]=pos(X,Z);
+ g.fillStyle='#ffd256';g.beginPath();g.arc(u,v,14,0,7);g.fill();g.fillStyle='#151926';g.font='bold 18px Arial';g.textAlign='center';g.fillText(i+1,u,v+6);g.textAlign='left';
+ });
+ $('places').innerHTML='';
+ sites.forEach(([name,X,Z],i)=>{
+ const b=document.createElement('button');b.textContent=(i+1)+'  '+name;
+ b.disabled=previousState==='drive'&&timed;
+ b.onclick=()=>{
+ closeMap();
+ if(state==='home')run('free');
+ if(ride){v=lateral=0;changeRide()}
+ police=null;clearMotion();x=X;z=Z;v=steer=viewAngle=0;
+ a=cam=[0,.48,1.05,.5,.4,.77,.62,0][i];notice(name);
+ };
+ $('places').appendChild(b);
+ });
+ $('directions').textContent=previousState==='drive'&&timed?'Mission active • Travel available in Free Roam':'Choose a stop to explore on foot';
+}
+function closeMap(){cityMap.hidden=true;state=previousState;dirty=true}
+$('regen').onclick=$('map').onclick=openMap;$('closeMap').onclick=closeMap;
+
 let last=performance.now(),dirty=true;
-['majnu','people','bay','coupe','street','traffic'].forEach(loadArt);
+['majnu','people','bay','coupe','street','traffic','fort','bombay'].forEach(loadArt);
 addEventListener('resize',()=>dirty=true);
 function frame(t){
  let dt=min(.1,(t-last)/1000);last=t;
