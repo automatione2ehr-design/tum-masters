@@ -510,24 +510,33 @@ function noise(g,w,h,power){
  g.putImageData(img,0,0);
 }
 const photos={};
-function loadArt(name){
- if(typeof Image==='undefined')return;
+function loadArt(name,retry=false){
+ return new Promise((resolve,reject)=>{
  const img=new Image();
+ const timer=setTimeout(()=>fail(),25000);
+ function fail(){
+ clearTimeout(timer);img.onload=img.onerror=null;
+ if(!retry)resolve(loadArt(name,true));else reject(Error('City image unavailable · '+name+'.webp'));
+ }
+ img.onerror=fail;
  img.onload=()=>{
+ clearTimeout(timer);
+ try{
  if(name==='street'){
- photos.walls=Array.from({length:6},(_,i)=>surface(512,2080,(g,w,h)=>{
+ photos.walls=Array.from({length:2},(_,i)=>surface(512,2080,(g,w,h)=>{
  const x=i%2?635:8;
  g.drawImage(img,x,8,608,610,0,h-512,w,512);
  for(let y=h-512;y>0;y-=416){
- if(i>=4)g.drawImage(img,6,640,607,602,0,y-416,w,416);
- else g.drawImage(img,x,12,608,472,0,y-416,w,416);
+ g.drawImage(img,6,640,607,602,0,y-416,w,416);
  }
- if(i===2||i===3)fill(g,i===2?'#30475048':'#e6983a21',0,0,w,h);
+ 
  }));
  }
- photos[name]=img;dirty=true;
+ photos[name]=img;dirty=true;resolve();
+ }catch(e){reject(e)}
  };
- img.src='/'+name+'.webp';
+ img.src='/'+name+'.webp'+(retry?'?retry=1':'');
+ });
 }
 function human(o,emit){
  const hero=o.player,look=o.look||0,female=!hero&&look%2===1;
@@ -2097,7 +2106,7 @@ function renderer(B,scene,engine,sun){
  const [u,v]=corners[i],[U,V]=corners[(i+1)%4];
  const len=hypot(U-u,V-v);
  if(o.tower){
- panel('#f6f6f6',[point(u,0,v),point(U,0,V),point(U,h,V),point(u,h,v)],0,photos.walls[4+tex%2],[[0,.999],[1,.999],[1,1-h/65],[0,1-h/65]]);
+ panel('#f6f6f6',[point(u,0,v),point(U,0,V),point(U,h,V),point(u,h,v)],0,photos.walls[tex%2],[[0,.999],[1,.999],[1,1-h/65],[0,1-h/65]]);
  continue;
  }
  const X=variant%2*.5+.008,Y=variant<2?.022:variant===2?.544:.508;
@@ -2446,22 +2455,37 @@ function renderer(B,scene,engine,sun){
  actors();upload(moving);
  };
 }
-function script(url){
+let stage='Loading game files';
+function script(url,key){
  return new Promise((ok,fail)=>{
- const tag=document.createElement('script');tag.src=url;
- tag.onload=ok;tag.onerror=()=>fail(Error('Script unavailable '+url));document.head.appendChild(tag);
+ const tag=document.createElement('script');
+ const timer=setTimeout(error,25000);
+ function error(){
+ clearTimeout(timer);tag.remove();fail(Error(key+' download failed'));
+ }
+ tag.onload=()=>{clearTimeout(timer);window[key]?ok(window[key]):error()};
+ tag.onerror=error;tag.src=url;document.head.appendChild(tag);
  });
 }
-async function boot(){
+async function loadPhysics(){
+ for(const base of ['https://cdn.jsdelivr.net/npm/@babylonjs/havok@1.3.10/lib/umd/','https://cdn.babylonjs.com/havok/']){
+ let timer;
+ try{
+ const factory=await script(base+'HavokPhysics_umd.js','HavokPhysics');
+ return await Promise.race([factory({locateFile:file=>base+file}),new Promise((_,fail)=>{timer=setTimeout(()=>fail(Error('Havok timed out')),30000)})]);
+ }catch(e){console.warn('Havok',e)}finally{clearTimeout(timer)}
+ }
+ throw Error('Havok physics could not load. Check that WebAssembly and game downloads are allowed.');
+}
+function boot(hk,check){
  const B=window.BABYLON,canvas=$('gpu');
- const hk=await window.HavokPhysics();
- if(!canvas.getContext('webgl2',{alpha:true,antialias:true,stencil:true}))throw Error('WebGL 2 required');
- bEngine=new B.Engine(canvas,true,{alpha:true,stencil:true,preserveDrawingBuffer:false});
+ stage='Creating the 3D scene';
+ bEngine=check?new B.NullEngine():new B.Engine(canvas,!mobile,{alpha:true,stencil:true,preserveDrawingBuffer:false});
  const scene=gameScene=new B.Scene(bEngine);
  scene.clearColor=new B.Color4(0,0,0,0);
  bCamera=new B.FreeCamera('Chase',new B.Vector3(0,2,-5),scene);
  scene.activeCamera=bCamera;
- worldSim=physicsWorld(B,scene,hk);
+ stage="Starting Havok";worldSim=physicsWorld(B,scene,hk);
 
  scene.fogEnabled=false;scene.fogMode=B.Scene.FOGMODE_NONE;
  const ambient=new B.HemisphericLight('Arabian Sea',new B.Vector3(0,1,0),scene);
@@ -2469,7 +2493,7 @@ async function boot(){
  const sun=new B.DirectionalLight('Afternoon',new B.Vector3(.84,-1,-.62),scene);
  sun.diffuse=new B.Color3(1,.965,.905);sun.intensity=.69;
  sun.shadowFrustumSize=72;sun.shadowMinZ=1;sun.shadowMaxZ=160;
- gpu=renderer(B,scene,bEngine,sun);canvas.hidden=false;dirty=true;notice(mobile?'Push the stick to walk · Drag to look':'WASD to move · Drag to look · F / Enter for vehicles');messageTime=4;
+ stage="Building Mumbai";gpu=renderer(B,scene,bEngine,sun);canvas.hidden=false;dirty=true;notice(mobile?'Push the stick to walk · Drag to look':'WASD to move · Drag to look · F / Enter for vehicles');messageTime=4;
 }
 let boom=0,boomAt=-1,boomActor,boomX=0,boomZ=0;
 const streetShelters=foodStops.map(o=>({x:o.x,z:o.z,w:o.along?1.85:.92,l:o.along?.92:1.85})).concat({x:139,z:240.7,w:9,l:1.3});
@@ -3106,7 +3130,7 @@ $('openCity').onclick=$('map').onclick=openMap;$('closeMap').onclick=closeMap;
 
 let dirty=true;
 run();changeRide();hud();
-['majnu','people','clearbay','materials','arcades','frontages','street','fort','bombay'].forEach(loadArt);
+const artNames=['majnu','people','clearbay','materials','arcades','frontages','street','fort','bombay'];
 addEventListener('resize',()=>dirty=true);
 // Keep the drawing buffer stable for the whole frame, including shadow and mirror passes.
 // Frame timing must never change which part of the scene fills the screen.
@@ -3123,7 +3147,7 @@ function frame(){
  if(state==='drive'||dirty){
  gameScene.physicsEnabled=state==='drive';
  try{
- prepareViewport();
+ stage='Rendering the city';prepareViewport();
  bEngine.beginFrame();gameScene.render(false,false);bEngine.endFrame();
  if(state==='drive'&&(clock<lastHUD||clock-lastHUD>=.05||dirty)){hud();lastHUD=clock}dirty=false;
  $('startup').hidden=true;
@@ -3134,18 +3158,29 @@ function frame(){
 function failed(e){
  console.error(e);
  const panel=$('startup');panel.hidden=false;
- panel.textContent=e.message==='WebGL 2 required'?'Mumbai Majnu needs WebGL 2. Enable graphics acceleration or open the game in a WebGL 2 browser.':'Mumbai Majnu could not start Babylon.js and Havok. Check your connection and retry.';
+ const noGL=e.message==='WebGL 2 required';
+ panel.textContent=noGL?'Mumbai Majnu needs WebGL 2. Enable graphics acceleration or open the game in a WebGL 2 browser.':stage+' · '+String(e.message||e).slice(0,165);
  const retry=document.createElement('button');retry.textContent='Retry';retry.onclick=()=>location.reload();panel.appendChild(retry);
+ if(noGL){
+ const test=document.createElement('button');test.textContent='Check game files';
+ test.onclick=()=>{panel.textContent='Checking game files and physics…';launch(true).catch(failed)};
+ panel.appendChild(test);
+ }
 }
-async function launch(){
- if(!$('gpu').getContext('webgl2',{alpha:true,antialias:true,stencil:true}))throw Error('WebGL 2 required');
- await Promise.all([
- script('https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js').catch(()=>script('https://cdn.babylonjs.com/babylon.js')),
- script('https://cdn.babylonjs.com/havok/HavokPhysics_umd.js').catch(()=>script('https://cdn.jsdelivr.net/npm/@babylonjs/havok@1.3.10/lib/umd/HavokPhysics_umd.js')),
- new Promise((ok,fail)=>{let tries=0;const poll=()=>photos.majnu&&photos.people&&photos.street&&photos.clearbay&&photos.materials&&photos.arcades&&photos.frontages&&photos.fort&&photos.bombay?ok():tries++<600?setTimeout(poll,100):fail(Error('Missing city art'));poll()})
+async function launch(check=false){
+ if(!check&&!$('gpu').getContext('webgl2',{alpha:true,antialias:!mobile,stencil:true}))throw Error('WebGL 2 required');
+ const [hk]=await Promise.all([
+ loadPhysics(),
+ script('https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js','BABYLON').catch(()=>script('https://unpkg.com/babylonjs@7.54.3/babylon.js','BABYLON')),
+ ...artNames.map(name=>loadArt(name))
  ]);
- await boot();
- gameScene.onBeforeRenderObservable.add(()=>{render()});
+ boot(hk,check);
+ gameScene.onBeforeRenderObservable.add(()=>{stage='Drawing street life';render();stage='Rendering the city'});
+ if(check){
+ stage='Checking scene';gameScene.render(false,false);gameScene.render(false,false);
+ $('startup').textContent='Game files and physics loaded. WebGL 2 is required to play.';
+ gameScene.dispose();bEngine.dispose();
+ }
 }
 launch().then(()=>requestAnimationFrame(frame)).catch(failed);
 </script>
