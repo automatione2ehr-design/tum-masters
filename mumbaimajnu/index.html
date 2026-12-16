@@ -203,7 +203,7 @@ $('quality').onclick=()=>{
 };
 let W,H,F,horizon,ratio;
 function resize(){
- W=innerWidth;H=innerHeight;ratio=min(devicePixelRatio||1,1.6,1800/max(W,H));
+ W=max(1,innerWidth);H=max(1,innerHeight);ratio=min(devicePixelRatio||1,1.6,1800/max(W,H));
  $('view').width=W*ratio;$('view').height=H*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);
  F=min(H*.91,W*1.13);horizon=H*(W/H<.8?.46:.406);
 }
@@ -1988,25 +1988,9 @@ function renderer(B,scene,engine,sun){
  }
  }
  world();upload(fixed);for(const group of groves.values())upload(group);groves.clear();fixed.clear();pool=moving;
- let frames=0,start=performance.now(),last=start,scale=1,preset=-1,pw=0,ph=0;
  return ()=>{
  wave();skyPass();
- const now=performance.now();
- if(preset!==quality||now-last>350){
- start=now;frames=0;
- if(preset!==quality){preset=quality;scale=1}
- }
- last=now;
- if(++frames===45){
- const cost=(now-start)/44;start=now;frames=0;
- const target=quality===2?19:mobile?29:22;
- scale=clamp(scale+(cost>target*1.16?-.09:cost<target*.88?.045:0),quality===1?.86:.66,1);
- }
- const budget=quality===1?2800000:quality===2?820000:mobile?1150000:1850000;
- const res=min(quality===1?min(devicePixelRatio||1,2):ratio,Math.sqrt(budget/(W*H)))*scale;
- const width=round(W*res),height=round(H*res);
- if(width!==pw||height!==ph){engine.setSize(width,height);pw=width;ph=height}
- const reflect=quality===1||(!mobile&&quality===0&&scale>(reflecting?.74:.95));
+ const reflect=quality===1||(!mobile&&quality===0);
  if(reflect!==reflecting){
  reflecting=reflect;
  pavement.reflectionTexture=reflect?mirror:null;
@@ -2662,10 +2646,22 @@ let dirty=true;
 run();changeRide();hud();
 ['majnu','people','clearbay','frontages','street','fort','bombay'].forEach(loadArt);
 addEventListener('resize',()=>dirty=true);
+// Keep the drawing buffer stable for the whole frame, including shadow and mirror passes.
+// Frame timing must never change which part of the scene fills the screen.
+function prepareViewport(){
+ const canvas=$('gpu');
+ if(innerWidth>0&&innerHeight>0&&(W!==innerWidth||H!==innerHeight))resize();
+ const budget=quality===1?2800000:quality===2?820000:mobile?1150000:1850000;
+ const res=min(quality===1?min(devicePixelRatio||1,2):ratio,Math.sqrt(budget/(W*H)));
+ const width=max(1,round(W*res)),height=max(1,round(H*res));
+ if(canvas.width!==width||canvas.height!==height)bEngine.setSize(width,height);
+ bEngine.setViewport(bCamera.viewport,width,height);
+}
 function frame(){
  if(state==='drive'||dirty){
  gameScene.physicsEnabled=state==='drive';
  try{
+ prepareViewport();
  bEngine.beginFrame();gameScene.render(false,false);bEngine.endFrame();
  if(state==='drive'&&(clock<lastHUD||clock-lastHUD>=.05||dirty)){hud();lastHUD=clock}dirty=false;
  $('startup').hidden=true;
