@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#221733">
 <meta name="robots" content="noindex">
-<title>Mumbai Rush • Majnu</title>
+<title>Mumbai Rush • Majnu 3D</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#201736;color:#fff9df;font: bold 14px Arial,sans-serif;overflow:hidden}
@@ -104,7 +104,7 @@ body:not(.home) #car{display:none}
 <div id="play" hidden>
 <header><div class="panel"><small id="time"></small><div id="goal"></div><div id="nav"></div></div>
 <div class="group"><button id="sound" aria-label="Toggle engine sound">♪</button><button id="pause" aria-label="Pause">❚❚</button></div></header>
-<div id="tools"><button id="swap">EXIT</button><button id="chase">★ CHASE</button></div><div id="toast" hidden></div>
+<div id="tools"><button id="swap">EXIT</button><button id="orbit">↻ VIEW</button><button id="chase">★ CHASE</button></div><div id="toast" hidden></div>
 <footer id="desktop"><canvas id="map" width="300" height="300"></canvas><div class="panel" id="dash"><span id="speed">0</span> <small>km/h</small></div></footer>
 <footer id="touch"><div class="group"><button data-key="a">❮</button><button data-key="d">❯</button></div><div class="group"><button data-key="s" id="brake">BRK<br>REV</button><button data-key="w" id="gas">▲</button></div></footer>
 </div>
@@ -113,7 +113,7 @@ body:not(.home) #car{display:none}
 <div id="brief"><small id="tag">Majnu &nbsp; • &nbsp; Mumbai</small>
 <p id="copy">Free roam • Explore Mumbai as Majnu.<br>Sunset Express • Deliver the reel in 90s.</p>
 <div id="actions"><button class="primary" id="start">MISSION</button><button id="free">FREE ROAM ▶</button></div>
-<button id="regen" style="margin-top:14px;padding:9px 12px;font-size:11px">NEW MAP</button><div id="help">WASD / arrows · E enter or exit · P chase · R reset · Esc pause</div></div></div></div>
+<button id="regen" style="margin-top:14px;padding:9px 12px;font-size:11px">NEW MAP</button><div id="help">WASD / arrows · E enter or exit · C view · P chase · R reset · Esc pause</div></div></div></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), ctx=$('view').getContext('2d'), map=$('map').getContext('2d');
@@ -283,6 +283,11 @@ function loadArt(name){
  if(typeof Image==='undefined')return;
  const img=new Image();
  img.onload=()=>{
+ if(name==='majnu'||name==='people'){
+ const skinMap=surface(1536,512,g=>g.drawImage(img,0,-512));
+ const texels=skinMap.getContext('2d').getImageData(0,0,1536,512).data;
+ if(name==='majnu')heroAtlas=texels;else crowdAtlas=texels;
+ }
  if(name==='street'){
  const tile=surface(512,512,g=>g.drawImage(img,635,645,610,601,0,0,512,512));
  photos.road=ctx.createPattern(tile,'repeat');
@@ -373,48 +378,191 @@ function drawRoad(){
  roadBuffer.getContext('2d').putImageData(roadImage,0,0);
  ctx.drawImage(roadBuffer,0,horizon,W,H-horizon);
 }
-function human(o,rx,rz){
- const hero=o.player,img=hero?photos.majnu:photos.people;
- if(!img)return false;
- const [X,Y,k]=project(o.x,o.z);
- const moving=hero?abs(v)>.1:true;
- const step=o.phase,back=rz<0,side=abs(rx)>abs(rz)*1.18;
- let frame,flip=false;
+// Character meshes use local coordinates in millimetre-like model units (478 = 1.81 m).
+// A small shared depth buffer keeps limbs correctly occluded at every camera angle.
+const figureCanvas=document.createElement('canvas'),figureCtx=figureCanvas.getContext('2d');
+let figurePixels,figureDepth,atlas,heroAtlas,crowdAtlas;
+function figureBuffer(size){
+ if(figurePixels&&figureCanvas.height>=size)return;
+ figureCanvas.width=figureCanvas.height=size;
+ figurePixels=figureCtx.createImageData(size,size);
+ figureDepth=new Float32Array(size*size);
+}
+function triangle(a,b,c,color,n){
+ const ax=a[0],ay=a[1],bx=b[0]-ax,by=b[1]-ay,cx=c[0]-ax,cy=c[1]-ay;
+ const det=bx*cy-by*cx;
+ if(abs(det)<.0001)return;
+ const l=max(0,Math.floor(min(ax,b[0],c[0]))),r=min(n-1,Math.ceil(max(ax,b[0],c[0])));
+ const top=max(0,Math.floor(min(ay,b[1],c[1]))),bottom=min(n-1,Math.ceil(max(ay,b[1],c[1])));
+ const pixels=figurePixels.data,stride=figureCanvas.width;
+ for(let j=top;j<=bottom;j++){
+ let u=((l-ax)*cy-(j-ay)*cx)/det,v=((j-ay)*bx-(l-ax)*by)/det;
+ for(let i=l;i<=r;i++,u+=cy/det,v-=by/det){
+ const w=1-u-v;
+ if(u<-.001||v<-.001||w<-.001)continue;
+ const z=w*a[2]+u*b[2]+v*c[2],p=j*stride+i;
+ if(z>=figureDepth[p])continue;
+ figureDepth[p]=z;
+ let R=color[0],G=color[1],B=color[2];
+ if(atlas&&a[4]>=0){
+ const x=round(w*a[4]+u*b[4]+v*c[4]),y=round(w*a[5]+u*b[5]+v*c[5]);
+ const q=(y*1536+x)*4;
+ if(atlas[q+3]>180){R=atlas[q];G=atlas[q+1];B=atlas[q+2]}
+ }
+ const light=w*a[3]+u*b[3]+v*c[3],k=p*4;
+ pixels[k]=R*light+4;pixels[k+1]=G*light;pixels[k+2]=B*(light*.9+.09);pixels[k+3]=255;
+ }
+ }
+}
+function human(o){
+ const hero=o.player,look=o.look||0,female=!hero&&look%2===1;
+ const [X,Y,K]=project(o.x,o.z),dist=depth(o.x,o.z);
+ if(dist<.7||X< -K||X>W+K)return true;
+ atlas=hero?heroAtlas:crowdAtlas;
+ const height=hero?1.81:1.66+.045*look,unit=height/478;
+ const n=clamp(Math.ceil(K*unit*600*ratio),32,640),factor=n/600;
+ figureBuffer(n);
+ for(let j=0;j<n;j++){
+ const i=j*figureCanvas.width;
+ figureDepth.fill(Infinity,i,i+n);figurePixels.data.fill(0,4*i,4*(i+n));
+ }
+ const C=cos(o.a),S=sin(o.a),yaw=o.a-cam,cr=cos(yaw),sr=sin(yaw);
+ const count=hero?24:n>150?14:n>72?9:6;
+ const phase=o.phase,motion=hero?(state==="home"?0:walkBlend):.8;
+ const lift=motion*4*cos(2*phase),sway=motion*4*sin(phase);
+ const skin=hero?[154,93,60]:[161-8*look,102-6*look,71-5*look],hair=[28,21,20];
+ const shirt=hero?[128,53,37]:[[113,152,185],[17,123,129],[66,96,69],[218,109,31]][look];
+ const jeans=hero?[47,43,43]:[[42,45,58],[174,112,72],[48,65,88],[173,64,28]][look];
+ const shoes=hero?[226,213,187]:[47,35,29];
+ const chestTwist=.115*sin(phase)*motion,breath=1.1*sin(clock*2.6);
+ const headTurn=hero?-.14*steer+.055*sin(clock*1.4):.16*sin(clock+o.x);
+ const deform=(x,y,z)=>[x+sway,y+lift,z];
+ function torso(x,y,z){
+ const twist=chestTwist*clamp((264-y)/155,0,1);
+ return deform(x*cos(twist)+z*sin(twist),y+breath*clamp((230-y)/120,0,1),z*cos(twist)-x*sin(twist)+motion*(250-y)*.039);
+ }
+ function skull(x,y,z){return torso(x*cos(headTurn)+z*sin(headTurn),y,z*cos(headTurn)-x*sin(headTurn))}
+ // Join elliptical cross sections into closed triangle strips. UVs are evaluated
+ // in the rest pose so the clothing follows joint deformation during a stride.
+ function mesh(rows,base,pose=torso,material='',segments=count){
+ let previous;
+ for(let j=0;j<rows.length;j++){
+ const [y,w,d,x=0,z=0]=rows[j],row=[];
+ const before=rows[max(0,j-1)],after=rows[min(rows.length-1,j+1)];
+ const ny=clamp((after[1]-before[1])/max(1,after[0]-before[0]),-1,1);
+ for(let i=0;i<segments;i++){
+ const t=2*PI*i/segments,U=sin(t),V=cos(t),xx=x+w*U,zz=z+d*V;
+ const [u,h,l]=pose(xx,y,zz);
+ const dz=l*cr-u*sr,scale=dist/max(.3,dist+dz*unit);
+ const screenX=300+((u*cr+l*sr)-(X-mid)/F*dz)*scale;
+ const screenY=534+(h-493-(Y-horizon)/F*dz)*scale;
+ const sun=V*C-U*S-.4*(U*C+V*S);
+ const rim=max(0,1-abs(V*cr-U*sr))**4;
+ const lum=.88+.23*sun+.22*ny+.25*rim+.08*max(0,ny);
+ const front=V>=0;
+ let tx=-1,ty=y;
+ if(!hero&&material&&atlas){
+ const center=[201,578,960,1350][look];
+ if(material==='face'&&front){tx=center-U*w;ty=y}
+ if(material==='shirt'){
+ tx=center-xx*.8;
+ ty=94+(y-72)*.7;
+ if(!front&&y<103)ty=118;
+ }
+ if(material==='arm'&&y<=194){
+ tx=center+35+U*6;ty=116+(y-96)*.83;
+ }
+ }else if(hero&&material){
+ let dx=xx;
+ if(material==='face'){
+ dx=U*w*.91;
+ if(!front)ty=min(70,y);
+ }else if(material==='shirt')dx=xx*.92;
+ else if(material==='jeans')dx=Math.sign(x)*(26+max(0,y-270)*.047)+U*w*.59;
+ else if(material==='arm')dx=Math.sign(x)*(55+max(0,y-120)*.055)+U*w*.68;
+ else if(material==='shoe')dx=Math.sign(x)*38+U*w*.76;
+ if(material==='jeans'&&y<292)ty=292;
+ if(material==='arm'&&y<121)ty=121;
+ tx=front?954-dx:201+dx;
+ }
+ row.push([screenX*factor,screenY*factor,dz,lum,tx,ty]);
+ }
+ if(previous)for(let i=0;i<segments;i++){
+ let k=(i+1)%segments;
+ // Each half uses a separate patch of the original front/back photograph.
+ let A=previous[i],B=previous[k],D=row[i],E=row[k];
+ if(abs(A[4]-B[4])>380){B=[...B];E=[...E];B[4]=A[4];E[4]=D[4]}
+ triangle(A,B,D,base,n);triangle(D,B,E,base,n);
+ }
+ previous=row;
+ }
+ }
+ function oval(x,y,z,w,h,d,c,pose=torso){
+ mesh([[y-h,.1,.1,x,z],[y-h*.61,w*.8,d*.8,x,z],[y,w,d,x,z],[y+h*.61,w*.8,d*.8,x,z],[y+h,.1,.1,x,z]],c,pose,'',hero?10:6)
+ }
+ const width=female?.86:1;
+ mesh([[72,1,1],[79,17,17],[95,42*width,25],[109,55*width,29],[135,53*width,33],[166,48*width,31],[202,44*width,27],[233,49*width,30],[258,52*width,31],[262,1,1]],shirt,torso,'shirt');
+ mesh([[60,13,12],[89,17,17],[99,20,20]],skin);
+ mesh([[16,.2,.2],[20,15,16],[29,23,23],[42,24,26],[54,22,25,0,2],[65,20,23,0,4],[76,14,17,0,8],[81,8,10,0,11],[82,.2,.2,0,13]],skin,skull,'face');
+ mesh([[13,.1,.1],[15,14,15],[20,23,23],[29,28,29],[36,26,28],[39,24,26]],hair,skull,'face');
+ oval(0,45,-15,23,24,15,hair,skull);
+ if(female)oval(0,86,-25,19,47,14,hair,skull);
  if(hero){
- const cycle=((step/(PI*2))%1+1)%1;
- if(side){frame=5;flip=rx<0}
- else if(back){
- frame=moving?[0,1,0,1][Math.floor(cycle*4)]:4;
- flip=moving&&cycle>.5;
- }else{
- frame=moving?7:6;flip=moving&&cycle>.5;
+ for(let i=-3;i<=3;i++)oval(i*6,24+abs(i)*2,13,8,8,10,hair,skull);
+ mesh([[45,2,2,0,24],[56,4,5,0,27],[60,5,3,0,28],[62,2,2,0,26]],skin,skull,'face',10);
+ }else if(!atlas&&n>80){
+ for(let i of [-1,1])oval(i*9,49,25,4,1.7,1,hair,skull);
+ oval(0,67,25,6,1,1,[94,45,31],skull);
  }
- }else frame=o.look+(back?0:4);
- // Keep heads and shoes registered across the walk cycle.
- const bounds=hero?[[201,14,491],[584,14,482],[956,17,491],[1344,20,486],[203,526,1007],[578,526,1006],[954,527,1007],[1341,529,1007]]:
- [[217,3,499],[584,16,498],[962,4,497],[1342,15,497],[202,518,1023],[578,520,1023],[964,518,1022],[1350,521,1022]];
- const [center,top,end]=bounds[frame],left=frame%4*384;
- const height=(hero?1.81:1.66+.046*o.look)*k;
- const factor=height/(end-top),bob=moving?.019*abs(sin(step))*k:0;
- const [sx,sy]=project(o.x+1.1,o.z-3);
+ if(female){
+ mesh([[220,45,28],[258,53,33],[287,56,42],[312,60,53],[316,1,1]],shirt,torso,'shirt');
+ }
+ if(!hero&&look===2)oval(0,160,-32,39,53,16,[34,42,41]);
+ for(let side of [-1,1]){
+ if(n>75)oval(side*23,53,0,4,8,5,skin,skull);
+ const swing=side*sin(phase)*motion;
+ const raise=max(0,side*cos(phase))*motion;
+ const hip=264+lift,ankle=461-raise*32;
+ const footZ=side*5+77*swing;
+ const dy=ankle-hip,len=hypot(dy,footZ);
+ const bend=Math.sqrt(max(0,101*101-len*len/4));
+ const kneeZ=footZ*.5+bend*dy/len,kneeY=hip+dy*.5-bend*footZ/len;
+ const leg=(x,y,z)=>{
+ const t=clamp((y-264)/96,0,1),q=clamp((y-360)/101,0,1);
+ return [x+sway*(1-q),y+(hip-264)*(1-t)+(kneeY-360)*(t-q)+(ankle-461)*q,z+kneeZ*(t-q)+footZ*q];
+ };
+ const p=side*26;
+ mesh([[240,1,1,p],[254,24,26,p],[272,26,28,p],[302,24,26,p+side],[342,19,20,p+side*3],[360,18,20,p+side*4],[371,19,19,p+side*5],[393,20,20,p+side*6],[428,17,17,p+side*8],[451,19,17,p+side*9],[465,15,15,p+side*9],[467,1,1,p+side*9]],jeans,leg,'jeans');
+ const f=side*36;
+ mesh([[453,12,13,f],[465,17,23,f,6],[477,18,35,f,17],[486,19,36,f,17],[492,18,35,f,17],[493,.1,.1,f,17]],shoes,leg,'shoe');
+ const shoulder=side*48;
+ const arm=(x,y,z)=>{
+ const t=clamp((y-114)/79,0,1),q=clamp((y-193)/76,0,1);
+ const offset= -swing*30,fore=offset+15;
+ const Y=y-t*offset*offset/158-q*fore*fore/152;
+ return torso(x,Y,z+offset*t+fore*q);
+ };
+ mesh([[96,1,1,shoulder],[106,14,16,shoulder],[123,17,20,shoulder+side*2],[154,15,17,side*59],[176,16,17,side*61],[180,18,18,side*61],[193,16,16,side*61],[194,1,1,side*61]],shirt,arm,'arm');
+ mesh([[185,12,12,side*61],[203,12,13,side*62],[224,10,11,side*63],[247,8,8,side*65],[259,7,8,side*65]],skin,arm,'arm');
+ oval(side*65,266,0,8,18,10,skin,arm);
+ if(hero){
+ oval(side*60,262,7,4,8,4,skin,arm);
+ if(side<0)mesh([[240,10,10,-65],[247,10,10,-65]],hair,arm);
+ }
+ }
+ figureCtx.putImageData(figurePixels,0,0,0,0,n,n);
+ const size=600*unit*K;
  ctx.save();ctx.translate(X,Y);
- const shadow=ctx.createRadialGradient(0,0,0,0,0,.54*k);
- shadow.addColorStop(0,'#0b0806be');shadow.addColorStop(1,'#100a0500');
- ctx.save();ctx.scale(1,.25);rect(shadow,-k,-k,k*2,k*2);ctx.restore();
- if(depth(o.x+1.1,o.z-3)>1){
- ctx.save();ctx.globalAlpha*=.33;
- ctx.transform(1,0,(X-sx)/height,(Y-sy)/height,0,0);
- ctx.drawImage(img,left,top,384,end-top,(left-center)*factor,-height,384*factor,height);ctx.restore();
+ ctx.save();ctx.scale(1,.23);
+ const shadow=ctx.createRadialGradient(0,0,0,0,0,.45*K);
+ shadow.addColorStop(0,'#100b09bd');shadow.addColorStop(1,'#100b0900');
+ rect(shadow,-K,-K,2*K,2*K);ctx.restore();
+ if(depth(o.x+.75,o.z-1.65)>1){
+ const [dx,dy]=project(o.x+.75,o.z-1.65);
+ ctx.save();ctx.globalAlpha*=.28;ctx.transform(1,0,(X-dx)/(K*height),(Y-dy)/(K*height),0,0);
+ ctx.drawImage(figureCanvas,0,0,n,n,-size*.5,-size*.89,size,size);ctx.restore();
  }
- ctx.translate(moving?sin(step)*k*.018:0,-bob);ctx.scale(flip?-1:1,1);
- if(!hero){
- const upper=round((end-top)*.59),lower=end-top-upper,split=round(center-left);
- ctx.drawImage(img,left,top,384,upper,(left-center)*factor,-height,384*factor,upper*factor);
- for(let i=0;i<2;i++){
- const dx=i?split:0,width=i?384-split:split,lift=max(0,(i?1:-1)*sin(step))*height*.045;
- ctx.drawImage(img,left+dx,top+upper,width,lower,(left-center+dx)*factor,-lower*factor-.4,width*factor,lower*factor+.4-lift);
- }
- }else ctx.drawImage(img,left,top,384,end-top,(left-center)*factor,-height,384*factor,height);
+ ctx.drawImage(figureCanvas,0,0,n,n,-size*.5,-size*.89,size,size);
  ctx.restore();return true;
 }
 function seawall(){
@@ -599,7 +747,7 @@ function changeRide(){
  parked.splice(parked.indexOf(o),1);ride=o;x=o.x;z=o.z;a=o.a;
  notice(o.name+' • '+round(o.top*3.6)+' km/h');
  }
- cam=a;v=steer=viewAngle=0;
+ cam=a;v=steer=viewAngle=walkBlend=0;
 }
 function chase(){
  if(timed||police||state!=='drive')return;
@@ -702,7 +850,7 @@ function coupe(point,rx,rz,o){
 function actor(o){
  const angle=o.a??((o.vertical?0:PI/2)+(o.v<0?PI:0)),C=cos(angle),S=sin(angle);
  const rx=(cx-o.x)*C-(cz-o.z)*S,rz=(cx-o.x)*S+(cz-o.z)*C;
- if(o.person&&human(o,rx,rz))return;
+ if(o.person){human(o);return}
  if(photoVehicle(o,rx,rz))return;
  const point=(u,y,l)=>[o.x+u*C+l*S,o.z+l*C-u*S,y];
  const panel=(c,...p)=>face(c,p.map(q=>point(...q)));
@@ -718,23 +866,8 @@ function actor(o){
  }
  if(eye>T)panel(top,[U,T,A],[V,T,A],[V,T,B],[U,T,B]);
  }
- const w=o.person?.32:o.auto?.78:1.04,b=o.person?.25:o.auto?1.36:2.12;
+ const w=o.auto?.78:1.04,b=o.auto?1.36:2.12;
  panel('#160e2999',[-w-.22,.01,-b],[w,.01,-b],[w,.01,b],[-w-.7,.01,b+.5]);
- if(o.person){
- const swing=.23*sin(o.phase),skin='#b86c4f';
- for(let i of [-1,1]){
- box(.125*i,.07,i*swing,.195,.76,.22,'#262039','#433858','#383153');
- box(.125*i,0,i*swing+.04,.22,.13,.32,'#fff2cd');
- box(.318*i,.77,-i*swing,.145,.55,.17,skin);
- box(.315*i,1.09,-i*swing,.18,.29,.22,o.color);
- }
- box(0,.78,0,.5,.65,.34,o.color,'#ffd088',o.player?'#bd2e39':o.color,1.14);
- if(o.player&&rz<0){box(0,.91,-.2,.38,.46,.17,'#242442','#534467');box(0,1,-.3,.3,.05,.03,'#ffca49')}
- box(0,1.43,0,.35,.35,.32,skin);
- box(0,1.7,0,.39,.17,.38,'#211831','#48293d');
- if(rz<0)box(0,1.55,-.16,.36,.21,.07,'#211831');
- return;
- }
  if(o.name==='Comet'&&o.player){
  coupe(point,rx,rz,o);return;
  }
@@ -818,7 +951,7 @@ function render(){
  const home=state==='home';
  mid=W*(home&&W/H>=.8?.66:.5);eye=home?2.26:ride?2.65:2.24;
  cam+=viewAngle;
- const distance=home?(W/H<.8?7.4:6.42):ride?(W/H<.8?6.4:7.4):(W/H<.8?4.25:4.65);
+ const distance=home?(W/H<.8?7.4:6.42):ride?(W/H<.8?6.4:7.4):(W/H<.8?3.88:4.47);
  ca=cos(cam);sa=sin(cam);cx=x-sa*distance;cz=z-ca*distance;
  sky();streets();if(!photos.bay)seaLink();
  const list=[];
@@ -855,13 +988,14 @@ function render(){
  shadow.addColorStop(0,'#05070ae0');shadow.addColorStop(1,'#01030700');rect(shadow,-k*2,-k*2,k*4,k*4);ctx.restore();
  }
  actor({...ride,person:!ride,player:true,x,z,a,color:ride?ride.color:'#ff5832',phase:stride});
- if(home&&photos.majnu){
- const tall=min(H*.52,W*.51),wide=tall*384/480;
+ if(home){
+ const tall=min(H*.52,W*.51);
  const X=mid+(W/H<.8?W*.185:H*.205),Y=H*(W/H<.8?.666:.874);
- ctx.save();ctx.translate(X,Y);ctx.scale(1,.19);
- const foot=ctx.createRadialGradient(0,0,0,0,0,tall*.23);foot.addColorStop(0,'#0a0806e0');foot.addColorStop(1,'#00000000');
- rect(foot,-tall/2,-tall/2,tall,tall);ctx.restore();
- ctx.drawImage(photos.majnu,768,527,384,480,X-wide*.5,Y-tall,wide,tall);
+ const saved=[mid,horizon,eye,cx,cz,cam,ca,sa,F];
+ mid=X;eye=1.12;F=tall*2.4;cam=0;ca=1;sa=0;cx=0;cz=-1.81*2.4;
+ horizon=Y-eye*tall/1.81;
+ human({x:0,z:0,a:PI+.14,player:true,phase:0});
+ [mid,horizon,eye,cx,cz,cam,ca,sa,F]=saved;
  }
  const shade=ctx.createRadialGradient(W*.5,H*.44,H*.19,W*.5,H*.44,hypot(W,H)*.57);
  shade.addColorStop(0,'#101b2800');shade.addColorStop(1,'#08121e68');rect(shade,0,0,W,H);
@@ -905,7 +1039,7 @@ function run(mode){
  notice(timed?'6 gates • Follow the gold route':'Stop and exit to switch rides');
  }
  clearKeys();state='drive';document.body.className='';$('menu').hidden=true;$('play').hidden=false;
- if(spawnOnFoot){changeRide();notice('Majnu • Enter the Comet or explore')}
+ if(spawnOnFoot){changeRide();notice('Drag to orbit Majnu')}
 }
 function menu(reason){
  clearKeys();state=reason;$('regen').hidden=true;$('menu').hidden=false;$('play').hidden=true;
@@ -922,9 +1056,13 @@ $('start').onclick=()=>run('mission');
 $('free').onclick=()=>{if(state==='paused'&&!timed){state='home';run('mission')}else run(state==='paused'?'restart':'free')};
 $('pause').onclick=()=>menu('paused');
 $('swap').onclick=changeRide;$('chase').onclick=chase;
-let drag=null;
-$('view').onpointerdown=e=>{drag=e.clientX;$('view').setPointerCapture(e.pointerId)};
-$('view').onpointermove=e=>{if(drag!==null)viewAngle=(e.clientX-drag)*5/W};
+let drag=null,walkBlend=0;
+function orbit(){
+ if(!ride&&state==='drive')viewAngle=(viewAngle+PI*.5)%(2*PI);
+}
+$('orbit').onclick=orbit;
+$('view').onpointerdown=e=>{drag=e.clientX-viewAngle*W/(2*PI);$('view').setPointerCapture(e.pointerId)};
+$('view').onpointermove=e=>{if(drag!==null)viewAngle=(e.clientX-drag)*2*PI/W};
 $('view').onlostpointercapture=()=>drag=null;
 function reset(){
  let X=clamp(near(x),0,540),Z=clamp(near(z),0,540);
@@ -942,7 +1080,7 @@ function key(e,down){
  let k=e.key.toLowerCase();k=arrow[k]||k;
  if(down&&!e.repeat){
  if(k==='escape'){if(state==='drive')menu('paused');else if(state==='paused')run()}
- if(k==='e')changeRide();if(k==='p')chase();
+ if(k==='c')orbit();if(k==='e')changeRide();if(k==='p')chase();
  if(k==='r'&&state==='drive')reset();
  if(k==='enter'&&state!=='drive'){e.preventDefault();run('mission')}
  }
@@ -960,7 +1098,9 @@ function valid(X,Z){
 }
 function step(dt){
  clock+=dt;
- if(drag===null)viewAngle*=max(0,1-8*dt);
+ if(drag===null&&(ride||keys.w||keys.s||keys.a||keys.d)){
+ viewAngle=Math.atan2(sin(viewAngle),cos(viewAngle))*max(0,1-8*dt);
+ }
  for(let o of pedestrians){
  o.z+=cos(o.a)*dt*1.38;o.phase+=dt*5.7;
  if(o.z>540)o.a=PI;if(o.z<0)o.a=0;
@@ -970,7 +1110,7 @@ function step(dt){
  steer+=(input-steer)*min(1,dt*13);
  if(!ride){
  v=keys.w?2.12:keys.s?-1.65:0;
- stride+=v*dt*3.78;a+=steer*dt*2.65;
+ walkBlend+=((v?1:0)-walkBlend)*min(1,dt*13);stride+=v*dt*3.78;a+=steer*dt*2.65;
  }else{
  v+=dt*(keys.s?(v>0?-29:-9):keys.w?(v<0?23:ride.auto?10:13):0);
  v=Math.sign(v)*max(0,abs(v)-dt*(2.9+abs(v)*.09+abs(steer)*6));
@@ -1013,6 +1153,7 @@ function hud(){
  $('time').textContent=timed?'GATE '+(gate+1)+'/6   •   '+Math.ceil(remaining)+'s':'FREE ROAM';
  const near=ride?null:nearby();
  $('swap').textContent=(ride?'EXIT':near?'ENTER '+near.name.toUpperCase():'FIND RIDE');
+ $('orbit').hidden=!!ride;
  $('chase').hidden=timed||!!police||!ride;
  $('goal').textContent=timed?route[gate][2]:ride?ride.name:'Majnu • On foot';
  if(police)$('time').textContent=capture>.1?'★ GET MOVING':'★ WANTED';
