@@ -524,7 +524,7 @@ function loadArt(name){
 }
 function human(o,emit){
  const hero=o.player,look=o.look||0,female=!hero&&look%2===1;
- const [X,Y,K]=project(o.x,o.z),dist=depth(o.x,o.z);
+ const dist=depth(o.x,o.z),K=F/max(.05,dist),X=mid+((o.x-cx)*ca-(o.z-cz)*sa)*K;
  if(dist<.7||X< -K||X>W+K)return true;
  const atlas=hero?photos.majnu:photos.people;
  const height=hero?1.81:1.66+.045*look+(o.stature||0),unit=height/478;
@@ -579,9 +579,6 @@ function human(o,emit){
  for(let i=0;i<segments;i++){
  const t=2*PI*i/segments,U=sin(t),V=cos(t),xx=x+w*U,zz=z+d*V;
  const [u,h,l]=pose(xx,y,zz);
- const dz=l*cr-u*sr,scale=dist/max(.3,dist+dz*unit);
- const screenX=300+((u*cr+l*sr)-(X-mid)/F*dz)*scale;
- const screenY=534+(h-493-(Y-horizon)/F*dz)*scale;
  const lightAngle=o.a+chestTwist+(pose===skull?headTurn:0);
  const sun=V*cos(lightAngle)-U*sin(lightAngle)-.4*(U*cos(lightAngle)+V*sin(lightAngle));
  const rim=max(0,1-abs(V*cr-U*sr))**4;
@@ -613,7 +610,7 @@ function human(o,emit){
  if(material==='arm'&&y<121)ty=121;
  tx=front?954-dx:201+dx;
  }
- row.push([screenX*factor,screenY*factor,dz,lum,tx,ty,worldVertex(u,h,l)]);
+ row.push([0,0,0,lum,tx,ty,worldVertex(u,h,l)]);
  }
  if(previous)for(let i=0;i<segments;i++){
  let k=(i+1)%segments;
@@ -627,6 +624,25 @@ function human(o,emit){
  }
  function oval(x,y,z,w,h,d,c,pose=torso){
  mesh([[y-h,.1,.1,x,z],[y-h*.61,w*.8,d*.8,x,z],[y,w,d,x,z],[y+h*.61,w*.8,d*.8,x,z],[y+h,.1,.1,x,z]],c,pose,'',hero?10:6)
+ }
+ // Small figures keep their stride, proportions, hair and outfit colours. Skip unseen facial and clothing geometry.
+ if(!hero&&dist>(quality===1?32:mobile?18:23)&&!fall&&!o.vendor){
+ const jog=o.style===3,step=sin(phase),bob=3*cos(2*phase),dress=female||o.style===5;
+ const torsoPose=(x,y,z)=>[x,y+bob,z+(jog?12:3)];
+ mesh([[82,26,21],[111,57,31],[211,45,30],[dress?302:259,dress?56:50,32]],shirt,torsoPose,'',5);
+ mesh([[23,24,25],[60,23,26],[92,16,15]],skin,torsoPose,'',5);
+ mesh([[12,8,9],[22,29,29],[41,27,27]],o.style===3?jeans:hair,torsoPose,'',5);
+ for(const s of [-1,1]){
+ const swing=s*step;
+ const reach=swing*(jog?101:72);
+ const lift=max(0,-s*cos(phase))*(jog?63:28);
+ const x=s*28;
+ mesh([[248,24,25,x,0],[357,18,21,x,reach*.42+15],[474-lift,15,16,x,reach]],jeans,deform,'',4);
+ mesh([[457-lift,16,17,x,reach],[487-lift,19,34,x,reach+11]],shoes,deform,'',4);
+ mesh([[105,16,18,s*49],[183,14,13,s*62,-swing*35]],shirt,torsoPose,'',4);
+ mesh([[180,14,14,s*62,-swing*35],[jog?221:259,9,11,s*64,15-swing*51+(jog?35:0)]],skin,torsoPose,'',4);
+ }
+ return;
  }
  const width=female?.86:1;
  mesh([[72,1,1],[79,17,17],[95,42*width,25],[109,55*width,29],[135,53*width,33],[166,48*width,31],[202,44*width,27],[233,49*width,30],[258,52*width,31],[262,1,1]],shirt,torso,'shirt');
@@ -1203,7 +1219,8 @@ function garage(B,scene,shadows,plate,mirror){
  uniform mat4 worldViewProjection,world;
  uniform vec3 motion;
  uniform vec4 crush;
- uniform vec2 halfSize;
+ uniform vec2 halfSize,daylight;
+ varying float lit;
  varying vec3 point,base,skinNormal;
  varying vec2 finish;
  mat2 turn(float a){float s=sin(a),c=cos(a);return mat2(c,s,-s,c);}
@@ -1218,6 +1235,7 @@ function garage(B,scene,shadows,plate,mirror){
  p+=axle.xyz;
  }
  vec2 extent=abs(p.xz)/halfSize;
+ lit=mix(daylight.x,daylight.y,clamp(.5+.5*p.z/halfSize.y,0.,1.));
  float front=p.z>=0.?crush.x:crush.y;
  float side=p.x>=0.?crush.z:crush.w;
  vec2 bend=vec2(side,front)*smoothstep(vec2(.54,.62),vec2(1.,1.),extent);
@@ -1235,6 +1253,7 @@ function garage(B,scene,shadows,plate,mirror){
  varying vec3 point,base,skinNormal;
  varying vec2 finish;
  uniform vec3 eyePos,motion;
+ varying float lit;
  uniform sampler2D sky,tag,city;
 vec3 horizonColor(sampler2D envMap,float yaw,float v){
  float u=fract((yaw+.935)/6.2831853+.185);
@@ -1251,7 +1270,7 @@ vec3 horizonColor(sampler2D envMap,float yaw,float v){
  n=normalize(n*.16+surfaceN);
  float k=floor(finish.x+.01);
  vec3 sun=normalize(vec3(-.84,1.,.62));
- float diffuse=max(dot(n,sun),0.);
+ float diffuse=max(dot(n,sun),0.)*lit;
  vec3 c=base*(vec3(.53,.57,.63)+.21*n.y+diffuse*vec3(.62,.58,.54));
  if(k>.5&&k<3.5){
  vec3 refl=reflect(-view,n);
@@ -1279,12 +1298,13 @@ vec3 horizonColor(sampler2D envMap,float yaw,float v){
  paint+=base*pow(1.-nv,2.)*.16;
  float reflection=mix(.155,.39,glass)+.57*metal;
  c=mix(paint,skyColor,reflection+(.95-reflection)*edge);
- c+=vec3(.99,.95,.84)*coat*(.79+.21*nv)*(1.-.65*glass);
+ c+=vec3(.99,.95,.84)*coat*lit*(.79+.21*nv)*(1.-.65*glass);
  c+=vec3(.14,.16,.19)*edge*ao;
  c*=.59+.41*ao;
  }else if(k>3.5&&k<4.5)c=base*(.89+motion.z*.68)+vec3(.28,.04,.015)*motion.z;
  else if(k>4.5&&k<5.5)c=base;
  else if(k>5.5)c=texture2D(tag,vec2((finish.x-6.)*4.,finish.y)).rgb;
+ if(k<3.5)c*=mix(vec3(.81,.88,.98),vec3(1.),lit);
  gl_FragColor=vec4(c,1.);
  }`};
  function create(o){
@@ -1304,10 +1324,23 @@ vec3 horizonColor(sampler2D envMap,float yaw,float v){
  mesh.setIndices(data.indices);
  templates.set(key,mesh);
  }
- const mat=mesh.material=new B.ShaderMaterial(key,scene,source,{attributes:['position','color','uv','axle','normal'],uniforms:['worldViewProjection','world','motion','eyePos','crush','halfSize'],samplers:['sky','tag','city']});
+ const mat=mesh.material=new B.ShaderMaterial(key,scene,source,{attributes:['position','color','uv','axle','normal'],uniforms:['worldViewProjection','world','motion','eyePos','crush','halfSize','daylight'],samplers:['sky','tag','city']});
  mat.setTexture('sky',env);mat.setTexture('tag',tag);mat.setTexture('city',city);mat.backFaceCulling=false;
  mesh.isPickable=false;shadows.addShadowCaster(mesh);mirror.renderList.push(mesh);
  return {mesh,mat,travel:0,x:o.x,z:o.z,occupied,driver:!!o.player};
+ }
+ // Sample the light reaching the bonnet and boot. The sun is fixed, so cache parked samples.
+ function daylightAt(X,Z){
+ let lit=1;
+ for(const b of solidBuildings){
+ const dx=X-b.x,dz=b.z-Z;
+ if(dx< -b.w-1||dx>b.w+b.h*.84+1||dz< -b.l-1||dz>b.l+b.h*.62+1)continue;
+ const start=max(0,(dx-b.w)/.84,(dz-b.l)/.62);
+ const stop=min(b.h-1,(dx+b.w)/.84,(dz+b.l)/.62);
+ lit=min(lit,clamp(.5-(stop-start)*.48,0,1));
+ if(lit===0)break;
+ }
+ return lit;
  }
  function show(o,ref){
  let entry=active.get(ref);
@@ -1320,13 +1353,24 @@ vec3 horizonColor(sampler2D envMap,float yaw,float v){
  entry.x=o.x;entry.z=o.z;entry.visible=true;
  mesh.setEnabled(true);
  const [w,h,l]=chassis(o);
- mat.setVector4('crush',new B.Vector4(...(o.damage||[0,0,0,0])));
- mat.setVector2('halfSize',new B.Vector2(w*.5,l*.5));
+ if(!entry.light||abs(entry.lightX-o.x)+abs(entry.lightZ-o.z)>.12||abs(entry.lightA-angle)>.06){
+ const dx=sin(angle)*l*.4,dz=cos(angle)*l*.4;
+ const light=entry.light??=new B.Vector2(1,1);
+ light.set(daylightAt(o.x-dx,o.z-dz),daylightAt(o.x+dx,o.z+dz));
+ mat.setVector2('daylight',light);
+ entry.lightX=o.x;entry.lightZ=o.z;entry.lightA=angle;
+ }
+ const crush=entry.crush??=new B.Vector4(0,0,0,0);
+ if(o.damage)crush.set(...o.damage);else crush.set(0,0,0,0);
+ mat.setVector4('crush',crush);
+ mat.setVector2('halfSize',entry.halfSize??=new B.Vector2(w*.5,l*.5));
  const bounce=o.jolt?o.jolt*Math.exp(-7*(clock-o.impact))*sin((clock-o.impact)*27):0;
  mesh.position.set(o.x,.012+abs(bounce)*.04,o.z);
  mesh.rotation.set((o.player?-pitch*.5:0)+bounce*.061,angle,(o.player?(o.bike?-roll*3.25:roll*.31):0)+bounce*.037);
- mat.setVector3('motion',new B.Vector3(entry.travel,o.player?steer*.48/(1+.0013*v*v):0,(o.player&&braking)||o.stun>clock||o.brakeUntil>clock?1:0));
- mat.setVector3('eyePos',new B.Vector3(cx,eye,cz));
+ const movement=entry.movement??=new B.Vector3(0,0,0);
+ movement.set(entry.travel,o.player?steer*.48/(1+.0013*v*v):0,(o.player&&braking)||o.stun>clock||o.brakeUntil>clock?1:0);
+ mat.setVector3('motion',movement);
+ const eyePos=entry.eyePos??=new B.Vector3(0,0,0);eyePos.set(cx,eye,cz);mat.setVector3('eyePos',eyePos);
  }
  function finish(){
  for(const [ref,e] of active){
@@ -1402,6 +1446,7 @@ function evening(B,scene,env){
  fragmentSource:`precision highp float;
  varying vec2 screen;
  uniform vec4 lens;
+ uniform float tideTime;
  uniform sampler2D sky;
  vec3 horizonColor(sampler2D envMap,float yaw,float v){
  float u=fract((yaw+.935)/6.2831853+.185);
@@ -1414,12 +1459,16 @@ function evening(B,scene,env){
  vec2 p=screen*lens.xy+vec2(0.,lens.z);
  float yaw=lens.w+atan(p.x);
  float h=p.y*inversesqrt(1.+p.x*p.x);
- vec3 c=horizonColor(sky,yaw,.531-.62*atan(h));
+ float water=smoothstep(.012,.13,-h);
+ float wave=water*(.0026*sin(95.*h+9.*yaw+tideTime*1.3)+.0017*sin(172.*h-16.*yaw-tideTime*1.8));
+ vec3 c=horizonColor(sky,yaw+wave*.6,.531-.62*atan(h)+wave);
+ c+=vec3(.045,.059,.066)*water*smoothstep(.002,.004,wave);
  gl_FragColor=vec4(c,1.);
  }`
- },{attributes:['position'],uniforms:['lens'],samplers:['sky']});
+ },{attributes:['position'],uniforms:['lens','tideTime'],samplers:['sky']});
  m.setTexture('sky',env);m.backFaceCulling=false;m.disableDepthWrite=true;
- return ()=>m.setVector4('lens',new B.Vector4(W/(2*F),H/(2*F),(horizon-H*.5)/F,cam));
+ const lens=new B.Vector4(0,0,0,0);
+ return ()=>{lens.set(W/(2*F),H/(2*F),(horizon-H*.5)/F,cam);m.setVector4('lens',lens);m.setFloat('tideTime',clock)};
 }
 function renderer(B,scene,engine,sun){
  const wave=buildWater(B,scene);
@@ -1449,8 +1498,20 @@ function renderer(B,scene,engine,sun){
  }
  function panel(c,pts,k=0,img=white,coords=[[0,1],[1,1],[1,0],[0,0]]){
  const b=batch(img),rgb=paint(c);
- for(let i=2;i<pts.length;i++)for(let j of [0,i-1,i]){
- const uv=coords[j]||[0,0];add(b,pts[j],uv[0],uv[1],rgb[0],rgb[1],rgb[2],k);
+ // Static polygons keep a single copy of each face corner. Moving quads share a fixed index pattern.
+ if(pool!==moving){
+ const first=b.n/9;
+ if(!b.faces)b.faces=[];
+ for(let j=0;j<pts.length;j++){
+ const uv=coords[j]||[0,0],p=pts[j];
+ const shade=img===photos.frontages||img===photos.arcades||img===photos.fort?.77+.23*min(1,max(0,p[2]/3.6)):1;
+ add(b,p,uv[0],uv[1],rgb[0]*shade,rgb[1]*shade,rgb[2]*shade,k);
+ if(j>=2)b.faces.push(first,first+j-1,first+j);
+ }
+ return;
+ }
+ for(const j of [0,1,3,2]){
+ const uv=coords[j];add(b,pts[j],uv[0],uv[1],rgb[0],rgb[1],rgb[2],k);
  }
  }
  function block(point,c,u,h,l,w,H,L,k=0){
@@ -2134,6 +2195,16 @@ function renderer(B,scene,engine,sun){
  const w=human?.55:dims[0]*.84,l=human?.69:dims[2]*.71;
  if(!human&&(o.player||o.vertical!==undefined))lights(o,c,s);
  const height=parkAt(o.x,o.z)?.1:beachAt(o.x,o.z)?.056:.026;
+ if(!human&&depth(o.x,o.z)<24){
+ const axle=o.bike?.696:o.bus?2.756:1.374;
+ const offset=o.bike?0:o.bus?1.112:.9;
+ function footprint(dx,dz){
+ const patch=(i,j)=>[o.x+c*(dx+i*.235)+s*(dz+j*.43),o.z-s*(dx+i*.235)+c*(dz+j*.43),height+.002];
+ panel('#ffffff',[patch(-1,-1),patch(1,-1),patch(1,1),patch(-1,1)],0,contact);
+ }
+ if(o.auto){footprint(0,1.028);footprint(-.579,-.861);footprint(.579,-.861)}
+ else for(const i of offset?[-offset,offset]:[0]){footprint(i,axle);footprint(i,-axle)}
+ }
  const p=(i,j)=>[o.x+c*i*w+s*j*l,o.z-s*i*w+c*j*l,height];
  panel('#ffffff',[p(-1,-1),p(1,-1),p(1,1),p(-1,1)],0,contact);
  }
@@ -2157,14 +2228,20 @@ function renderer(B,scene,engine,sun){
  const starts=[batch(white),batch(photos.people||white)].map(b=>[b,b.n]);
  drawPerson(o);
  if(!photos.people)return;
- const parts=starts.filter(([b,n])=>b.n>n).map(([b,n])=>[b,b.data.slice(n,b.n)]);
+ const parts=[];
+ for(const [b,n] of starts){
+ if(b.n<=n)continue;
+ const existing=saved?.parts.find(p=>p[0]===b)?.[1];
+ const verts=existing?.length===b.n-n?existing:new Float32Array(b.n-n);
+ verts.set(b.data.subarray(n,b.n));parts.push([b,verts]);
+ }
  if(parts.length)poses.set(o,{parts,x:o.x,z:o.z,a:o.a,at:clock,until:clock+1/(dist<22?17:10)});
  }
  function drawPerson(o){
  const img=o.player?photos.majnu:photos.people;
  human(o,(A,B,D,E,c)=>{
  const skin=A[4]>=0&&img,b=batch(skin||white);
- for(let p of [A,B,D,D,B,E]){
+ for(let p of [A,B,D,E]){
  const lum=p[3];
  if(o.player&&skin){
  const index=b.n/9;
@@ -2194,7 +2271,7 @@ function renderer(B,scene,engine,sun){
  if(d<.6||d>(o.person?(quality===2?40:mobile?49:62):(quality===2?165:215))||abs((o.x-cx)*ca-(o.z-cz)*sa)>d*mid/F+5)continue;
  if(o.person)person(o);else {if(d<55)shade(o);fleet.show(o,o)}
  }
- if(ride&&boom>(ride.bike?1.35:ride.auto?1.95:2.85)){const driver={...ride,x,z,a,player:true};shade(driver);fleet.show(driver,ride.name)}else if(!ride&&boom>1.36)person({x,z,a,phase:stride,player:true});
+ if(ride&&boom>(ride.bike?1.35:ride.auto?1.95:2.85)){const driver={...ride,x,z,a,player:true};shade(driver);fleet.show(driver,ride.name+(ride.finish||""))}else if(!ride&&boom>1.36)person({x,z,a,phase:stride,player:true});
  fleet.finish();
  }
 
@@ -2282,14 +2359,24 @@ function renderer(B,scene,engine,sun){
  }
  }
  const mesh=b.mesh;mesh.setEnabled(true);
- const grow=!b.capacity||count>b.capacity;
+ const trim=dynamic&&count<b.capacity*.42;
+ b.spare=trim?(b.spare||0)+1:0;
+ const grow=!b.capacity||count>b.capacity||b.spare>=75;
+ if(grow)b.spare=0;
  if(grow){
- const size=b.capacity=dynamic?Math.ceil(count/600)*600:count;
+ const size=b.capacity=dynamic?Math.ceil(count/512)*512:count;
  b.pos=new Float32Array(size*3);b.norm=new Float32Array(size*3);
  if(img===photos.majnu)b.normalSums=new Float32Array(size*3);
  b.uv=new Float32Array(size*2);b.color=new Float32Array(size*4);
- b.indices=size>65535?new Uint32Array(size):new Uint16Array(size);
- for(let i=0;i<size;i++)b.indices[i]=i;
+ const Index=size>65535?Uint32Array:Uint16Array;
+ if(!dynamic){b.indices=new Index(b.faces);b.faces=null}
+ else{
+ b.indices=new Index(size*1.5);
+ for(let i=0,j=0;i<size;i+=4){
+ b.indices[j++]=i;b.indices[j++]=i+1;b.indices[j++]=i+2;
+ b.indices[j++]=i+2;b.indices[j++]=i+1;b.indices[j++]=i+3;
+ }
+ }
  }
  for(let i=0,j=0;i<count;i++,j+=9){
  b.pos[3*i]=d[j];b.pos[3*i+1]=d[j+2];b.pos[3*i+2]=d[j+1];
@@ -2301,14 +2388,14 @@ function renderer(B,scene,engine,sun){
  b.pos.fill(0,count*3);
  if(!dynamic)B.VertexData.ComputeNormals(b.pos,b.indices,b.norm);
  else{
- // Unshared triangles use one flat normal, in Babylon's left-handed winding.
+ // Moving quads share one normal before smoothing neighbouring character surfaces.
  const p=b.pos,N=b.norm;
- for(let j=0;j<3*count;j+=9){
+ for(let j=0;j<3*count;j+=12){
  const ax=p[j]-p[j+3],ay=p[j+1]-p[j+4],az=p[j+2]-p[j+5];
  const bx=p[j+6]-p[j+3],by=p[j+7]-p[j+4],bz=p[j+8]-p[j+5];
  const X=ay*bz-az*by,Y=az*bx-ax*bz,Z=ax*by-ay*bx;
  const f=1/Math.sqrt(X*X+Y*Y+Z*Z+1e-22);
- for(let i=j;i<j+9;i+=3){N[i]=X*f;N[i+1]=Y*f;N[i+2]=Z*f}
+ for(let i=j;i<j+12;i+=3){N[i]=X*f;N[i+1]=Y*f;N[i+2]=Z*f}
  }
  // Adjacent triangles on the animated body share normals even at the clothing UV seam.
  if(img===photos.majnu){
@@ -2331,6 +2418,8 @@ function renderer(B,scene,engine,sun){
  else mesh.updateVerticesData(name,data,false);
  }
  if(grow)mesh.setIndices(b.indices);
+ if(!dynamic)mesh.freezeWorldMatrix?.();
+ else if(mesh.subMeshes?.length===1)mesh.subMeshes[0].indexCount=count*1.5;
  }
  }
  world();upload(fixed);for(const group of groves.values())upload(group);groves.clear();fixed.clear();pool=moving;
@@ -2717,7 +2806,7 @@ function physicsWorld(B,scene,hk){
  }
  // Friction while sliding, plus a parking brake. Momentum comes from the solver.
  function coast(item,parkedCar=false){
- const body=item.body,vel=body.getLinearVelocity();
+ const body=item.body,vel=item.lastVelocity;
  const speed=hypot(vel.x,vel.z);
  const decel=item.o.person?19:item.o.brakeUntil>clock?14:parkedCar?5.8:2.4;
  const f=-item.mass*min(1,dt*decel/max(.001,speed));
@@ -2773,11 +2862,11 @@ function physicsWorld(B,scene,hk){
  delay=0;
  }
  respawn();
- const agents=[...traffic,...pedestrians].map(o=>{
+ const agents=[...traffic,...pedestrians].map((o,i)=>{
  const angle=o.person?o.a:(o.vertical?0:PI/2)+(o.v<0?PI:0);
  const [w,h,l,m]=chassis(o);
  const make=()=>track(o.person?hull(o.x,o.z,.88,.62,1.74,.62,angle,75,true):hull(o.x,o.z,h/2+.01,w,h,l,angle,m),o);
- return {o,make,item:o.person?null:make(),angle,lane:o.vertical?"x":"z",center:o.vertical?o.x:o.z,home:o.horizontal?o.z:o.x,look:0,limit:0};
+ return {o,make,item:o.person?null:make(),angle,lane:o.vertical?"x":"z",center:o.vertical?o.x:o.z,home:o.horizontal?o.z:o.x,look:i%6,limit:0};
  });
  function control(){
  clock+=dt;hit-=dt;messageTime-=dt;shake*=Math.exp(-dt*8);
@@ -2830,8 +2919,8 @@ function physicsWorld(B,scene,hk){
  o[k]=o.v>0?o.start:o.end;o[entry.lane]=entry.center;
  item.drop();entry.item=entry.make();entry.limit=0;entry.look=0;continue;
  }
- const direction=new V(sin(entry.angle),0,cos(entry.angle));
- const across=new V(direction.z,0,-direction.x);
+ const direction=entry.forward??=new V(sin(entry.angle),0,cos(entry.angle));
+ const across=entry.across??=new V(direction.z,0,-direction.x);
  if(entry.look--<=0){
  entry.look=5;entry.limit=abs(o.v);
  const front=p.add(direction.scale(chassis(o)[2]/2+.09));front.y=.77;
@@ -2855,7 +2944,7 @@ function physicsWorld(B,scene,hk){
  if(player.o.stun>clock||player.o.brakeUntil>clock){
  coast(player);braking=!!ride;steer=ease(steer,0,9,dt);return;
  }
- const {body,node,mass}=player,velocity=body.getLinearVelocity();
+ const {body,node,mass}=player,velocity=player.lastVelocity;
  const forward=new V(sin(a),0,cos(a)),side=new V(cos(a),0,-sin(a));
  const turn=clamp((keys.axis||0)+Number(!!keys.d)-Number(!!keys.a),-1,1);
  const response=!turn||turn*steer<0?21:ride?14:18;
