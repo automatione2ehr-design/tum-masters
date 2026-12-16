@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#221733">
 <meta name="robots" content="noindex">
-<title>Mumbai Rush • Majnu 3D</title>
+<title>Mumbai Rush • Street Motion</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#201736;color:#fff9df;font: bold 14px Arial,sans-serif;overflow:hidden}
@@ -70,6 +70,8 @@ body:not(.home) #car{display:none}
 #dash{top:60px}#toast{top:14px}
 }
 @media(max-width:420px){#brief p{font-size:12px}#toast{top:34%}#actions button{font-size:12px}}
+#action{position:absolute;bottom:calc(max(18px,env(safe-area-inset-bottom)) + clamp(58px,15vmin,88px) + 10px);right:4%;color:#ffd575;font-size:12px;background:#19162cdc}
+@media(pointer:fine) and (min-width:761px){#action{bottom:105px}}
 </style>
 <body class="home">
 <canvas id="view"></canvas>
@@ -104,7 +106,7 @@ body:not(.home) #car{display:none}
 <div id="play" hidden>
 <header><div class="panel"><small id="time"></small><div id="goal"></div><div id="nav"></div></div>
 <div class="group"><button id="sound" aria-label="Toggle engine sound">♪</button><button id="pause" aria-label="Pause">❚❚</button></div></header>
-<div id="tools"><button id="swap">EXIT</button><button id="orbit">↻ VIEW</button><button id="chase">★ CHASE</button></div><div id="toast" hidden></div>
+<div id="tools"><button id="swap">EXIT</button><button id="orbit">↻ VIEW</button><button id="chase">★ CHASE</button></div><button data-key="space" id="action">RUN</button><div id="toast" hidden></div>
 <footer id="desktop"><canvas id="map" width="300" height="300"></canvas><div class="panel" id="dash"><span id="speed">0</span> <small>km/h</small></div></footer>
 <footer id="touch"><div class="group"><button data-key="a">❮</button><button data-key="d">❯</button></div><div class="group"><button data-key="s" id="brake">BRK<br>REV</button><button data-key="w" id="gas">▲</button></div></footer>
 </div>
@@ -113,7 +115,7 @@ body:not(.home) #car{display:none}
 <div id="brief"><small id="tag">Majnu &nbsp; • &nbsp; Mumbai</small>
 <p id="copy">Free roam • Explore Mumbai as Majnu.<br>Sunset Express • Deliver the reel in 90s.</p>
 <div id="actions"><button class="primary" id="start">MISSION</button><button id="free">FREE ROAM ▶</button></div>
-<button id="regen" style="margin-top:14px;padding:9px 12px;font-size:11px">NEW MAP</button><div id="help">WASD / arrows · E enter or exit · C view · P chase · R reset · Esc pause</div></div></div></div>
+<button id="regen" style="margin-top:14px;padding:9px 12px;font-size:11px">NEW MAP</button><div id="help">WASD / arrows · Space run / handbrake · E enter / exit<br>C view · P chase · R reset · Esc pause</div></div></div></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), ctx=$('view').getContext('2d'), map=$('map').getContext('2d');
@@ -338,10 +340,10 @@ function photoVehicle(o,rx,rz){
  sh.addColorStop(0,'#000');sh.addColorStop(.6,'#080708bb');sh.addColorStop(1,'#0a0a0900');
  rect(sh,-width,-width,width*2,width*2);ctx.restore();
  ctx.save();ctx.translate(X,Y);
- if(o.player)ctx.rotate(steer*.025);
+ if(o.player){ctx.rotate(roll*.28);ctx.scale(1,1+pitch)}
  if(sport){
  ctx.drawImage(img,110,0,1452,941,-width/2,-height,width,height);
- if(o.player&&keys.s){
+ if(o.player&&braking){
  ctx.shadowColor='#ff2300';ctx.shadowBlur=width*.07;
  for(let s of [-1,1])rect('#ff4028',s*width*.307-width*.106,-height*.47,width*.212,height*.014);
  }
@@ -429,17 +431,24 @@ function human(o){
  const C=cos(o.a),S=sin(o.a),yaw=o.a-cam,cr=cos(yaw),sr=sin(yaw);
  const count=hero?24:n>150?14:n>72?9:6;
  const phase=o.phase,motion=hero?(state==="home"?0:walkBlend):.8;
- const lift=motion*4*cos(2*phase),sway=motion*4*sin(phase);
+ const sprint=hero&&state==='drive'?runBlend:0;
+ const lean=hero&&state==='drive'?steer*motion:0;
+ const lift=motion*(4+6*sprint)*cos(2*phase),sway=motion*5*sin(phase);
+ const idle=hero?clock:clock+o.x*.41;
+ const relax=(1-motion)*sin(idle*1.38);
  const skin=hero?[154,93,60]:[161-8*look,102-6*look,71-5*look],hair=[28,21,20];
  const shirt=hero?[128,53,37]:[[113,152,185],[17,123,129],[66,96,69],[218,109,31]][look];
  const jeans=hero?[47,43,43]:[[42,45,58],[174,112,72],[48,65,88],[173,64,28]][look];
  const shoes=hero?[226,213,187]:[47,35,29];
- const chestTwist=.115*sin(phase)*motion,breath=1.1*sin(clock*2.6);
- const headTurn=hero?-.14*steer+.055*sin(clock*1.4):.16*sin(clock+o.x);
+ const chestTwist=(.14+.12*sprint)*sin(phase)*motion+.032*relax,breath=1.7*sin(idle*2.6)*(1-.45*motion);
+ const headTurn=hero?.23*lean+.092*relax-.48*chestTwist:.22*sin(idle*.7)-.43*chestTwist;
  const deform=(x,y,z)=>[x+sway,y+lift,z];
  function torso(x,y,z){
  const twist=chestTwist*clamp((264-y)/155,0,1);
- return deform(x*cos(twist)+z*sin(twist),y+breath*clamp((230-y)/120,0,1),z*cos(twist)-x*sin(twist)+motion*(250-y)*.039);
+ const spine=clamp((251-y)/153,0,1);
+ return deform(x*cos(twist)+z*sin(twist)+spine*(lean*17+relax*3),
+ y+breath*spine+x*.045*motion*cos(phase)+sprint*spine*5,
+ z*cos(twist)-x*sin(twist)+motion*spine*(7+21*sprint));
  }
  function skull(x,y,z){return torso(x*cos(headTurn)+z*sin(headTurn),y,z*cos(headTurn)-x*sin(headTurn))}
  // Join elliptical cross sections into closed triangle strips. UVs are evaluated
@@ -456,9 +465,11 @@ function human(o){
  const dz=l*cr-u*sr,scale=dist/max(.3,dist+dz*unit);
  const screenX=300+((u*cr+l*sr)-(X-mid)/F*dz)*scale;
  const screenY=534+(h-493-(Y-horizon)/F*dz)*scale;
- const sun=V*C-U*S-.4*(U*C+V*S);
+ const lightAngle=o.a+chestTwist+(pose===skull?headTurn:0);
+ const sun=V*cos(lightAngle)-U*sin(lightAngle)-.4*(U*cos(lightAngle)+V*sin(lightAngle));
  const rim=max(0,1-abs(V*cr-U*sr))**4;
- const lum=.88+.23*sun+.22*ny+.25*rim+.08*max(0,ny);
+ const occlusion=material==='shirt'&&y<106?.86:material==='jeans'&&y<275?.81:1;
+ const lum=(.9+.24*sun+.19*ny+.24*rim+.08*max(0,ny))*occlusion;
  const front=V>=0;
  let tx=-1,ty=y;
  if(!hero&&material&&atlas){
@@ -506,7 +517,16 @@ function human(o){
  mesh([[16,.2,.2],[20,15,16],[29,23,23],[42,24,26],[54,22,25,0,2],[65,20,23,0,4],[76,14,17,0,8],[81,8,10,0,11],[82,.2,.2,0,13]],skin,skull,'face');
  mesh([[13,.1,.1],[15,14,15],[20,23,23],[29,28,29],[36,26,28],[39,24,26]],hair,skull,'face');
  oval(0,45,-15,23,24,15,hair,skull);
- if(female)oval(0,86,-25,19,47,14,hair,skull);
+ if(female)oval(5*sin(phase),86,-25-3*sin(phase),19,47,14,hair,skull);
+ if(hero){
+ // Raised collar, shirt hem, placket and stitched seams.
+ mesh([[73,18,16,0,-2],[79,22,19,0,-3],[86,26,21,0,-3]], [104,39,29],torso,'shirt');
+ mesh([[249,52,31],[254,53,32],[259,52,31]],shirt,torso,'shirt');
+ for(let i=0;i<5;i++)oval(-17,120+i*29,29,1.25,1.25,1.3,[210,167,125]);
+ for(let i=-4;i<=4;i++)oval(i*4,22+abs(i)*2,-14,7,8,9,[35+3*(i%3),24,19],skull);
+ const blink=clamp(1-abs((clock%4.2)-3.7)*15,0,1);
+ if(blink>0)for(let i of [-1,1])oval(i*9,49,25,4,1.7*blink,1.4,skin,skull);
+ }
  if(hero){
  for(let i=-3;i<=3;i++)oval(i*6,24+abs(i)*2,13,8,8,10,hair,skull);
  mesh([[45,2,2,0,24],[56,4,5,0,27],[60,5,3,0,28],[62,2,2,0,26]],skin,skull,'face',10);
@@ -517,19 +537,32 @@ function human(o){
  if(female){
  mesh([[220,45,28],[258,53,33],[287,56,42],[312,60,53],[316,1,1]],shirt,torso,'shirt');
  }
- if(!hero&&look===2)oval(0,160,-32,39,53,16,[34,42,41]);
+ if(!hero&&look===2){
+ oval(0,160,-32,39,53,16,[34,42,41]);
+ oval(0,179,-44,31,24,9,[50,60,56]);
+ for(let i of [-1,1])oval(31*i,127,26,5,37,5,[38,41,38]);
+ }
+ if(!hero&&look===0)oval(54,218,6*sin(phase),13,39,32,[68,45,32]);
  for(let side of [-1,1]){
  if(n>75)oval(side*23,53,0,4,8,5,skin,skull);
+ // Move the planted foot back at walking speed, then swing it forward.
+ const beat=((phase/(2*PI)+(side<0?.5:0)+.75)%1+1)%1;
+ const support=.51-.17*sprint;
+ const t=clamp((beat-support)/(1-support),0,1);
+ const raise=sin(PI*t)*motion;
  const swing=side*sin(phase)*motion;
- const raise=max(0,side*cos(phase))*motion;
- const hip=264+lift,ankle=461-raise*32;
- const footZ=side*5+77*swing;
+ const extent=(1.45+.85*sprint)*support*239/height;
+ const reach=beat<support?1-2*beat/support:-cos(PI*t);
+ const hip=264+lift,ankle=461-raise*(34+44*sprint);
+ const footZ=side*3+extent*reach*motion;
+ const toe=raise*(.26+.52*sprint)*cos(t*PI);
  const dy=ankle-hip,len=hypot(dy,footZ);
- const bend=Math.sqrt(max(0,101*101-len*len/4));
+ const bend=Math.sqrt(max(0,103*103-len*len/4));
  const kneeZ=footZ*.5+bend*dy/len,kneeY=hip+dy*.5-bend*footZ/len;
  const leg=(x,y,z)=>{
  const t=clamp((y-264)/96,0,1),q=clamp((y-360)/101,0,1);
- return [x+sway*(1-q),y+(hip-264)*(1-t)+(kneeY-360)*(t-q)+(ankle-461)*q,z+kneeZ*(t-q)+footZ*q];
+ const tilt=toe*clamp((y-445)/22,0,1),heel=y-461;
+ return [x+sway*(1-q)+side*2*raise,y+(hip-264)*(1-t)+(kneeY-360)*(t-q)+(ankle-461)*q+z*sin(tilt)+heel*(cos(tilt)-1),z*cos(tilt)-heel*sin(tilt)+kneeZ*(t-q)+footZ*q];
  };
  const p=side*26;
  mesh([[240,1,1,p],[254,24,26,p],[272,26,28,p],[302,24,26,p+side],[342,19,20,p+side*3],[360,18,20,p+side*4],[371,19,19,p+side*5],[393,20,20,p+side*6],[428,17,17,p+side*8],[451,19,17,p+side*9],[465,15,15,p+side*9],[467,1,1,p+side*9]],jeans,leg,'jeans');
@@ -538,15 +571,22 @@ function human(o){
  const shoulder=side*48;
  const arm=(x,y,z)=>{
  const t=clamp((y-114)/79,0,1),q=clamp((y-193)/76,0,1);
- const offset= -swing*30,fore=offset+15;
+ const offset= -swing*(33+19*sprint),fore=offset*(1-.62*sprint)+14+45*sprint;
  const Y=y-t*offset*offset/158-q*fore*fore/152;
- return torso(x,Y,z+offset*t+fore*q);
+ return torso(x+side*(4*sprint*t+relax*1.5*q),Y,z+offset*t+fore*q);
  };
  mesh([[96,1,1,shoulder],[106,14,16,shoulder],[123,17,20,shoulder+side*2],[154,15,17,side*59],[176,16,17,side*61],[180,18,18,side*61],[193,16,16,side*61],[194,1,1,side*61]],shirt,arm,'arm');
  mesh([[185,12,12,side*61],[203,12,13,side*62],[224,10,11,side*63],[247,8,8,side*65],[259,7,8,side*65]],skin,arm,'arm');
- oval(side*65,266,0,8,18,10,skin,arm);
+ oval(side*65,262,0,7,12,10,skin,arm);
  if(hero){
- oval(side*60,262,7,4,8,4,skin,arm);
+ oval(side*60,263,7,4,8,4,skin,arm);
+ for(let finger=0;finger<4;finger++)oval(side*(65-2*sprint),273-finger*.6,6-finger*4,3,10-abs(finger-1)*1.4,2.1,skin,arm);
+ const trim=[197,189,167];
+ mesh([[484,19,36,f,17],[488,19.5,36,f,17],[492,19,35,f,17]],trim,leg,'',14);
+ mesh([[491,19,35,f,17],[493,18,34,f,17]], [83,67,51],leg,'',14);
+ for(let i=0;i<3;i++)oval(f,464+3*i,25+5*i,11,1.4,2.3,[241,229,200],leg);
+ mesh([[176,17,17,side*61],[181,18.4,18.6,side*61],[184,17.8,18,side*61]], [98,40,29],arm,'arm');
+ if(side<0){oval(-74,244,0,3,6,6,[157,144,116],arm);oval(-76,244,0,2,5,5,[27,31,35],arm)}
  if(side<0)mesh([[240,10,10,-65],[247,10,10,-65]],hair,arm);
  }
  }
@@ -736,7 +776,7 @@ function nearby(){
 function changeRide(){
  if(state!=='drive')return;
  if(ride){
- if(abs(v)>3){notice('Brake before getting out');return}
+ if(hypot(v,lateral)>3){notice('Brake before getting out');return}
  Object.assign(ride,{x,z,a});parked.push(ride);
  const side=valid(x-2*cos(a),z+2*sin(a))?-1:1;
  x+=side*2*cos(a);z-=side*2*sin(a);ride=null;
@@ -747,7 +787,7 @@ function changeRide(){
  parked.splice(parked.indexOf(o),1);ride=o;x=o.x;z=o.z;a=o.a;
  notice(o.name+' • '+round(o.top*3.6)+' km/h');
  }
- cam=a;v=steer=viewAngle=walkBlend=0;
+ clearMotion();cam=a;v=steer=viewAngle=0;
 }
 function chase(){
  if(timed||police||state!=='drive')return;
@@ -768,7 +808,7 @@ function pursuit(dt){
  let dx=x-p.x,dz=z-p.z,d=hypot(dx,dz);
  if(d>=100){police=null;escapes++;notice('Escaped!  +₹2,000');return}
  capture=d<5?capture+dt:max(0,capture-dt*2);
- if(capture>1.8){police=null;v=0;notice('Caught! Ready to try again');return}
+ if(capture>1.8){police=null;v=0;clearMotion();notice('Caught! Ready to try again');return}
  // Take the next junction when a building blocks the direct path.
  if(!p.turn&&d>7){
  for(let k=1;k<10;k++)if(!valid(p.x+dx*k/10,p.z+dz*k/10)){
@@ -895,7 +935,7 @@ function actor(o){
  end(dark,0,.57,w*1.91,.25);end(dark,0,.21,w*1.86,.13);
  for(let i of [-1,1]){
  end(sign>0?'#fff3a6':'#ff1749',i*w*.65,.61,w*.51,.16);
- end(sign>0||o.player&&keys.s?'#fff':'#ff9961',i*w*.65,.68,w*.44,.045);
+ end(sign>0||o.player&&braking?'#fff':'#ff9961',i*w*.65,.68,w*.44,.045);
  }
  end(o.cop?'#448aff':'#ffe98d',0,.377,.56,.155);
  if(o.player&&sign<0){
@@ -1034,7 +1074,7 @@ function notice(t){$('toast').textContent=t;messageTime=1.8}
 function run(mode){
  const spawnOnFoot=mode==='free'&&state!=='paused';
  if(state!=='paused'||mode==='restart'){
- initCity();traffic.forEach((o,i)=>Object.assign(o,initialTraffic[i]));
+ clearMotion();initCity();traffic.forEach((o,i)=>Object.assign(o,initialTraffic[i]));
  timed=mode!=='free';x=-3;z=26;a=cam=v=steer=gate=hit=0;remaining=90;
  notice(timed?'6 gates • Follow the gold route':'Stop and exit to switch rides');
  }
@@ -1072,12 +1112,12 @@ function reset(){
  if(x===X&&abs(gz-z)>9)a=gz>z?0:PI;
  else if(z===Z&&abs(gx-x)>9)a=gx>x?PI/2:-PI/2;
  }
- cam=a;v=steer=0;notice('Back on the road');
+ clearMotion();cam=a;v=steer=0;notice('Back on the road');
 }
 $('dash').style.pointerEvents='auto';$('dash').onclick=reset;$('dash').title='Reset car';
 const arrow={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};
 function key(e,down){
- let k=e.key.toLowerCase();k=arrow[k]||k;
+ let k=e.key.toLowerCase();if(k===' '){k='space';e.preventDefault()}k=arrow[k]||k;
  if(down&&!e.repeat){
  if(k==='escape'){if(state==='drive')menu('paused');else if(state==='paused')run()}
  if(k==='c')orbit();if(k==='e')changeRide();if(k==='p')chase();
@@ -1096,46 +1136,123 @@ document.oncontextmenu=e=>e.preventDefault();
 function valid(X,Z){
  return X>=-7&&Z>=-7&&X<=547&&Z<=547&&(min(abs(X-near(X)),abs(Z-near(Z)))<8||lanes.some(o=>X>o.x+.6&&X<o.x+o.w-.6&&Z>o.z+.6&&Z<o.z+o.l-.6));
 }
+// Forward and lateral velocities are in the vehicle's local frame (m/s).
+let lateral=0,yawRate=0,roll=0,pitch=0,reverseDelay=0,runBlend=0,braking=false;
+const handling={
+ Comet:{wheelbase:2.66,torque:10.6,brake:17,grip:18,steering:.58,weight:.13},
+ Taxi:{wheelbase:2.8,torque:7.5,brake:14,grip:15,steering:.58,weight:.18},
+ Auto:{wheelbase:1.98,torque:5.8,brake:11,grip:12,steering:.62,weight:.22}
+};
+function clearMotion(){
+ lateral=yawRate=roll=pitch=reverseDelay=runBlend=walkBlend=0;braking=false;
+}
+function ease(current,target,rate,dt){return current+(target-current)*(1-Math.exp(-dt*rate))}
+function approach(value,goal,delta){return value+clamp(goal-value,-delta,delta)}
+function drive(dt,input){
+ const car=handling[ride.name],speed=abs(v),before=v,slide=keys.space&&speed>3;
+ const curve=car.torque*(1-.52*(speed/ride.top)**2);
+ const resistance=.78+.00245*speed*speed;
+ reverseDelay=max(0,reverseDelay-dt);
+ braking=!!(keys.s&&v>0||keys.w&&v<0||keys.space);
+ if(keys.space)v=approach(v,0,dt*(slide?7:14));
+ else if(keys.s){
+ if(v>0){v=max(0,v-car.brake*dt);reverseDelay=.32}
+ else if(!reverseDelay)v=max(-8,v-5*dt);
+ }else if(keys.w)v=v<0?min(0,v+car.brake*dt):min(ride.top,v+dt*(curve-resistance));
+ else v=approach(v,0,resistance*dt);
+ // Ease into a safe cornering speed before a mission junction.
+ if(timed&&gate<5&&v>9){
+ const d=hypot(x-route[gate][0],z-route[gate][1]);
+ const target=Math.sqrt(81+2*car.brake*max(0,d-12));
+ if(v>target){v=max(target,before-dt*(car.brake+1));braking=true}
+ }
+ steer=ease(steer,input,input?8.2:12,dt);
+ const wheel=steer*car.steering/(1+.0016*speed*speed);
+ const requested=v*Math.tan(wheel)/car.wheelbase;
+ const limit=min(2.1,car.grip/max(speed,1))*(slide?1.75:1);
+ let desired=clamp(requested,-limit,limit);
+ const straight=round(a/(PI/2))*PI/2;
+ if(!input&&!slide&&abs(straight-a)<.14&&speed>1)desired+=(straight-a)*4;
+ yawRate=abs(v)<.05?0:ease(yawRate,desired,slide?6:12,dt);
+ const turn=yawRate*dt;
+ a+=turn;
+ // Rotate the velocity into the new heading, then restore tyre grip.
+ const side=lateral*cos(turn)-v*sin(turn);
+ v=v*cos(turn)+lateral*sin(turn);
+ lateral=ease(side,0,slide?1.75:11,dt);
+ v=approach(v,0,abs(lateral)*abs(yawRate)*dt*.3);
+ roll=ease(roll,clamp(yawRate*v/car.grip,-1,1)*car.weight,7,dt);
+ pitch=ease(pitch,clamp((v-before)/dt,-18,12)*.004,6,dt);
+}
+function movePlayer(dt){
+ let vx=sin(a)*v+cos(a)*lateral,vz=cos(a)*v-sin(a)*lateral;
+ let X=x+vx*dt,Z=z+vz*dt;
+ if(ride){
+ // Approximate each hull with front and rear circles. Only remove closing
+ // velocity along the contact normal so a glancing blow retains momentum.
+ for(const fleet of [parked,traffic])for(const o of fleet){
+ if(abs(X-o.x)>5||abs(Z-o.z)>5)continue;
+ const A=o.a??(o.vertical?0:PI/2),len=ride.auto?.61:1.13,other=o.auto?.61:1.13;
+ const radius=(ride.auto?.78:.98)+(o.auto?.78:.98);
+ const ox=o.vertical?0:o.v||0,oz=o.vertical?o.v:0;
+ for(const s of [-len,0,len]){
+ const dx=X+s*sin(a)-o.x,dz=Z+s*cos(a)-o.z;
+ const u=clamp(dx*sin(A)+dz*cos(A),-other,other);
+ let nx=dx-u*sin(A),nz=dz-u*cos(A),d=hypot(nx,nz);
+ if(d>=radius||d<.0001)continue;
+ nx/=d;nz/=d;
+ const impact=max(0,-((vx-ox)*nx+(vz-oz)*nz));
+ const push=radius-d;
+ if(valid(X+nx*push,Z+nz*push)){X+=nx*push;Z+=nz*push}
+ if(impact>0){
+ const impulse=min(impact*1.08,hypot(vx,vz)+3);
+ vx+=nx*impulse;vz+=nz*impulse;
+ yawRate+=clamp((nx*cos(a)-nz*sin(a))*s*impulse*.056,-.72,.72);
+ if(impact>5&&hit<=0){hit=.75;notice('Impact');pitch=-.09}
+ }
+ }
+ }
+ }
+ if(!valid(X,Z)){
+ if(!valid(X,z)){X=x;vx*=-.08}
+ if(!valid(x,Z)){Z=z;vz*=-.08}
+ if(!valid(X,Z)){X=x;Z=z;vx=vz=0}
+ if(ride&&hit<=0){hit=.85;notice('Tap speed to reset')}
+ }
+ if(ride){
+ v=clamp(vx*sin(a)+vz*cos(a),-9,ride.top);
+ lateral=clamp(vx*cos(a)-vz*sin(a),-12,12);
+ }else{
+ const distance=hypot(X-x,Z-z);
+ walkBlend=ease(walkBlend,min(1,distance/dt/1.25),13,dt);
+ stride+=distance*Math.sign(v)*2*PI/(1.45+.85*runBlend);
+ }
+ x=X;z=Z;
+}
+
 function step(dt){
  clock+=dt;
  if(drag===null&&(ride||keys.w||keys.s||keys.a||keys.d)){
  viewAngle=Math.atan2(sin(viewAngle),cos(viewAngle))*max(0,1-8*dt);
  }
  for(let o of pedestrians){
- o.z+=cos(o.a)*dt*1.38;o.phase+=dt*5.7;
+ const pace=1.22+.085*o.look; o.z+=cos(o.a)*dt*pace;o.phase+=dt*pace*2*PI/1.16;
  if(o.z>540)o.a=PI;if(o.z<0)o.a=0;
  }
  hit-=dt;messageTime-=dt;
  let input=(keys.d?1:0)-(keys.a?1:0);
- steer+=(input-steer)*min(1,dt*13);
  if(!ride){
- v=keys.w?2.12:keys.s?-1.65:0;
- walkBlend+=((v?1:0)-walkBlend)*min(1,dt*13);stride+=v*dt*3.78;a+=steer*dt*2.65;
- }else{
- v+=dt*(keys.s?(v>0?-29:-9):keys.w?(v<0?23:ride.auto?10:13):0);
- v=Math.sign(v)*max(0,abs(v)-dt*(2.9+abs(v)*.09+abs(steer)*6));
- // Slow for mission turns and help the driver settle into a straight lane.
- if(ride&&timed&&gate<5&&hypot(x-route[gate][0],z-route[gate][1])<34&&v>12)v=max(12,v-42*dt);
- v=clamp(v,-10,ride.top);
- const straight=round(a/(PI/2))*PI/2;
- if(!input&&abs(a-straight)<.16&&abs(v)>1)a+=(straight-a)*dt*9;
- a+=steer*dt*clamp(v*.43,-1,1)*(2.38-abs(v)*.019);
- }
- cam+=(a-cam)*min(1,dt*9);
- let X=x+sin(a)*v*dt,Z=z+cos(a)*v*dt;
- if(ride&&hit<=0&&parked.some(o=>abs(o.x-X)<1.68&&abs(o.z-Z)<3.4&&hypot(o.x-X,o.z-Z)<hypot(o.x-x,o.z-z))){
- v*=-.22;hit=.55;notice('Parked vehicle');
- }else if(valid(X,Z)){x=X;z=Z}
- else{
- if(valid(X,z))x=X;else if(valid(x,Z))z=Z;
- v*=-.25;notice('Tap speed to reset');
- }
+ steer=ease(steer,input,14,dt);
+ runBlend=ease(runBlend,keys.w&&(keys.shift||keys.space)?1:0,6,dt);
+ const target=keys.w?2.12+runBlend*2.8:keys.s?-1.65:0;
+ v=approach(v,target,dt*(target?11:16));
+ a+=steer*dt*(2.65-.48*runBlend);
+ }else drive(dt,input);
+ cam=ease(cam,a,ride?7:10,dt);
+ movePlayer(dt);
  for(let o of traffic){
  let k=o.vertical?'z':'x';o[k]+=o.v*dt;
  if(o[k]>550)o[k]=-10;if(o[k]<-10)o[k]=550;
- if(ride&&hit<=0&&hypot(x-o.x,z-o.z)<2.35){
- v*=-.32;hit=1.6;notice('Traffic!');o[k]+=Math.sign(o.v)*5;
- }
  }
  pursuit(dt);
  if(timed){
@@ -1149,10 +1266,11 @@ function step(dt){
  }
 }
 function hud(){
- $('speed').textContent=round(abs(v)*3.6);
+ $('speed').textContent=round(hypot(v,lateral)*3.6);
  $('time').textContent=timed?'GATE '+(gate+1)+'/6   •   '+Math.ceil(remaining)+'s':'FREE ROAM';
  const near=ride?null:nearby();
  $('swap').textContent=(ride?'EXIT':near?'ENTER '+near.name.toUpperCase():'FIND RIDE');
+ $('action').textContent=ride?'HANDBRAKE':'RUN';
  $('orbit').hidden=!!ride;
  $('chase').hidden=timed||!!police||!ride;
  $('goal').textContent=timed?route[gate][2]:ride?ride.name:'Majnu • On foot';
@@ -1167,7 +1285,7 @@ function hud(){
  }
  if(!timed)$('nav').textContent=police?'Lead '+round(hypot(x-police.x,z-police.z))+' / 100 m':!ride?'Blue dots • parked rides':'₹'+(escapes*2000)+' • Mumbai';
  $('toast').hidden=messageTime<=0;$('lights').setAttribute('opacity',keys.s?1:0);
- if(gain){osc.frequency.value=56+abs(v)*3.4;gain.gain.value=muted||!ride?0:.065}
+ if(gain){osc.frequency.value=(ride?.auto?78:48)+abs(v)*2.2+(abs(v)%9)*5;gain.gain.value=muted||!ride?0:.065}
  radar();
 }
 $('regen').textContent='↻  NEW MAP   •   '+cityId;
@@ -1184,6 +1302,7 @@ function frame(t){
  while(dt>0&&state==='drive'){step(min(dt,.016));dt-=.016}
  if(state==='drive')hud();dirty=true;
  }
+ if(state==='home'&&t-clock*1000>66){clock=t/1000;dirty=true}
  if(dirty){render();dirty=false}
  requestAnimationFrame(frame);
 }
