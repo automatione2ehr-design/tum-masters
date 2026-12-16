@@ -130,22 +130,56 @@ h1 em{color:#ffac58}
 @media(max-width:520px){#toast{top:31%;font-size:11px}#quality{font-size:11px}#menu{background:linear-gradient(#08121ae3,transparent 50%,#08121af7)}}
 @media(prefers-reduced-motion:reduce){#startup span:after{animation:none}}
 </style>
-<body>
+<style>
+#stick{position:relative;width:clamp(122px,32vmin,168px);aspect-ratio:1;border-radius:50%;border:2px solid #ffffff85;background:radial-gradient(circle,#ffffff20 0 25%,transparent 26% 47%,#ffffff38 48% 49%,transparent 50%),#08131d82;pointer-events:auto;touch-action:none;box-shadow:0 4px 20px #0003;display:flex;align-items:center;justify-content:space-between;padding:0 10px;color:#fffb}
+#stick.drive{width:clamp(140px,36vmin,202px);height:clamp(65px,16vmin,86px);border-radius:50px;background:linear-gradient(90deg,#ffffff20,transparent 45% 55%,#ffffff20),#07121db5}
+#thumb{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:38%;aspect-ratio:1;border-radius:50%;background:#f8e7cfeb;border:3px solid #fff9;box-shadow:0 3px 12px #0006}
+.drive #thumb{height:74%}
+#stick.active #thumb{background:#ffb55d}
+#stick>*{pointer-events:none}
+#touch{align-items:flex-end}
+#touch #gas,#touch #brake{width:clamp(54px,16vmin,86px);height:clamp(74px,20vmin,106px);font-size:12px;line-height:1.4;touch-action:none}
+#touch #gas{font-weight:900;font-size:15px}
+#action{min-height:44px}
+#tools button{min-height:42px}
+#view:active{cursor:grabbing}
+#help{max-width:405px;line-height:1.65}
+#copy{font-size:14px;max-width:375px}
+#padHelp{display:none}
+@media(pointer:coarse),(max-width:760px){
+#padHelp{display:block}#pcHelp,#help{display:none}
+#action{bottom:calc(max(18px,env(safe-area-inset-bottom)) + clamp(74px,20vmin,106px) + 9px)}
+#action.foot{bottom:max(18px,env(safe-area-inset-bottom));width:74px;height:74px;border-radius:50%}
+#touch{pointer-events:none}#touch .group{pointer-events:none}#touch .group button{pointer-events:auto}
+#orbit{font-size:10px}
+#toast{pointer-events:none}
+}
+@media(max-height:480px) and (orientation:landscape){
+#tools{top:calc(max(12px,env(safe-area-inset-top)) + 55px);right:calc(max(14px,env(safe-area-inset-right)) + 110px)}
+#tools button{padding:8px;min-height:38px}
+#stick:not(.drive){width:clamp(94px,31vh,122px)}
+#map{top:calc(max(14px,env(safe-area-inset-top)) + 85px);width:64px}
+#toast{top:34%;max-width:45vw}
+#menu>div{max-height:95dvh;overflow:auto;touch-action:pan-y}
+#copy{font-size:12px;max-width:330px}
+}
+@media(max-width:360px){#stick.drive{width:124px}#tools button{font-size:10px}}
+</style><body>
 <canvas id="view"></canvas><canvas id="gpu" hidden style="pointer-events:none"></canvas>
 <div id="startup" role="status"><small>19° N &nbsp; / &nbsp; WEST COAST</small><strong>MUMBAI <i>MAJNU</i></strong><span>Loading the waterfront…</span></div>
 <div id="play" hidden>
 <header><div class="panel"><small id="time"></small><div id="goal"></div><div id="nav"></div></div>
 <div class="group"><button id="sound" aria-label="Toggle engine sound">♪</button><button id="pause" aria-label="Pause">❚❚</button></div></header>
-<div id="tools"><button id="swap">EXIT</button><button id="orbit">↻ VIEW</button></div><button data-key="space" id="action">RUN</button><div id="toast" hidden></div>
+<div id="tools"><button id="swap">EXIT</button><button id="orbit">CENTRE</button></div><button data-key="space" id="action">RUN</button><div id="toast" hidden></div>
 <footer id="desktop"><canvas aria-label="Open Mumbai map" id="map" width="300" height="300"></canvas><div class="panel" id="dash"><span id="speed">0</span> <small>km/h</small></div></footer>
-<footer id="touch"><div class="group"><button aria-label="Steer left" data-key="a">❮</button><button aria-label="Steer right" data-key="d">❯</button></div><div class="group"><button data-key="s" id="brake">BRK<br>REV</button><button data-key="w" id="gas">▲</button></div></footer>
+<footer id="touch"><div id="stick" aria-label="Move or steer"><span>◀</span><div id="thumb"></div><span>▶</span></div><div class="group" id="pedals"><button data-key="s" id="brake">BRAKE<br>REV</button><button data-key="w" id="gas">GAS</button></div></footer>
 </div>
 <div id="menu" hidden><div><small id="kicker">MUMBAI &nbsp; / &nbsp; FREE ROAM</small>
 <h1>MUMBAI<br><em>MAJNU</em></h1>
 <div id="brief"><small id="tag">Majnu &nbsp; • &nbsp; Mumbai</small>
-<p id="copy">Marine Drive • Churchgate • Fort<br>Juhu Beach • Chowpatty • Oval Maidan</p>
+<p id="copy"><span id="pcHelp">WASD or arrows to move and drive · Shift to run<br>Drag or use J / L to look · C to centre · Hold Q for rear view while driving</span><span id="padHelp">Push the stick to walk, all the way to run. Drag the scene to look around. In a vehicle, slide to steer and hold Brake to reverse. Tap the speed to reset.</span></p>
 <div id="actions"><button class="primary" id="start">RESUME ▶</button><button id="quality">Graphics</button></div>
-<button id="openCity" style="margin-top:14px;padding:9px 12px;font-size:11px">CITY MAP</button> <a href="/" style="color:#fff3dd;font-size:12px;padding:12px">All games</a><div id="help">WASD / arrows · Space run / handbrake · M map · E enter / exit<br>C view · R reset · Esc pause</div></div></div></div>
+<button id="openCity" style="margin-top:14px;padding:9px 12px;font-size:11px">CITY MAP</button> <button id="recover" style="font-size:11px;padding:9px 12px">RESET</button> <a href="/" style="color:#fff3dd;font-size:12px;padding:12px">All games</a><div id="help">E enter / exit · Space run / handbrake · M map<br>R reset · Esc pause / resume</div></div></div></div>
 <div id="cityMap" hidden><canvas id="atlas" width="860" height="600"></canvas><section><small>MUMBAI • CITY MAP</small><p id="directions"></p><div id="places"></div><button class="primary" id="closeMap">BACK</button></section></div>
 <script>
 'use strict';
@@ -647,7 +681,7 @@ function changeRide(){
  parked.splice(parked.indexOf(o),1);ride=o;x=o.x;z=o.z;a=o.a;
  notice(o.name+' • '+round(o.top*3.6)+' km/h');
  }
- clearMotion();cam=a;v=steer=viewAngle=0;
+ clearKeys();clearMotion();cam=a;v=steer=viewAngle=0;hud();
 }
 let collectGround=null,gameScene=null,bEngine=null,bCamera=null,gpu=null;
 // Vehicle geometry is local to the chassis, in metres, with +Z forward.
@@ -1789,7 +1823,7 @@ async function boot(){
  const sun=new B.DirectionalLight('Golden hour',new B.Vector3(.84,-1,-.62),scene);
  sun.diffuse=new B.Color3(1,.82,.63);sun.intensity=.72;
  sun.shadowFrustumSize=72;sun.shadowMinZ=1;sun.shadowMaxZ=160;
- gpu=renderer(B,scene,bEngine,sun);canvas.hidden=false;dirty=true;notice('Tap the map for Juhu and Chowpatty');messageTime=4;
+ gpu=renderer(B,scene,bEngine,sun);canvas.hidden=false;dirty=true;notice(mobile?'Push the stick to walk · Drag to look':'WASD to move · Drag to look · E to enter');messageTime=4;
 }
 function render(){
  mid=W*.5;
@@ -1837,50 +1871,117 @@ function engine(){
  audio?.resume();
 }
 $('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'♪':'♫';engine()};
-function clearKeys(){keys={};document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))}
+const pressed=new Map(),touchKeys=new Map(),stick=$('stick'),thumb=$('thumb');
+let stickId=null,drag=null,walkBlend=0,lookUntil=0;
+function syncKeys(){
+ const {axis,push}=keys;keys={axis,push};
+ for(const k of pressed.values())keys[k]=true;
+ for(const b of touchKeys.values())keys[b.dataset.key]=true;
+ for(const b of document.querySelectorAll('[data-key]'))b.classList.toggle('held',!!keys[b.dataset.key]);
+}
+function centreStick(){
+ stickId=null;thumb.style.transform='translate(-50%,-50%)';
+ stick.classList.remove('active');delete keys.axis;delete keys.push;
+}
+function clearKeys(){
+ pressed.clear();touchKeys.clear();drag=null;keys={};centreStick();syncKeys();
+}
+function aimStick(e){
+ if(stickId!==e.pointerId)return;
+ const r=stick.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
+ const X=dx/(r.width*.345),Y=ride?0:-dy/(r.height*.345);
+ const length=hypot(X,Y),f=1/max(1,length);
+ thumb.style.transform='translate(-50%,-50%) translate('+dx*f+'px,'+(ride?0:dy*f)+'px)';
+ const amount=clamp((length-.095)/.905,0,1);
+ const power=(ride?amount*(.55+.45*amount):amount)/max(.001,length);
+ keys.axis=X*power;keys.push=Y*power;
+}
+stick.onpointerdown=e=>{
+ if(state!=='drive'||stickId!==null||e.button!==0)return;
+ e.preventDefault();stick.setPointerCapture(e.pointerId);stickId=e.pointerId;
+ stick.classList.add('active');aimStick(e);
+};
+stick.onpointermove=aimStick;
+stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
+ if(e.pointerId===stickId)centreStick();
+};
 function notice(t){$('toast').textContent=t;messageTime=1.8}
 function run(){
  clearKeys();state='drive';$('menu').hidden=true;$('play').hidden=false;
 }
 function menu(){
+ if(ride&&keys.q)viewAngle=0;
  clearKeys();state='paused';$('menu').hidden=false;$('play').hidden=true;
  if(gain)gain.gain.value=0;
 }
 $('start').onclick=run;
 $('pause').onclick=menu;
 $('swap').onclick=changeRide;
-let drag=null,walkBlend=0;
 function orbit(){
- if(state==='drive'&&(!ride||abs(v)<.5))viewAngle=(viewAngle+PI*.5)%(2*PI);
+ if(state!=='drive')return;
+ drag=null;viewAngle=0;cam=a;lookUntil=0;
 }
 $('orbit').onclick=orbit;
-$('view').onpointerdown=e=>{drag=e.clientX-viewAngle*W/(2*PI);$('view').setPointerCapture(e.pointerId)};
-$('view').onpointermove=e=>{if(drag!==null)viewAngle=(e.clientX-drag)*2*PI/W};
-$('view').onlostpointercapture=()=>drag=null;
+const view=$('view');
+view.onpointerdown=e=>{
+ if(state!=='drive'||drag||e.button!==0)return;
+ view.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX};
+};
+view.onpointermove=e=>{
+ if(drag?.id!==e.pointerId)return;
+ const delta=(e.clientX-drag.x)*PI/max(290,W*.75);
+ viewAngle+=delta;drag.x=e.clientX;lookUntil=clock+.62;
+};
+view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
+ if(drag?.id===e.pointerId){drag=null;lookUntil=clock+.65}
+};
 function reset(){
  const actor=ride||majnu;actor.damage=null;actor.stun=actor.brakeUntil=0;actor.fall=null;actor.jolt=0;shake=0;
  const p=closest(x,z);x=p.x;z=p.z;a=Math.atan2(p.r.u,p.r.v);
- clearMotion();cam=a;v=steer=0;notice('Back on the road');
+ clearKeys();clearMotion();cam=a;v=steer=viewAngle=0;notice('Back on the road');
 }
+$('recover').onclick=()=>{run();reset()};
 $('dash').style.pointerEvents='auto';$('dash').onclick=reset;$('dash').title='Reset car';
 const arrow={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};
 function key(e,down){
- let k=e.key.toLowerCase();if(k===' '){k='space';e.preventDefault()}k=arrow[k]||k;
- if(down&&!e.repeat){
- if(k==='m'&&['drive','paused','map'].includes(state)){openMap();return}
- if(state==='map'){if(k==='escape')closeMap();return}
- if(k==='escape'){if(state==='drive')menu('paused');else if(state==='paused')run()}
- if(k==='c')orbit();if(k==='e')changeRide();
- if(k==='r'&&state==='drive')reset();
- if(k==='enter'&&state!=='drive'){e.preventDefault();run()}
+ const id=e.code||e.key;
+ if(!down){const rear=pressed.get(id)==='q';if(pressed.delete(id))syncKeys();if(rear&&ride&&!drag)viewAngle=0;return}
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ let k=e.key.toLowerCase();
+ if(/^Key[WASDECMRJLQ]$/.test(id))k=id.slice(-1).toLowerCase();
+ k=arrow[k]||k;
+ if(k===' ')k='space';
+ if(state==='drive'&&['w','s','a','d','space','shift','j','l','q'].includes(k)){
+ e.preventDefault();
+ if(!e.repeat){pressed.set(id,k);syncKeys()}
+ return;
  }
- keys[k]=down;
+ if(e.repeat)return;
+ if(k==='m'){openMap();return}
+ if(state==='map'){if(k==='escape')closeMap();return}
+ if(k==='escape'){if(state==='drive')menu();else if(state==='paused')run();return}
+ if(state!=='drive')return;
+ if(k==='c')orbit();
+ if(k==='e')changeRide();
+ if(k==='r')reset();
 }
 addEventListener('keydown',e=>key(e,true));addEventListener('keyup',e=>key(e,false));
-for(let b of document.querySelectorAll('[data-key]')){
- b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[b.dataset.key]=true;b.classList.add('held')};
- b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{keys[b.dataset.key]=false;b.classList.remove('held')};
+for(const b of document.querySelectorAll('[data-key]')){
+ b.onpointerdown=e=>{
+ if(state!=='drive'||e.button!==0)return;
+ e.preventDefault();b.setPointerCapture(e.pointerId);touchKeys.set(e.pointerId,b);syncKeys();
+ };
+ b.onpointermove=e=>{
+ if(!touchKeys.has(e.pointerId)||b===$('action'))return;
+ const next=document.elementFromPoint(e.clientX,e.clientY);
+ if(next===$('gas')||next===$('brake')){
+ if(touchKeys.get(e.pointerId)!==next){touchKeys.set(e.pointerId,next);syncKeys()}
+ }
+ };
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{if(touchKeys.delete(e.pointerId))syncKeys()};
 }
+addEventListener('visibilitychange',()=>{if(document.hidden&&state==='drive')menu()});
+addEventListener('orientationchange',clearKeys);
 addEventListener('blur',()=>{if(state==='drive')menu('paused')});
 document.oncontextmenu=e=>e.preventDefault();
 function onRoad(X,Z){
@@ -2088,7 +2189,11 @@ function physicsWorld(B,scene,hk){
  while(tracks.length&&clock-tracks[0].time>12)tracks.shift();
  for(const item of registered.values())item.lastVelocity=item.body.getLinearVelocity();
  for(const item of parkBodies)coast(item,true);
- if(drag===null&&(abs(v)>=.5||keys.w||keys.s||keys.a||keys.d))viewAngle=Math.atan2(sin(viewAngle),cos(viewAngle))*Math.exp(-8*dt);
+ const pan=Number(!!keys.l)-Number(!!keys.j);
+ if(pan&&!drag){viewAngle+=pan*2.55*dt;lookUntil=clock+.65}
+ else if(ride&&keys.q&&!drag){viewAngle=PI;lookUntil=0}
+ else if(ride&&!drag&&clock>lookUntil&&(abs(v)>=.5||keys.w||keys.s||keys.a||keys.d||keys.axis))
+ viewAngle=Math.atan2(sin(viewAngle),cos(viewAngle))*Math.exp(-8*dt);
  for(let entry of agents){
  const o=entry.o;
  if(o.person){
@@ -2140,18 +2245,25 @@ function physicsWorld(B,scene,hk){
  }
  const {body,node,mass}=player,velocity=body.getLinearVelocity();
  const forward=new V(sin(a),0,cos(a)),side=new V(cos(a),0,-sin(a));
- steer=ease(steer,Number(!!keys.d)-Number(!!keys.a),ride?9:14,dt);
+ const turn=clamp((keys.axis||0)+Number(!!keys.d)-Number(!!keys.a),-1,1);
+ const response=!turn||turn*steer<0?21:ride?14:18;
+ steer=ease(steer,turn,response,dt);
  if(!ride){
- runBlend=ease(runBlend,keys.w&&(keys.shift||keys.space)?1:0,6,dt);
- const target=keys.w?2.12+runBlend*2.8:keys.s?-1.65:0;
- body.setAngularVelocity(new V(0,steer*(2.65-.48*runBlend),0));
- const change=forward.scale(target).subtract(velocity);change.y=0;
- body.applyImpulse(change.scale(mass*min(1,dt*(target?12:18)/max(.001,change.length()))),node.position);
+ const push=(keys.push||0)+Number(!!keys.w)-Number(!!keys.s);
+ const strength=min(1,hypot(turn,push));
+ const sprint=keys.shift||keys.space?1:clamp((hypot(keys.axis||0,keys.push||0)-.73)/.27,0,1);
+ runBlend=ease(runBlend,strength?sprint:0,9,dt);
+ const target=strength*(2.12+runBlend*2.8);
+ const heading=cam+viewAngle+Math.atan2(turn,push);
+ const diff=Math.atan2(sin(heading-a),cos(heading-a));
+ body.setAngularVelocity(new V(0,strength?clamp(diff*17,-10,10):0,0));
+ const change=new V(sin(heading)*target-velocity.x,0,cos(heading)*target-velocity.z);
+ body.applyImpulse(change.scale(mass*min(1,dt*(target?17:23)/max(.001,change.length()))),node.position);
  return;
  }
  const speed=V.Dot(velocity,forward);
  delay=max(0,delay-dt);
- braking=!!(keys.space||keys.s&&speed>.18||keys.w&&speed<-.18);
+ braking=!!(keys.space||keys.s&&keys.w||keys.s&&speed>.18||keys.w&&speed<-.18);
  if(keys.s&&speed>.18)delay=.29;
  const goal=braking?0:keys.w?ride.top:keys.s&&!delay?-8:0;
  const power=braking?(keys.space?10:ride.auto?10:ride.bike?13:17):goal>0?(ride.bike?11.8:ride.auto?4.7:ride.taxi?7.7:10.6):goal<0?5:1.15;
@@ -2186,9 +2298,9 @@ function physicsWorld(B,scene,hk){
  v=velocity.x*sin(a)+velocity.z*cos(a);lateral=velocity.x*cos(a)-velocity.z*sin(a);
  if(!ride){
  walkBlend=ease(walkBlend,min(1,distance/dt/1.25),13,dt);
- stride+=distance*Math.sign(v)*2*PI/(1.45+.85*runBlend);
+ stride+=distance*2*PI/(1.45+.85*runBlend);
  }
- cam=ease(cam,a,ride?7:10,dt);
+ if(ride)cam=ease(cam,a,8,dt);
  for(let {o,item} of agents){if(!item)continue;o.x=item.node.position.x;o.z=item.node.position.z;if(!o.person)o.a=item.node.rotationQuaternion.toEulerAngles().y}
  }
  scene.onBeforePhysicsObservable.add(control);scene.onAfterPhysicsObservable.add(read);
@@ -2202,7 +2314,10 @@ function hud(){
  const near=ride?null:nearby();
  $('swap').textContent=(ride?'EXIT':near?'ENTER '+near.name.toUpperCase():'FIND RIDE');
  $('action').textContent=ride?'HANDBRAKE':'RUN';
- $('orbit').hidden=!!ride&&abs(v)>=.5;
+ $('orbit').hidden=false;
+ $('pedals').hidden=!ride;
+ stick.classList.toggle('drive',!!ride);
+ $('action').classList.toggle('foot',!ride);
  const heading=(round(a*180/PI)%360+360)%360;
  $('goal').textContent=ride?ride.name+' • '+heading+'°':'Majnu • On foot';
  $('nav').textContent=beachAt(x,z)?.name||parkAt(x,z)?.name||closest(x,z).r.name;
