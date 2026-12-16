@@ -560,20 +560,28 @@ function human(o){
  const bend=Math.sqrt(max(0,103*103-len*len/4));
  const kneeZ=footZ*.5+bend*dy/len,kneeY=hip+dy*.5-bend*footZ/len;
  const leg=(x,y,z)=>{
+ // Rotate each leg cross-section along its bone, blending over the kneecap.
  const t=clamp((y-264)/96,0,1),q=clamp((y-360)/101,0,1);
+ const upper=Math.atan2(kneeZ,kneeY-hip),lower=Math.atan2(footZ-kneeZ,ankle-kneeY);
+ const blend=clamp((y-336)/48,0,1);
+ const tiltLeg=(upper*(1-blend)+lower*blend)*clamp((y-260)/26,0,1)*clamp((456-y)/25,0,1);
+ const expand=1+.16*raise*sin(PI*blend);
+ const forward=z*expand*cos(tiltLeg),vertical=-z*expand*sin(tiltLeg);
  const tilt=toe*clamp((y-445)/22,0,1),heel=y-461;
- return [x+sway*(1-q)+side*2*raise,y+(hip-264)*(1-t)+(kneeY-360)*(t-q)+(ankle-461)*q+z*sin(tilt)+heel*(cos(tilt)-1),z*cos(tilt)-heel*sin(tilt)+kneeZ*(t-q)+footZ*q];
+ return [x+sway*(1-q)+side*2*raise,y+(hip-264)*(1-t)+(kneeY-360)*(t-q)+(ankle-461)*q+vertical+z*sin(tilt)+heel*(cos(tilt)-1),forward*cos(tilt)-heel*sin(tilt)+kneeZ*(t-q)+footZ*q];
  };
  const p=side*26;
- mesh([[240,1,1,p],[254,24,26,p],[272,26,28,p],[302,24,26,p+side],[342,19,20,p+side*3],[360,18,20,p+side*4],[371,19,19,p+side*5],[393,20,20,p+side*6],[428,17,17,p+side*8],[451,19,17,p+side*9],[465,15,15,p+side*9],[467,1,1,p+side*9]],jeans,leg,'jeans');
+ mesh([[240,1,1,p],[254,24,26,p],[272,26,28,p],[302,24,26,p+side],[338,20,20,p+side*3],[350,19,20,p+side*4],[360,19,21,p+side*4],[370,19,20,p+side*4],[382,19,19,p+side*5],[393,20,20,p+side*6],[428,17,17,p+side*8],[451,19,17,p+side*9],[465,15,15,p+side*9],[467,1,1,p+side*9]],jeans,leg,'jeans');
  const f=side*36;
  mesh([[453,12,13,f],[465,17,23,f,6],[477,18,35,f,17],[486,19,36,f,17],[492,18,35,f,17],[493,.1,.1,f,17]],shoes,leg,'shoe');
  const shoulder=side*48;
  const arm=(x,y,z)=>{
  const t=clamp((y-114)/79,0,1),q=clamp((y-193)/76,0,1);
- const offset= -swing*(33+19*sprint),fore=offset*(1-.62*sprint)+14+45*sprint;
- const Y=y-t*offset*offset/158-q*fore*fore/152;
- return torso(x+side*(4*sprint*t+relax*1.5*q),Y,z+offset*t+fore*q);
+ const offset= -swing*(33+19*sprint)-sprint*12,fore=offset*(1-.64*sprint)+14+42*sprint;
+ const Y=y-t*(79-Math.sqrt(max(0,79*79-offset*offset)))-q*(76-Math.sqrt(max(0,76*76-fore*fore)));
+ const elbow=clamp((y-178)/30,0,1);
+ const angle=(Math.asin(offset/79)*(1-elbow)+Math.asin(fore/76)*elbow)*clamp((y-114)/32,0,1)*clamp((277-y)/31,0,1);
+ return torso(x+side*(4*sprint*t+relax*1.5*q),Y-z*sin(angle),z*cos(angle)+offset*t+fore*q);
  };
  mesh([[96,1,1,shoulder],[106,14,16,shoulder],[123,17,20,shoulder+side*2],[154,15,17,side*59],[176,16,17,side*61],[180,18,18,side*61],[193,16,16,side*61],[194,1,1,side*61]],shirt,arm,'arm');
  mesh([[185,12,12,side*61],[203,12,13,side*62],[224,10,11,side*63],[247,8,8,side*65],[259,7,8,side*65]],skin,arm,'arm');
