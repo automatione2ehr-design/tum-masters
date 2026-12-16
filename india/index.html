@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#221733">
 <meta name="robots" content="noindex">
-<title>Mumbai Rush • Sunset Express</title>
+<title>Mumbai Rush 2 • City Escape</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#201736;color:#fff9df;font: bold 14px Arial,sans-serif;overflow:hidden}
@@ -51,6 +51,25 @@ h1{font-size:17vw}body.home #car{left:50%;width:65vw;bottom:30%}
 #actions button{flex:1;padding:14px 8px}#help{display:none}#touch button{width:19vw}#car{bottom:25%;width:60vw}
 }
 @media(max-height:500px){#help{display:none}h1{font-size:14vh}p{margin:4px 0 10px}#car{bottom:9%}#toast{top:22%}}
+
+body:not(.home) #car{display:none}
+#tools{position:absolute;right:max(16px,env(safe-area-inset-right));top:84px;display:grid;gap:8px}
+#tools button{font-size:12px;min-height:41px}
+#swap{color:#8cffff}
+#chase{color:#ff93a6}
+#toast{max-width:90vw;font-size:13px}
+#play .panel{font-size:14px}
+#nav{max-width:180px}
+#view{cursor:grab}
+@media(pointer:coarse),(max-width:760px){
+#tools{top:142px}#map{top:106px}
+#touch button{max-width:19vw}
+}
+@media(max-height:500px){
+#tools{top:110px}#tools button{min-height:35px;padding:7px}
+#dash{top:60px}#toast{top:14px}
+}
+@media(max-width:420px){#brief p{font-size:12px}#toast{top:34%}#actions button{font-size:12px}}
 </style>
 <body class="home">
 <canvas id="view"></canvas>
@@ -84,17 +103,17 @@ h1{font-size:17vw}body.home #car{left:50%;width:65vw;bottom:30%}
 </svg>
 <div id="play" hidden>
 <header><div class="panel"><small id="time"></small><div id="goal"></div><div id="nav"></div></div>
-<div class="group"><button id="sound" aria-label="Toggle engine sound">♪</button><button id="pause" aria-label="Pause">Ⅱ</button></div></header>
-<div id="toast" hidden></div>
+<div class="group"><button id="sound" aria-label="Toggle engine sound">♪</button><button id="pause" aria-label="Pause">❚❚</button></div></header>
+<div id="tools"><button id="swap">EXIT</button><button id="chase">★ CHASE</button></div><div id="toast" hidden></div>
 <footer id="desktop"><canvas id="map" width="300" height="300"></canvas><div class="panel" id="dash"><span id="speed">0</span> <small>km/h</small></div></footer>
 <footer id="touch"><div class="group"><button data-key="a">❮</button><button data-key="d">❯</button></div><div class="group"><button data-key="s" id="brake">BRK<br>REV</button><button data-key="w" id="gas">▲</button></div></footer>
 </div>
-<div id="menu"><div><small id="kicker">★ &nbsp; West Coast &nbsp; / &nbsp; India</small>
+<div id="menu"><div><small id="kicker">★ &nbsp; V2 &nbsp; / &nbsp; City Escape</small>
 <h1>MUMBAI<br><em>RUSH</em></h1>
-<div id="brief"><small id="tag">01 &nbsp; / &nbsp; Sunset Express</small>
-<p id="copy">Deliver the film reel to Regal Cinema.<br>Hit all 6 gold gates in 90 seconds.</p>
-<div id="actions"><button class="primary" id="start">START RUN &nbsp; ▶</button><button id="free">FREE ROAM</button></div>
-<div id="help">WASD or arrows to drive &nbsp; · &nbsp; R to reset &nbsp; · &nbsp; Esc to pause</div></div></div></div>
+<div id="brief"><small id="tag">Mumbai &nbsp; • &nbsp; Open city</small>
+<p id="copy">Free roam • Walk, swap rides or start a chase.<br>Sunset Express • Deliver the reel in 90s.</p>
+<div id="actions"><button class="primary" id="start">MISSION</button><button id="free">FREE ROAM ▶</button></div>
+<div id="help">WASD / arrows · E enter or exit · P chase · R reset · Esc pause</div></div></div></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), ctx=$('view').getContext('2d'), map=$('map').getContext('2d');
@@ -252,34 +271,215 @@ function prop(o,X,Y,S){
  }
  ctx.restore();
 }
-function vehicle(o,X,Y,S){
- ctx.save();ctx.translate(X,Y);ctx.scale(S,S);
- const sideways=o.vertical?abs(sa):abs(ca),w=(o.auto?.73:1)+sideways*(o.auto?.45:1);
- rect('#20182c99',-w-.15,-.15,w*2+.3,.22);
- for(let i of [-1,1])rect('#171326',i*(w-.21)-.16,-.49,.32,.5);
- rect(o.auto?'#191829':o.color,-w,-1,w*2,.8);
- poly(o.auto?'#ffc42f':o.color,[-w,-1],[-w*.74,o.auto?-1.95:-1.55],[w*.74,o.auto?-1.95:-1.55],[w,-1]);
- rect('#29233e',-w*.68,o.auto?-1.73:-1.46,w*1.36,o.auto?.52:.43);
- if(o.auto)rect('#ffb325',-w,-1.15,w*2,.23);
- for(let i of [-1,1])rect((o.vertical?ca:sa)*o.v<0?'#fff19c':'#ff3451',i*(w-.24)-.16,-.8,.32,.17);
- rect('#ffdb7e',-.22,-.53,.44,.19);ctx.restore();
+// World actors share the same perspective projection as the streets.
+let ride, parked, police, clock=0, capture=0, escapes=0, viewAngle=0, stride=0;
+const pedestrians=[];
+for(let i=0;i<7;i++)for(let j=0;j<22;j++){
+ const side=j%2?1:-1;
+ pedestrians.push({person:true,x:90*i+side*9.7,z:rand()*540,a:j%3?0:PI,color:pick(['#ffb42e','#eb536a','#45cebd','#ffc8a5','#825ab4']),phase:rand()*6});
 }
+function initCity(){
+ clock=capture=escapes=viewAngle=stride=0;police=null;
+ ride={name:'Comet',color:'#ff6124',top:37};
+ parked=[];
+ for(let i=0;i<=540;i+=90)for(let j=0;j<540;j+=90){
+ parked.push({x:i-6,z:j+31,a:0,name:'Auto',auto:true,color:'#292038',top:20},
+ {x:i+6,z:j+48,a:PI,name:'Taxi',taxi:true,color:'#27233b',top:29},
+ {x:i-6,z:j+65,a:0,name:'Comet',color:pick(['#25cccb','#df477f','#ff6124']),top:37});
+ }
+}
+initCity();
+function nearby(){
+ let best=null,dist=5;
+ for(const o of parked){
+ let d=hypot(x-o.x,z-o.z);
+ if(d<dist){best=o;dist=d}
+ }
+ return best;
+}
+function changeRide(){
+ if(state!=='drive')return;
+ if(ride){
+ if(abs(v)>3){notice('Brake before getting out');return}
+ Object.assign(ride,{x,z,a});parked.push(ride);
+ const side=valid(x-2*cos(a),z+2*sin(a))?-1:1;
+ x+=side*2*cos(a);z-=side*2*sin(a);ride=null;
+ notice('Walk up to a parked vehicle');
+ }else{
+ let o=nearby();
+ if(!o){notice('Find a blue dot on the map');return}
+ parked.splice(parked.indexOf(o),1);ride=o;x=o.x;z=o.z;a=o.a;
+ notice(o.name+' • '+round(o.top*3.6)+' km/h');
+ }
+ cam=a;v=steer=viewAngle=0;
+}
+function chase(){
+ if(timed||police||state!=='drive')return;
+ if(!ride){notice('Enter a vehicle first');return}
+ let spots=[];
+ for(let i=0;i<=540;i+=90)for(let j=0;j<=540;j+=10)for(let p of [[i,j],[j,i]]){
+ let d=hypot(x-p[0],z-p[1]);
+ if(d>26&&d<55)spots.push([d+((p[0]-x)*sin(a)+(p[1]-z)*cos(a))*.8,...p]);
+ }
+ const [,X,Z]=spots.sort((a,b)=>a[0]-b[0])[0];
+ police={x:X,z:Z,a:0,cop:true,color:'#faf2d8',age:0};
+ capture=0;notice('Build a 100 m lead to escape');
+}
+function pursuit(dt){
+ let p=police;
+ if(!p)return;
+ p.age+=dt;
+ let dx=x-p.x,dz=z-p.z,d=hypot(dx,dz);
+ if(d>=100){police=null;escapes++;notice('Escaped!  +₹2,000');return}
+ capture=d<5?capture+dt:max(0,capture-dt*2);
+ if(capture>1.8){police=null;v=0;notice('Caught! Ready to try again');return}
+ // Take the next junction when a building blocks the direct path.
+ if(!p.turn&&d>7){
+ for(let k=1;k<10;k++)if(!valid(p.x+dx*k/10,p.z+dz*k/10)){
+ let X=round(p.x/90)*90,Z=round(p.z/90)*90;
+ if(abs(X-p.x)>7)X=clamp(X+90*round((x-X)/90),0,540);
+ else if(abs(Z-p.z)>7)Z=clamp(Z+90*round((z-Z)/90),0,540);
+ else if(abs(dx)>abs(dz))X+=90*Math.sign(dx);else Z+=90*Math.sign(dz);
+ p.turn=[clamp(X,0,540),clamp(Z,0,540)];break;
+ }
+ }
+ if(p.turn){dx=p.turn[0]-p.x;dz=p.turn[1]-p.z;if(hypot(dx,dz)<1)p.turn=null}
+ p.a=Math.atan2(dx,dz);
+ let amount=min(hypot(dx,dz),dt*min(26,12+p.age*1.8));
+ p.x+=sin(p.a)*amount;p.z+=cos(p.a)*amount;
+}
+function actor(o){
+ const angle=o.a??((o.vertical?0:PI/2)+(o.v<0?PI:0)),C=cos(angle),S=sin(angle);
+ const rx=(cx-o.x)*C-(cz-o.z)*S,rz=(cx-o.x)*S+(cz-o.z)*C;
+ const point=(u,y,l)=>[o.x+u*C+l*S,o.z+l*C-u*S,y];
+ const panel=(c,...p)=>face(c,p.map(q=>point(...q)));
+ function box(u,y,l,w,h,b,c,top=c,side=c,taper=1){
+ const L=u-w/2,R=u+w/2,A=l-b/2,B=l+b/2,T=y+h,U=u-w*taper/2,V=u+w*taper/2;
+ if(rx<L||rx>R){
+ let r=rx<L?L:R,t=rx<L?U:V;
+ panel(side,[r,y,A],[r,y,B],[t,T,B],[t,T,A]);
+ }
+ if(rz<A||rz>B){
+ let m=rz<A?A:B;
+ panel(c,[L,y,m],[R,y,m],[V,T,m],[U,T,m]);
+ }
+ if(eye>T)panel(top,[U,T,A],[V,T,A],[V,T,B],[U,T,B]);
+ }
+ const w=o.person?.32:o.auto?.78:1.04,b=o.person?.25:o.auto?1.36:2.12;
+ panel('#160e2999',[-w-.22,.01,-b],[w,.01,-b],[w,.01,b],[-w-.7,.01,b+.5]);
+ if(o.person){
+ const swing=.23*sin(o.phase),skin='#b86c4f';
+ for(let i of [-1,1]){
+ box(.125*i,.07,i*swing,.195,.76,.22,'#262039','#433858','#383153');
+ box(.125*i,0,i*swing+.04,.22,.13,.32,'#fff2cd');
+ box(.318*i,.77,-i*swing,.145,.55,.17,skin);
+ box(.315*i,1.09,-i*swing,.18,.29,.22,o.color);
+ }
+ box(0,.78,0,.5,.65,.34,o.color,'#ffd088',o.player?'#bd2e39':o.color,1.14);
+ if(o.player&&rz<0){box(0,.91,-.2,.38,.46,.17,'#242442','#534467');box(0,1,-.3,.3,.05,.03,'#ffca49')}
+ box(0,1.43,0,.35,.35,.32,skin);
+ box(0,1.7,0,.39,.17,.38,'#211831','#48293d');
+ if(rz<0)box(0,1.55,-.16,.36,.21,.07,'#211831');
+ return;
+ }
+ const c=o.color,dark='#19152d',gold='#ffb722',roof=o.taxi||o.auto?gold:c;
+ for(let i of [-1,1])for(let j of [-1,1])box(i*w*.86,0,j*b*.68,.32,.65,.68,'#100f21');
+ box(0,.21,0,w*2,.73,b*2,c,o.taxi?gold:o.auto?dark:o.cop?'#dedbee':'#ffab64',c,.96);
+ const h=o.auto?.94:.53,l=o.auto?b*.91:b*.59;
+ box(0,.94,0,w*1.85,h,2*l,'#352544','#623654','#292740',.79);
+ box(0,.94+h,0,w*1.5,.095,2*l,roof,o.auto||o.taxi?gold:o.cop?'#fff':'#ffb054');
+ if(o.auto)box(0,.87,0,1.56,.17,2*b,gold);
+ if(o.cop){
+ box(0,1.57,0,1.18,.14,.27,'#313048');
+ for(let i of [-1,1])box(i*.34,1.59,0,.56,.16,.28,sin(clock*23)*i>0?'#ff2350':'#358aff');
+ }
+ if(abs(rx)>w){
+ let side=Math.sign(rx);
+ for(let j of [-1,1]){
+ const wheel=(r,c)=>panel(c,...Array.from({length:12},(_,i)=>[side*(w+.018),.35+sin(i*PI/6)*r,j*b*.68+cos(i*PI/6)*r]));
+ wheel(.35,'#141123');wheel(.205,'#b2a4ad');wheel(.135,'#413149');
+ }
+ }
+ let sign=rz<0?-1:1;
+ if(abs(rz)>b){
+ const end=(c,x,y,w,h)=>panel(c,[x-w/2,y,sign*b],[x+w/2,y,sign*b],[x+w/2,y+h,sign*b],[x-w/2,y+h,sign*b]);
+ end(dark,0,.57,w*1.91,.25);end(dark,0,.21,w*1.86,.13);
+ for(let i of [-1,1]){
+ end(sign>0?'#fff3a6':'#ff1749',i*w*.65,.61,w*.51,.16);
+ end(sign>0||o.player&&keys.s?'#fff':'#ff9961',i*w*.65,.68,w*.44,.045);
+ }
+ end(o.cop?'#448aff':'#ffe98d',0,.377,.56,.155);
+ if(o.player&&sign<0){
+ let [X,Y,k]=project(...point(0,.413,-b));
+ ctx.fillStyle='#2b1830';ctx.textAlign='center';ctx.font='bold '+k*.101+'px Arial';ctx.fillText('MH 01 AR 007',X,Y,k*.51);
+ }
+ if(!o.auto&&!o.taxi&&sign<0)box(0,.94,-b+.14,1.95,.08,.2,dark,'#55334b');
+ }
+ if(o.name&&!o.player&&!ride&&hypot(x-o.x,z-o.z)<19&&depth(o.x,o.z)>2){
+ const [X,Y]=project(o.x,o.z,2.35);
+ ctx.fillStyle='#8efafa';ctx.font='bold 14px Arial';ctx.textAlign='center';ctx.fillText(o.name.toUpperCase()+' ▼',X,Y);
+ }
+}
+// A second camera shows the pursuing car even when it is behind the driver.
+function mirror(){
+ const saved=[W,H,F,horizon,mid,eye,ca,sa,cx,cz];
+ const w=min(W*.42,H*.48,330),h=w*.29;
+ ctx.save();ctx.translate((W-w)/2,W<640?111:14);
+ rect('#20162f',-4,-4,w+8,h+8);
+ ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
+ W=w;H=h;mid=w/2;eye=1.65;horizon=h*.4;F=w*.69;
+ ca=-cos(a);sa=-sin(a);cx=x;cz=z;
+ rect('#fa9777',0,0,w,h);rect('#49334b',0,horizon,w,h);
+ for(let i=0;i<=540;i+=90){
+ ground('#f4c888',i-.08,-8,.16,556);
+ ground('#f4c888',-8,i-.08,556,.16);
+ }
+ for(let o of props){
+ const d=depth(o.x,o.z);
+ if(d>4&&d<60&&abs((o.x-x)*ca-(o.z-z)*sa)<d)prop(o,...project(o.x,o.z));
+ }
+ if(depth(police.x,police.z)>2)actor(police);
+ rect(sin(clock*18)>0?'#ff3e5a':'#47abff',0,0,w,3);
+ if(capture)rect('#ff3e5a',0,h-5,w*capture/1.8,5);
+ [W,H,F,horizon,mid,eye,ca,sa,cx,cz]=saved;
+ ctx.restore();
+}
+function seaLink(){
+ if(x>85)return;
+ for(let j=-60;j<640;j+=72){
+ let X=-63,Z=j;
+ if(depth(X,Z)<8||depth(X,Z)>205)continue;
+ const p=(z,y)=>project(X,z,y);
+ line('#955575',max(1,p(Z,0)[2]*1.6),p(Z,0),p(Z,22));
+ for(let i=-5;i<=5;i++){
+ if(depth(X,Z+i*7)>1)line('#ffb284',1,p(Z,21-abs(i)*.75),p(Z+i*7,5));
+ }
+ face('#824860',[[X,Z-36,4],[X,Z+36,4],[X,Z+36,5.2],[X,Z-36,5.2]]);
+ }
+}
+
 function render(){
  const home=state==='home';
- mid=W*(home&&W/H>=.8?.66:.5);eye=home?1.95:2.78;
- ca=cos(cam);sa=sin(cam);cx=x-sa*5;cz=z-ca*5;
- sky();streets();
+ mid=W*(home&&W/H>=.8?.66:.5);eye=home?1.95:ride?2.65:2.24;
+ cam+=viewAngle;
+ const distance=home?5:ride?(W/H<.8?6.4:7.4):(W/H<.8?4.3:5.1);
+ ca=cos(cam);sa=sin(cam);cx=x-sa*distance;cz=z-ca*distance;
+ sky();streets();seaLink();
  const list=[];
- for(let objects of [buildings,props,traffic])for(let o of objects){
+ for(let objects of [buildings,props,traffic,parked,pedestrians,police?[police]:[]])for(let o of objects){
  let d=depth(o.x,o.z),r=objects===buildings?12:objects===props?4:2;
  if(d<(r===12?-11:.65)||d>155||abs((o.x-cx)*ca-(o.z-cz)*sa)>max(mid,W-mid)*max(0,d+r)/F+r)continue;
+ if(r===2&&d<distance-1.5&&abs((o.x-cx)*ca-(o.z-cz)*sa)<2.1)continue;
+ if(o.person&&d>55)continue;
+ if(r===12&&abs(o.x-cx)<8.6&&abs(o.z-cz)<8.6)continue;
+ if(r===4&&d<distance&&abs((o.x-cx)*ca-(o.z-cz)*sa)<1.8)continue;
  list.push([o,d,r]);
  }
  list.sort((a,b)=>b[1]-a[1]);
  for(let [o,d,r] of list){
  ctx.globalAlpha=clamp((157-d)/90,0,1);
  if(r===12)building(o,d);
- else (r===4?prop:vehicle)(o,...project(o.x,o.z));
+ else if(r===4)prop(o,...project(o.x,o.z));else actor(o);
  }
  ctx.globalAlpha=1;
  if(timed&&!home&&gate<6){
@@ -292,7 +492,9 @@ function render(){
  line('#ffdb40',q*.5,[X-q,y-q*.65],[X,y],[X+q,y-q*.65]);
  }
  }
- $('car').style.transform='translateX(-50%) skewX('+(-steer*6)+'deg) rotate('+steer*2+'deg)';
+ if(!home)actor({...ride,person:!ride,player:true,x,z,a,color:ride?ride.color:'#ff5832',phase:stride});
+ cam-=viewAngle;
+ if(police)mirror();
 }
 function radar(){
  map.clearRect(0,0,300,300);map.save();map.translate(150,150);map.rotate(-cam);map.scale(.82,-.82);map.translate(-x,-z);
@@ -306,6 +508,11 @@ function radar(){
  map.lineTo(gx,gz);map.stroke();
  map.fillStyle='#ffdc52';map.beginPath();map.arc(x+(gx-x)*k,z+(gz-z)*k,11,0,7);map.fill();
  }
+ if(!ride){
+ map.fillStyle='#60f8ff';
+ for(let o of parked)map.fillRect(o.x-3,o.z-3,7,7);
+ }
+ if(police){map.fillStyle=sin(clock*18)>0?'#ff4564':'#489eff';map.beginPath();map.arc(police.x,police.z,10,0,7);map.fill()}
  map.restore();map.fillStyle='#fff';map.beginPath();map.moveTo(150,128);map.lineTo(165,165);map.lineTo(150,158);map.lineTo(135,165);map.fill();
 }
 let keys={},audio,osc,gain,muted=true;
@@ -320,26 +527,31 @@ function clearKeys(){keys={};document.querySelectorAll('.held').forEach(b=>b.cla
 function notice(t){$('toast').textContent=t;messageTime=1.8}
 function run(mode){
  if(state!=='paused'||mode==='restart'){
- traffic.forEach((o,i)=>Object.assign(o,initialTraffic[i]));
+ initCity();traffic.forEach((o,i)=>Object.assign(o,initialTraffic[i]));
  timed=mode!=='free';x=-3;z=26;a=cam=v=steer=gate=hit=0;remaining=90;
- notice(timed?'Follow the gold gates':'Explore the city');
+ notice(timed?'6 gates • Follow the gold route':'Stop and exit to switch rides');
  }
  clearKeys();state='drive';document.body.className='';$('menu').hidden=true;$('play').hidden=false;
 }
 function menu(reason){
  clearKeys();state=reason;$('menu').hidden=false;$('play').hidden=true;
  $('tag').textContent=reason==='paused'?'Paused':reason==='win'?'Reel delivered • ₹5,000 earned':'Time up';
- $('copy').textContent=reason==='paused'?'Resume your drive or restart the mission.':reason==='win'?'Finished in '+(90-remaining).toFixed(1)+' seconds. Can you beat it?':gate+' of 6 gates reached. Try the route again.';
- $('start').textContent=reason==='paused'?'RESUME ▶':'RETRY ▶';$('free').textContent=reason==='paused'?'RESTART':'FREE ROAM';
- if(reason==='paused')$('roam').hidden=false;
+ $('copy').textContent=reason==='paused'?'Resume or change your game mode.':reason==='win'?'Finished in '+(90-remaining).toFixed(1)+' seconds. Can you beat it?':gate+' of 6 gates reached. Try the route again.';
+ $('start').textContent=reason==='paused'?'RESUME ▶':'RETRY ▶';$('free').textContent=reason==='paused'?(timed?'RESTART':'MISSION'):'FREE ROAM';
+ if(reason==='paused'&&timed)$('roam').hidden=false;
  else $('roam').hidden=true;
  if(gain)gain.gain.value=0;
 }
 $('brief').insertAdjacentHTML('beforeend','<button hidden id="roam" style="margin-top:10px">FREE ROAM</button>');
 $('roam').onclick=()=>{state='home';run('free')};
 $('start').onclick=()=>run('mission');
-$('free').onclick=()=>run(state==='paused'?'restart':'free');
+$('free').onclick=()=>{if(state==='paused'&&!timed){state='home';run('mission')}else run(state==='paused'?'restart':'free')};
 $('pause').onclick=()=>menu('paused');
+$('swap').onclick=changeRide;$('chase').onclick=chase;
+let drag=null;
+$('view').onpointerdown=e=>{drag=e.clientX;$('view').setPointerCapture(e.pointerId)};
+$('view').onpointermove=e=>{if(drag!==null)viewAngle=(e.clientX-drag)*5/W};
+$('view').onlostpointercapture=()=>drag=null;
 function reset(){
  let X=clamp(round(x/90)*90,0,540),Z=clamp(round(z/90)*90,0,540);
  if(abs(X-x)<abs(Z-z)){x=X;a=z>270?PI:0}else{z=Z;a=x>270?-PI/2:PI/2}
@@ -356,6 +568,7 @@ function key(e,down){
  let k=e.key.toLowerCase();k=arrow[k]||k;
  if(down&&!e.repeat){
  if(k==='escape'){if(state==='drive')menu('paused');else if(state==='paused')run()}
+ if(k==='e')changeRide();if(k==='p')chase();
  if(k==='r'&&state==='drive')reset();
  if(k==='enter'&&state!=='drive'){e.preventDefault();run('mission')}
  }
@@ -372,20 +585,33 @@ function valid(X,Z){
  return X>=-7&&Z>=-7&&X<=547&&Z<=547&&min(abs(X-round(X/90)*90),abs(Z-round(Z/90)*90))<8;
 }
 function step(dt){
+ clock+=dt;
+ if(drag===null)viewAngle*=max(0,1-8*dt);
+ for(let o of pedestrians){
+ o.z+=cos(o.a)*dt*1.38;o.phase+=dt*7;
+ if(o.z>540)o.a=PI;if(o.z<0)o.a=0;
+ }
  hit-=dt;messageTime-=dt;
  let input=(keys.d?1:0)-(keys.a?1:0);
  steer+=(input-steer)*min(1,dt*13);
- v+=dt*(keys.s?(v>0?-29:-9):keys.w?(v<0?23:13):0);
+ if(!ride){
+ v=keys.w?5.8:keys.s?-3:0;
+ stride+=v*dt*2.25;a+=steer*dt*2.65;
+ }else{
+ v+=dt*(keys.s?(v>0?-29:-9):keys.w?(v<0?23:ride.auto?10:13):0);
  v=Math.sign(v)*max(0,abs(v)-dt*(2.9+abs(v)*.09+abs(steer)*6));
  // Slow for mission turns and help the driver settle into a straight lane.
- if(timed&&gate<5&&hypot(x-route[gate][0],z-route[gate][1])<34&&v>12)v=max(12,v-42*dt);
- v=clamp(v,-10,37);
+ if(ride&&timed&&gate<5&&hypot(x-route[gate][0],z-route[gate][1])<34&&v>12)v=max(12,v-42*dt);
+ v=clamp(v,-10,ride.top);
  const straight=round(a/(PI/2))*PI/2;
  if(!input&&abs(a-straight)<.16&&abs(v)>1)a+=(straight-a)*dt*9;
  a+=steer*dt*clamp(v*.43,-1,1)*(2.38-abs(v)*.019);
+ }
  cam+=(a-cam)*min(1,dt*9);
  let X=x+sin(a)*v*dt,Z=z+cos(a)*v*dt;
- if(valid(X,Z)){x=X;z=Z}
+ if(ride&&hit<=0&&parked.some(o=>abs(o.x-X)<1.68&&abs(o.z-Z)<3.4&&hypot(o.x-X,o.z-Z)<hypot(o.x-x,o.z-z))){
+ v*=-.22;hit=.55;notice('Parked vehicle');
+ }else if(valid(X,Z)){x=X;z=Z}
  else{
  if(valid(X,z))x=X;else if(valid(x,Z))z=Z;
  v*=-.25;notice('Tap speed to reset');
@@ -393,10 +619,11 @@ function step(dt){
  for(let o of traffic){
  let k=o.vertical?'z':'x';o[k]+=o.v*dt;
  if(o[k]>550)o[k]=-10;if(o[k]<-10)o[k]=550;
- if(hit<=0&&hypot(x-o.x,z-o.z)<2.35){
+ if(ride&&hit<=0&&hypot(x-o.x,z-o.z)<2.35){
  v*=-.32;hit=1.6;notice('Traffic!');o[k]+=Math.sign(o.v)*5;
  }
  }
+ pursuit(dt);
  if(timed){
  remaining=max(0,remaining-dt);
  let [gx,gz]=route[gate];
@@ -410,16 +637,22 @@ function step(dt){
 function hud(){
  $('speed').textContent=round(abs(v)*3.6);
  $('time').textContent=timed?'GATE '+(gate+1)+'/6   •   '+Math.ceil(remaining)+'s':'FREE ROAM';
- $('goal').textContent=timed?route[gate][2]:'Mumbai';
+ const near=ride?null:nearby();
+ $('swap').textContent=(ride?'EXIT':near?'ENTER '+near.name.toUpperCase():'FIND RIDE');
+ $('chase').hidden=timed||!!police||!ride;
+ $('goal').textContent=timed?route[gate][2]:ride?ride.name:'On foot';
+ if(police)$('time').textContent=capture>.1?'★ GET MOVING':'★ WANTED';
+ 
  $('nav').textContent='';if(timed){
  let [gx,gz]=route[gate],angle=Math.atan2(gx-x,gz-z)-a;
  $('nav').textContent=['↑','↗','→','↘','↓','↙','←','↖'][(round(angle*4/PI)%8+8)%8]+'   '+round(hypot(gx-x,gz-z))+' m';
  }
- if(timed&&gate<5&&hypot(x-route[gate][0],z-route[gate][1])<42){
+ if(ride&&timed&&gate<5&&hypot(x-route[gate][0],z-route[gate][1])<42){
  $('toast').textContent=gate===1?'Left at the gate':'Right at the gate';messageTime=.1;
  }
+ if(!timed)$('nav').textContent=police?'Lead '+round(hypot(x-police.x,z-police.z))+' / 100 m':!ride?'Blue dots • parked rides':'₹'+(escapes*2000)+' • Mumbai';
  $('toast').hidden=messageTime<=0;$('lights').setAttribute('opacity',keys.s?1:0);
- if(gain){osc.frequency.value=56+abs(v)*3.4;gain.gain.value=muted?0:.065}
+ if(gain){osc.frequency.value=56+abs(v)*3.4;gain.gain.value=muted||!ride?0:.065}
  radar();
 }
 let last=performance.now(),dirty=true;
