@@ -193,8 +193,11 @@ const {sin,cos,abs,min,max,round,PI,hypot}=Math, clamp=(x,a,b)=>min(b,max(a,x));
 const mobile=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
 const still=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 const modes=['Auto','Cinema','Smooth'];
-let quality=0,lastHUD=-100;
-try{quality=clamp(parseInt(localStorage.getItem('mumbai-quality'))||0,0,2)}catch{}
+let quality=1,lastHUD=-100;
+try{
+ const saved=localStorage.getItem('mumbai-quality');
+ if(['0','1','2'].includes(saved))quality=Number(saved);
+}catch{}
 function showQuality(){$('quality').textContent='Graphics · '+modes[quality]}
 showQuality();
 $('quality').onclick=()=>{
