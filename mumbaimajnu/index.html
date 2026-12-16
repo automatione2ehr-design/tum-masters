@@ -1,13 +1,6 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WTM58VP7"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-</script>
-
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#221733">
 <meta name="description" content="Explore Mumbai on foot or by car with Majnu in this free-roam browser game.">
@@ -2435,7 +2428,13 @@ function renderer(B,scene,engine,sun){
  }
  if(grow)mesh.setIndices(b.indices);
  if(!dynamic)mesh.freezeWorldMatrix?.();
- else if(mesh.subMeshes?.length===1)mesh.subMeshes[0].indexCount=count*1.5;
+ else if(mesh.subMeshes?.length===1){
+ // Drawing only the used part of the buffer makes this a non-global
+ // submesh. Babylon's transparent pass then needs explicit bounds.
+ const part=mesh.subMeshes[0];
+ part.setBoundingInfo(mesh.getBoundingInfo());
+ part.indexCount=count*1.5;
+ }
  }
  }
  world();upload(fixed);for(const group of groves.values())upload(group);groves.clear();fixed.clear();pool=moving;
@@ -3143,6 +3142,15 @@ function prepareViewport(){
  if(canvas.width!==width||canvas.height!==height)bEngine.setSize(width,height);
  bEngine.setViewport(bCamera.viewport,width,height);
 }
+let analyticsQueued=false;
+function loadAnalytics(){
+ window.dataLayer=window.dataLayer||[];
+ window.gtag=function(){window.dataLayer.push(arguments)};
+ window.gtag('js',new Date());
+ const tag=document.createElement('script');
+ tag.async=true;tag.src='https://www.googletagmanager.com/gtm.js?id=GTM-WTM58VP7';
+ document.head.appendChild(tag);
+}
 function frame(){
  if(state==='drive'||dirty){
  gameScene.physicsEnabled=state==='drive';
@@ -3151,6 +3159,7 @@ function frame(){
  bEngine.beginFrame();gameScene.render(false,false);bEngine.endFrame();
  if(state==='drive'&&(clock<lastHUD||clock-lastHUD>=.05||dirty)){hud();lastHUD=clock}dirty=false;
  $('startup').hidden=true;
+ if(!analyticsQueued){analyticsQueued=true;requestAnimationFrame(loadAnalytics)}
  }catch(e){failed(e);return}
  }
  requestAnimationFrame(frame);
