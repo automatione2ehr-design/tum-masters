@@ -1,0 +1,6 @@
+Far Ridge uses Babylon.js 7.54.3 (Apache 2.0) from /racecar/vendor/.
+Poly Haven materials and sky (CC0, converted to WebP)
+https://polyhaven.com/a/aerial_grass_rock
+https://polyhaven.com/a/rock_face_03
+https://polyhaven.com/a/rocky_terrain_02
+https://polyhaven.com/a/qwantani_sunset_puresky

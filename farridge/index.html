@@ -1,0 +1,1051 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>Far Ridge • Alpine Traverse</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #17292c;
+      color: #fff;
+      font: 14px Arial;
+      overflow: hidden;
+      user-select: none;
+    }
+    canvas,
+    section,
+    #shade {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+    #shade {
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse at center, transparent 49%, #06141d55),
+        linear-gradient(transparent 77%, #06131b66);
+    }
+    section {
+      background: linear-gradient(90deg, #071820bd, transparent 66%);
+      display: flex;
+      align-items: center;
+      padding: 7vw;
+    }
+    h1 {
+      font: 500 clamp(54px, 7.4vw, 150px)/0.99 Arial;
+      letter-spacing: -0.055em;
+      margin: 20px 0;
+    }
+    small,
+    b,
+    button {
+      font: bold 11px Arial;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    small {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+    p {
+      font: 16px/1.6 Arial;
+      color: #f2f2ee;
+      margin: 0 0 32px;
+      max-width: 360px;
+    }
+    button {
+      cursor: pointer;
+      border: 0;
+      color: inherit;
+      background: none;
+      padding: 18px;
+    }
+    #begin {
+      background: #ffae64;
+      color: #192525;
+      padding: 18px 26px;
+    }
+    button:hover {
+      filter: brightness(1.2);
+      text-decoration: underline;
+    }
+    #sound {
+      position: absolute;
+      right: 3%;
+      top: 3%;
+      text-shadow: 0 1px 6px black;
+    }
+    footer,
+    #base {
+      position: absolute;
+      bottom: 6%;
+      left: 7%;
+      right: 7%;
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+    }
+    #hud {
+      pointer-events: none;
+      text-shadow: 0 1px 7px #10212b;
+    }
+    #target {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      text-align: center;
+    }
+    #target:after {
+      content: "";
+      display: block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid #ffb372;
+      transform: rotate(45deg);
+      margin: 10px auto;
+      background: #242e3266;
+    }
+    i {
+      display: block;
+      width: 210px;
+      height: 4px;
+      background: #ffffff47;
+      margin: 9px 0;
+    }
+    em {
+      display: block;
+      height: 100%;
+      background: white;
+    }
+    #msg {
+      position: absolute;
+      top: 12%;
+      width: 100%;
+      text-align: center;
+      font-size: 16px;
+    }
+    #help {
+      line-height: 2;
+      font-size: 14px;
+    }
+    svg {
+      vertical-align: middle;
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+  <canvas id="c"></canvas>
+  <div id="shade"></div>
+  <section id="menu">
+    <div>
+      <small
+        ><svg
+          width="46"
+          height="28"
+          viewBox="0 0 46 28"
+          stroke="#ffad64"
+          stroke-width="2.5"
+          fill="none"
+        >
+          <path d="M2 25L17 4L32 25H10L24 6L39 25H46" /></svg
+        >Alpine traverse &nbsp; / &nbsp; 01</small
+      >
+      <h1>Far Ridge</h1>
+      <p id="desc">
+        Carry a weather recorder across the highlands to the summit station.
+      </p>
+      <button id="begin" disabled>Preparing trail…</button
+      ><button id="guide">Controls</button>
+      <p id="help" hidden>
+        W A S D &nbsp; Move &nbsp; · &nbsp; Mouse drag or arrows &nbsp; Look<br />Shift
+        &nbsp; Jog &nbsp; · &nbsp; Space &nbsp; Brace on steep ground<br />R
+        &nbsp; Return to marker &nbsp; · &nbsp; M &nbsp; Sound &nbsp; · &nbsp;
+        Esc &nbsp; Pause<br />Follow the orange flags. Rest to regain stamina.
+      </p>
+    </div>
+    <footer>
+      <b id="loc">North basin &nbsp; / &nbsp; 1,842 m</b>
+      <div>
+        <svg id="profile" width="195" height="48"></svg><br /><b
+          >Route 01 &nbsp; · &nbsp; <span id="length"></span
+        ></b>
+      </div>
+    </footer>
+  </section>
+  <div id="hud" hidden>
+    <b id="target"></b>
+    <div id="msg"></div>
+    <div id="base">
+      <div>
+        <b>Stamina</b><i><em id="energy"></em></i><b>Balance</b
+        ><i><em id="balance"></em></i>
+      </div>
+      <b id="stats"></b>
+    </div>
+  </div>
+  <button id="sound">♫ &nbsp; Sound on</button>
+  <script src="/racecar/vendor/babylon.js"></script>
+  <script>
+    const B = BABYLON,
+      V = B.Vector3,
+      M = B.MeshBuilder,
+      C = B.Color3.FromHexString,
+      $ = (id) => document.getElementById(id),
+      { sin, cos, abs, max, min, sqrt, atan2, hypot, PI, floor } = Math,
+      clamp = (v, a = 0, b = 1) => max(a, min(b, v)),
+      mix = (a, b, t) => a + (b - a) * t,
+      smooth = (t) => t * t * (3 - 2 * t);
+    let seed = 765,
+      rand = () =>
+        (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296,
+      noiseArr = Float32Array.from({ length: 65536 }, () => rand() * 2 - 1);
+    function n(x, z) {
+      let i = floor(x),
+        j = floor(z),
+        a = smooth(x - i),
+        b = smooth(z - j),
+        k = i + 257 * j;
+      return mix(
+        mix(noiseArr[k & 65535], noiseArr[(k + 1) & 65535], a),
+        mix(noiseArr[(k + 257) & 65535], noiseArr[(k + 258) & 65535], a),
+        b,
+      );
+    }
+    const engine = new B.Engine($("c"), true, { preserveDrawingBuffer: true }),
+      s = new B.Scene(engine),
+      cam = new B.FreeCamera("eye", new V(0, 2, -4), s);
+    cam.minZ = 0.045;
+    cam.maxZ = 2400;
+    cam.fov = 0.87;
+    s.fogMode = 2;
+    s.fogDensity = 0.00245;
+    s.fogColor = C("#b9ced6");
+    let sun = new B.DirectionalLight(
+      "sun",
+      new V(-0.78, -0.63, -0.55).normalize(),
+      s,
+    );
+    sun.diffuse = C("#ffdfaf");
+    sun.intensity = 1.65;
+    sun.shadowFrustumSize = 55;
+    sun.shadowMinZ = 1;
+    sun.shadowMaxZ = 130;
+    let hemi = new B.HemisphericLight("sky", new V(0, 1, 0), s);
+    hemi.diffuse = C("#bdd9ff");
+    hemi.groundColor = C("#737275");
+    hemi.intensity = 0.82;
+    let shadow = new B.ShadowGenerator(2048, sun);
+    shadow.usePercentageCloserFiltering = true;
+    shadow.bias = 0.0003;
+    shadow.normalBias = 0.012;
+    function mat(hex) {
+      let m = new B.StandardMaterial(hex, s);
+      m.diffuseColor = C(hex);
+      m.specularColor = C("#090909");
+      return m;
+    }
+    function tex(url) {
+      let t = new B.Texture(url, s);
+      t.anisotropicFilteringLevel = 8;
+      return t;
+    }
+    let sky = M.CreateSphere(
+        "sky",
+        { diameter: 3400, segments: 48, sideOrientation: 1 },
+        s,
+      ),
+      skyMat = (sky.material = mat("#ffffff"));
+    skyMat.disableLighting = true;
+    skyMat.emissiveTexture = tex("qwantani_sunset_puresky.hdr.webp");
+    sky.applyFog = false;
+    sky.rotation.y = 1;
+    const path = (z) =>
+      14 * sin(z * 0.053) +
+      7 * sin(z * 0.11) +
+      0.09 * z -
+      1.43 * z * Math.exp((-z * z) / 300);
+    function height(x, z) {
+      let d = abs(x - path(z)),
+        r = clamp((d - 1) / 7),
+        h =
+          -11 * sin(z * 0.029) +
+          0.064 * z +
+          3 * sin(z * 0.088) +
+          2 * sin(z * 0.16) +
+          0.78 * sin(z * 0.39) +
+          0.32 * sin(z * 0.83);
+      return (
+        h * (0.22 + 0.78 * smooth(clamp(abs(z) / 13))) -
+        1.8 * Math.exp(-((z - 9) ** 2) / 24) +
+        (0.12 + 0.9 * r) * n(x * 0.46, z * 0.46) +
+        (0.036 + 0.11 * r) * n(x * 1.8, z * 1.8) +
+        r * (5 * n(x * 0.125, z * 0.09) + 9 * n(x * 0.046, z * 0.039)) +
+        max(0, d - 11) * (0.38 + 0.36 * n(x * 0.026, z * 0.024)) -
+        clamp((x - 7) / 20) *
+          clamp((d - 3) / 9) *
+          clamp((87 - z) / 30) *
+          clamp((z + 12) / 25) *
+          28
+      );
+    }
+    function mesh(name, p, idx, uv, col, material) {
+      let m = new B.Mesh(name, s),
+        v = new B.VertexData();
+      v.positions = p;
+      v.indices = idx;
+      v.uvs = uv;
+      v.colors = col;
+      v.normals = [];
+      B.VertexData.ComputeNormals(p, idx, v.normals);
+      v.applyToMesh(m);
+      m.material = material;
+      m.receiveShadows = true;
+      return m;
+    }
+    function grid(nx, nz, fn, material) {
+      let p = [],
+        uv = [],
+        idx = [],
+        col = [];
+      for (let j = 0; j <= nz; j++)
+        for (let i = 0; i <= nx; i++) {
+          let k = p.length / 3,
+            [x, y, z, u, v, ...c] = fn(i, j);
+          p.push(x, y, z);
+          uv.push(u, v);
+          col.push(...c, 1);
+          if (i < nx && j < nz)
+            idx.push(k, k + 1, k + nx + 1, k + 1, k + nx + 2, k + nx + 1);
+        }
+      return mesh("land", p, idx, uv, col, material);
+    }
+    let terrain = mat("#ffffff");
+    terrain.diffuseTexture = tex("aerial_grass_rock_diff_1k.webp");
+    let stone = tex("rock_face_03_diff_1k.webp"),
+      dirt = tex("rocky_terrain_02_diff_1k.webp");
+    terrain.customShaderNameResolve = (name, u, ub, sam) => {
+      sam.push("stone", "dirt");
+      let sh = B.Effect.ShadersStore;
+      sh.alpineVertexShader = sh.defaultVertexShader;
+      sh.alpinePixelShader = sh.defaultPixelShader
+        .replace(
+          "void main(",
+          "uniform sampler2D stone;uniform sampler2D dirt;void main(",
+        )
+        .replace(
+          "baseColor.rgb*=vColor.rgb;",
+          `vec2 q=vDiffuseUV;
+vec3 rock=texture2D(stone,q*.76).rgb;
+vec3 gravel=texture2D(dirt,q*2.8).rgb;
+baseColor.rgb=mix(baseColor.rgb*vec3(.94,1.08,.89),gravel*1.24,smoothstep(.28,.72,vColor.r+gravel.r*.42));
+baseColor.rgb=mix(baseColor.rgb,rock*vec3(.74,.84,.94),smoothstep(.35,.72,vColor.g+rock.r*.37));
+baseColor.rgb*=vColor.b;`,
+        );
+      return "alpine";
+    };
+    terrain.onBindObservable.add(() => {
+      let e = terrain.getEffect();
+      e.setTexture("stone", stone);
+      e.setTexture("dirt", dirt);
+    });
+    for (let j = 0; j < 8; j++)
+      for (let i = 0; i < 4; i++)
+        grid(
+          144,
+          144,
+          (a, b) => {
+            let x = (i - 2) * 54 + a * 0.375,
+              z = j * 54 + b * 0.375 - 54,
+              y = height(x, z),
+              d = abs(x - path(z) + 0.4 * n(x, z * 0.57)),
+              slope =
+                hypot(height(x + 0.4, z) - y, height(x, z + 0.4) - y) / 0.4;
+            return [
+              x,
+              y,
+              z,
+              x / 10,
+              z / 10,
+              clamp(1.04 - d * 0.67 + 0.22 * n(x * 2, z * 2)),
+              clamp(slope * 0.56 + 0.28 * n(x * 0.18, z * 0.18)) * clamp(d - 1),
+              0.88 +
+                0.21 * n(x * 0.19, z * 0.19) +
+                0.15 * n(x * 0.04, z * 0.04),
+            ];
+          },
+          terrain,
+        );
+    let cliff = mat("#ffffff");
+    cliff.diffuseTexture = stone;
+    for (let l = 0; l < 2; l++)
+      grid(
+        940,
+        120,
+        (i, j) => {
+          let a = (i / 940) * PI * 2,
+            r = 90 + l * 128 + j * 3,
+            x = r * sin(a),
+            z = r * cos(a) + 118,
+            f = 1 - abs(j - 57) / 63,
+            k =
+              n(x / 78, z / 78) +
+              0.52 * n(x / 35, z / 35) +
+              0.28 * n(x / 14, z / 14) +
+              0.12 * n(x / 5, z / 5) +
+              0.05 * n(x / 2, z / 2),
+            y =
+              -90 +
+              f * (135 + l * 74 + 66 * k + 40 * sin(a * 7)) +
+              28 * abs(sin(a)),
+            snow =
+              clamp((y - 105 - 14 * k + 13 * n(x * 0.1, z * 0.1)) * 0.13) * 2;
+          return [
+            x,
+            y,
+            z,
+            (x + y * 0.37) / 32,
+            (z + y * 0.53) / 32,
+            0.65 + snow,
+            0.71 + snow,
+            0.78 + snow,
+          ];
+        },
+        cliff,
+      );
+    let water = M.CreateGround("tarn", { width: 120, height: 105 }, s);
+    water.position.set(59, -19, 32);
+    water.material = mat("#38737b");
+    water.material.bumpTexture = tex("rock_face_03_nor_gl_1k.webp");
+    water.material.bumpTexture.level = 0.16;
+    water.material.bumpTexture.uScale = water.material.bumpTexture.vScale = 9;
+    water.material.specularColor = C("#ffffff");
+    let clusters = [];
+    function batch(src, data, cast = true) {
+      let groups = {};
+      for (let i = 0; i < data.length; i += 16) {
+        let j = floor(data[i + 14] / 22);
+        (groups[j] ??= []).push(...data.slice(i, i + 16));
+      }
+      for (let key in groups) {
+        let arr = groups[key],
+          m = src.clone("chunk");
+        m.makeGeometryUnique();
+        clusters.push([m, key * 22 + 11, cast]);
+        m.thinInstanceSetBuffer("matrix", new Float32Array(arr), 16, true);
+        if (cast) shadow.addShadowCaster(m);
+        m.receiveShadows = true;
+      }
+      src.setEnabled(false);
+    }
+    function put(arr, x, y, z, w, h, d, a, b = 0) {
+      arr.push(
+        ...B.Matrix.Compose(
+          new V(w, h, d),
+          B.Quaternion.RotationYawPitchRoll(a, b, 0),
+          new V(x, y, z),
+        ).m,
+      );
+    }
+    let boulder = mat("#bac9d3");
+    boulder.diffuseTexture = stone;
+    let grass = mat("#ffffff");
+    grass.backFaceCulling = false;
+    grass.emissiveColor = C("#24210f");
+    for (let t = 0; t < 9; t++) {
+      let rock = M.CreateIcoSphere(
+          "gneiss",
+          { radius: 1, subdivisions: 2, flat: true },
+          s,
+        ),
+        p = rock.getVerticesData("position"),
+        uv = [],
+        arr = [],
+        ga = [];
+      for (let i = 0; i < p.length; i += 3) {
+        let x = p[i],
+          y = p[i + 1],
+          z = p[i + 2],
+          a = 1 + 0.28 * n(x * 2 + y, z * 2);
+        p[i] *= a;
+        p[i + 1] = Math.min(0.68, y * a) + x * 0.19;
+        p[i + 2] *= a;
+        uv.push(x * 0.42 + y * 0.26, z * 0.38 - y * 0.27);
+      }
+      rock.setVerticesData("position", p);
+      rock.setVerticesData("uv", uv);
+      rock.refreshBoundingInfo();
+      rock.material = boulder;
+      let gp = [],
+        gc = [],
+        gi = [],
+        gu = [];
+      for (let i = 0; i < 16; i++) {
+        let x = rand() - 0.5,
+          z = rand() - 0.5,
+          h = 0.25 + rand() * 0.67,
+          k = gp.length / 3,
+          w = 0.016 + rand() * 0.025;
+        gp.push(
+          x - w,
+          0,
+          z,
+          x + w,
+          0,
+          z,
+          x + 0.14 + rand() * 0.22,
+          h,
+          z + 0.21 * rand(),
+        );
+        gi.push(k, k + 1, k + 2);
+        gc.push(0.12, 0.14, 0.047, 1, 0.2, 0.19, 0.08, 1, 0.72, 0.64, 0.3, 1);
+        gu.push(0, 0, 1, 0, 0.5, 1);
+      }
+      for (let i = 0; i < 1450; i++) {
+        let z = rand() * 310 - 10,
+          x = path(z) + (rand() - 0.5) * (i < 875 ? 14 : 139),
+          d = abs(x - path(z)),
+          a =
+            d < 1.2
+              ? 0.018 + rand() * 0.054
+              : d < 4
+                ? 0.06 + rand() ** 4 * 0.51
+                : 0.12 + rand() ** 5 * min(3.1, d * 0.16),
+          y = height(x, z);
+        if (y > -19 && hypot(x, z) > 0.45)
+          put(
+            arr,
+            x,
+            y - (a > 0.45 ? 0.36 : 0.18) * a,
+            z,
+            a,
+            a * (0.34 + rand() * 0.73),
+            a * (0.55 + rand()),
+            rand() * 6,
+            rand() * 0.62,
+          );
+      }
+      batch(rock, arr);
+      for (let i = 0; i < 3700; i++) {
+        let z = rand() * 292 - 8,
+          x = path(z) + (rand() - 0.5) * 26,
+          d = abs(x - path(z)),
+          a = 0.09 + rand() * 0.36,
+          y = height(x, z);
+        if (
+          y > -18.9 &&
+          d > 0.65 + rand() * 0.8 &&
+          n(x * 0.36, z * 0.36) > -0.32
+        )
+          put(ga, x, y - 0.06, z, a, a * (0.5 + rand()), a, rand() * 6);
+      }
+      batch(mesh("sedge", gp, gi, gu, gc, grass), ga, false);
+    }
+    let ink = mat("#21272b"),
+      coal = mat("#333b41"),
+      shell = mat("#cf5822"),
+      gold = mat("#fa8c32"),
+      tan = mat("#82755e"),
+      ice = mat("#e3e4d4"),
+      bag = mat("#4b534c");
+    function node(parent, x = 0, y = 0, z = 0) {
+      let t = new B.TransformNode("", s);
+      t.parent = parent;
+      t.position.set(x, y, z);
+      return t;
+    }
+    function part(parent, m, x, y, z, w, h, d, kind = "box") {
+      let o =
+        kind == "round"
+          ? M.CreateSphere("", { diameter: 1, segments: 10 }, s)
+          : kind == "tube"
+            ? M.CreateCylinder(
+                "",
+                { diameter: 1, height: 1, tessellation: 20 },
+                s,
+              )
+            : M.CreateBox("", { size: 1 }, s);
+      o.scaling.set(w, h, d);
+      o.position.set(x, y, z);
+      o.material = m;
+      o.parent = parent;
+      shadow.addShadowCaster(o);
+      o.receiveShadows = true;
+      return o;
+    }
+    let marks = [
+        0, 22, 40, 60, 80, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280,
+      ],
+      flags = [];
+    for (let z of marks) {
+      let x = path(z) - 1.22,
+        y = height(x, z),
+        f = node(null, x, y, z);
+      part(f, ink, 0, 1, 0, 0.045, 2, 0.045, "tube");
+      part(f, ice, 0, 1.7, 0, 0.052, 0.18, 0.052, "tube");
+      flags.push(part(f, shell, -0.276, 1.82, 0, 0.55, 0.34, 0.015));
+      part(f, gold, 0, 2, 0, 0.08, 0.08, 0.08, "round");
+      if (z === 0) f.setEnabled(false);
+      if (z === 280) {
+        part(f, coal, 0, 2, 5, 7, 4, 5);
+        part(f, ink, 0, 4, 5, 7.4, 0.21, 5.5);
+        part(f, gold, 0, 1.25, 2.45, 1.4, 2.5, 0.1);
+        part(f, ice, 2, 7, 5, 0.12, 7, 0.12);
+        part(f, shell, 2, 10, 5, 0.32, 0.52, 0.32);
+      }
+    }
+    let man = node(null),
+      torso = node(man, 0, 0.91),
+      legs = [],
+      arms = [];
+    const oval = (...a) => part(...a, "round");
+    oval(torso, coal, 0, 0.015, 0, 0.39, 0.31, 0.3);
+    oval(torso, shell, 0, 0.34, 0.025, 0.49, 0.76, 0.365);
+    oval(torso, ink, 0, 0.68, 0.075, 0.235, 0.284, 0.24);
+    oval(torso, shell, 0, 0.71, 0.035, 0.31, 0.35, 0.326);
+    oval(torso, ink, 0, 0.714, 0.15, 0.25, 0.24, 0.138);
+    oval(torso, coal, 0, 0.735, 0.19, 0.24, 0.096, 0.079);
+    oval(torso, shell, 0, 0.568, 0.017, 0.416, 0.163, 0.4);
+    part(torso, ink, 0, 0.08, -0.01, 0.435, 0.105, 0.32);
+    for (let i of [-1, 1]) {
+      let hip = node(man, 0.115 * i, 0.91),
+        knee = node(hip, 0, -0.435),
+        ankle = node(knee, 0, -0.405);
+      legs.push({ hip, knee, ankle });
+      oval(hip, coal, 0, -0.215, 0, 0.216, 0.58, 0.222);
+      part(hip, ink, 0.082 * i, -0.25, 0, 0.072, 0.188, 0.177);
+      oval(knee, ink, 0, -0.16, 0, 0.169, 0.487, 0.179);
+      oval(knee, coal, 0, -0.25, -0.01, 0.174, 0.29, 0.184);
+      oval(ankle, tan, 0, 0.038, 0.047, 0.167, 0.192, 0.305);
+      part(ankle, ink, 0, -0.018, 0.044, 0.162, 0.074, 0.296);
+      let arm = node(torso, 0.249 * i, 0.525);
+      arms.push(arm);
+      oval(arm, shell, 0, -0.123, 0, 0.18, 0.446, 0.199);
+      part(arm, coal, 0, -0.153, 0, 0.168, 0.065, 0.171);
+      let elbow = node(arm, 0, -0.292);
+      elbow.rotation.x = -0.39;
+      oval(elbow, shell, 0, -0.119, 0, 0.15, 0.35, 0.171);
+      oval(elbow, ink, 0, -0.278, 0, 0.118, 0.21, 0.124);
+      oval(torso, ink, i * 0.158, 0.497, 0, 0.09, 0.257, 0.402);
+      part(torso, ink, i * 0.19, 0.302, -0.205, 0.034, 0.74, 0.046);
+      part(torso, tan, i * 0.21, 0.223, -0.26, 0.084, 0.248, 0.13, "tube");
+    }
+    part(torso, ink, 0, 0.317, -0.208, 0.404, 0.684, 0.206);
+    part(torso, bag, 0, 0.342, -0.264, 0.373, 0.615, 0.231);
+    part(torso, coal, 0, 0.35, -0.396, 0.325, 0.334, 0.085);
+    part(torso, tan, 0, 0.566, -0.397, 0.343, 0.112, 0.056);
+    part(torso, ice, 0, 0.385, -0.441, 0.127, 0.048, 0.009);
+    for (let i of [-1, 1]) {
+      part(torso, ink, i * 0.129, 0.328, -0.444, 0.034, 0.61, 0.02);
+      part(torso, tan, i * 0.129, 0.51, -0.46, 0.049, 0.063, 0.026);
+    }
+    for (let i of [0, -1, 1])
+      part(
+        torso,
+        i ? ink : tan,
+        0,
+        0.096,
+        -0.341,
+        i ? 0.197 : 0.19,
+        i ? 0.04 : 0.55,
+        i ? 0.197 : 0.19,
+        "tube",
+      ).position.x = i * 0.17;
+    for (let j = 0; j < 4; j++)
+      part(torso, ink, -0.045 + j * 0.028, 0.385, -0.447, 0.013, 0.03, 0.002);
+    // Turn sleeping mat across the pack
+    torso
+      .getChildMeshes(true)
+      .slice(-7, -4)
+      .forEach((o) => (o.rotation.z = PI / 2));
+    let ac,
+      master,
+      wind,
+      muted = false,
+      beat = 0,
+      next = 0;
+    function audio() {
+      if (ac) {
+        ac.resume();
+        return;
+      }
+      ac = new AudioContext();
+      master = ac.createGain();
+      master.gain.value = muted ? 0 : 0.48;
+      master.connect(ac.destination);
+      let buf = ac.createBuffer(1, ac.sampleRate * 4, ac.sampleRate),
+        data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      wind = ac.createBufferSource();
+      wind.buffer = buf;
+      wind.loop = true;
+      wind.start();
+      function noise(freq, gain) {
+        let f = ac.createBiquadFilter(),
+          g = ac.createGain();
+        f.frequency.value = freq;
+        g.gain.value = gain;
+        wind.connect(f).connect(g).connect(master);
+        return g.gain;
+      }
+      noise(470, 0.095);
+      let step = noise(1250, 0);
+      audio.step = () => {
+        let t = ac.currentTime;
+        step.cancelScheduledValues(t);
+        step.setValueAtTime(0.24, t);
+        step.exponentialRampToValueAtTime(0.0001, t + 0.19);
+      };
+      function note(t, p, d, v, a) {
+        let o = ac.createOscillator(),
+          g = ac.createGain();
+        o.frequency.value = 440 * 2 ** ((p - 69) / 12);
+        o.connect(g).connect(master);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(v, t + a);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.start(t);
+        o.stop(t + d);
+      }
+      next = ac.currentTime + 0.04;
+      setInterval(() => {
+        while (next < ac.currentTime + 0.4) {
+          let chord = [
+            [38, 45, 54, 61, 64, 69],
+            [33, 45, 52, 59, 64, 68],
+            [35, 42, 50, 57, 62, 66],
+            [31, 43, 50, 57, 59, 66],
+          ][(beat >> 3) % 4];
+          if (!(beat % 8))
+            chord.forEach((p, i) => {
+              note(next, p, 11, 0.087, 1.7);
+              note(next, p + 0.06, 10, 0.045, 2.2);
+            });
+          let pick = [3, 4, 5, -1, 4, 2, -1, 3, 5, -1, 3, 4, -1, 5, 4, -1][
+            beat % 16
+          ];
+          if (pick >= 0) {
+            let p = chord[pick] + (beat % 32 > 17 ? 12 : 0);
+            note(next, p, 5, 0.105, 0.033);
+            note(next, p + 12, 2, 0.024, 0.012);
+            note(next + 0.46, p, 4, 0.036, 0.05);
+          }
+          next += 0.84;
+          beat++;
+        }
+      }, 100);
+    }
+    let keys = {},
+      mode = "intro",
+      stage = 1,
+      x = 0,
+      z = 0,
+      y = height(0, 0),
+      yaw = 0,
+      pitch = 0.2,
+      face = 0,
+      phase = 0,
+      stamina = 1,
+      steady = 1,
+      notice = 0,
+      elapsed = 0,
+      drag = false;
+    let route = 0,
+      line = "";
+    for (let i = 0; i <= 280; i++) {
+      let h = height(path(i), i);
+      line += (i ? " L" : "M") + i * 0.69 + " " + (30 - h * 0.83);
+      if (i)
+        route += hypot(
+          1,
+          path(i) - path(i - 1),
+          h - height(path(i - 1), i - 1),
+        );
+    }
+    $("length").textContent = Math.round(route) + " m";
+    $("profile").innerHTML =
+      '<path d="' +
+      line +
+      ' V48 H0 Z" fill="#ffffff23"/><path d="' +
+      line +
+      '" fill="none" stroke="#fff" stroke-width="1.5"/>';
+    $("guide").onclick = () => {
+      $("help").hidden = !$("help").hidden;
+      $("desc").hidden = !$("help").hidden;
+    };
+    $("sound").onclick = () => {
+      muted = !muted;
+      audio();
+      master.gain.setTargetAtTime(muted ? 0 : 0.48, ac.currentTime, 0.04);
+      $("sound").innerText = "♫  Sound " + (muted ? "off" : "on");
+      $("sound").blur();
+    };
+    function restore() {
+      z = marks[stage - 1];
+      x = path(z);
+      y = height(x, z);
+      face = yaw = atan2(path(z + 5) - x, 5);
+      pitch = 0.22;
+      steady = stamina = 1;
+      phase = 0;
+    }
+    function start() {
+      audio();
+      if (mode == "done") {
+        stage = 1;
+        restore();
+      }
+      mode = "play";
+      $("menu").hidden = true;
+      $("hud").hidden = false;
+      $("c").focus();
+      $("msg").innerText =
+        "Follow the flags   ·   Drag to look   ·   Hold Space to brace";
+      notice = 6;
+    }
+    $("begin").onclick = start;
+    function stop(done = false) {
+      mode = done ? "done" : "pause";
+      keys = {};
+      $("menu").hidden = false;
+      $("hud").hidden = true;
+      $("help").hidden = true;
+      $("desc").hidden = false;
+      $("desc").innerText = done
+        ? "Recorder delivered. The summit station is back online."
+        : "Traverse paused. Your last trail marker is saved for this hike.";
+      $("begin").innerText = done ? "Hike again  →" : "Resume  →";
+    }
+    onkeydown = (e) => {
+      if (e.repeat) return;
+      keys[e.code] = true;
+      if (e.code == "KeyM") $("sound").click();
+      if (e.code == "Escape") {
+        if (mode == "play") stop();
+        else if (mode == "pause") start();
+      }
+      if (mode == "play" && e.code == "KeyR") restore();
+    };
+    onkeyup = (e) => (keys[e.code] = false);
+    onblur = () => {
+      drag = false;
+      if (mode == "play") stop();
+    };
+    $("c").onpointerdown = (e) => {
+      drag = true;
+      $("c").setPointerCapture(e.pointerId);
+    };
+    onpointerup = () => (drag = false);
+    onpointermove = (e) => {
+      if (drag && mode == "play") {
+        yaw += e.movementX * 0.004;
+        pitch = clamp(pitch + e.movementY * 0.003, -0.25, 0.97);
+      }
+    };
+    onresize = () => engine.resize();
+    function tick(dt) {
+      let play = mode == "play",
+        intro = mode == "intro",
+        speed = 0,
+        brace = play && keys.Space,
+        grade = 0;
+      elapsed += dt;
+      for (let [m, cz, cast] of clusters)
+        m.setEnabled(abs(z - cz) < (cast ? 82 : 33));
+      water.material.bumpTexture.uOffset += dt * 0.012;
+      flags.forEach((m, i) => {
+        m.rotation.y = 0.28 * sin(elapsed * 3 + i);
+        m.position.z = 0.27 * sin(m.rotation.y);
+      });
+      if (play) {
+        yaw += ((keys.ArrowRight || 0) - (keys.ArrowLeft || 0)) * dt * 1.8;
+        pitch = clamp(
+          pitch + ((keys.ArrowDown || 0) - (keys.ArrowUp || 0)) * dt,
+          -0.25,
+          1,
+        );
+        let f = (keys.KeyW || 0) - (keys.KeyS || 0),
+          r = (keys.KeyD || 0) - (keys.KeyA || 0),
+          fast =
+            (keys.ShiftLeft || keys.ShiftRight) && stamina > 0.12 && !brace;
+        let slope =
+          hypot(
+            height(x + 0.25, z) - height(x - 0.25, z),
+            height(x, z + 0.25) - height(x, z - 0.25),
+          ) * 2;
+        let warn = "";
+        if (f || r) {
+          let a = yaw + atan2(r, f),
+            dx = sin(a),
+            dz = cos(a);
+          face += atan2(sin(a - face), cos(a - face)) * min(1, dt * 10);
+          grade = (height(x + dx * 0.4, z + dz * 0.4) - y) / 0.4;
+          speed = (brace ? 1.15 : fast ? 4.3 : 2.18) / (1 + abs(grade) * 0.75);
+          let xx = x + dx * dt * speed,
+            zz = z + dz * dt * speed,
+            h = height(xx, zz);
+          if (
+            h < -18.86 ||
+            zz < -6 ||
+            zz > 289 ||
+            abs(xx - path(zz)) > 38 ||
+            grade > 1.65
+          ) {
+            speed = 0;
+            warn =
+              h < -18.86
+                ? "Deep water · Follow the shore"
+                : "Find a gentler route";
+          } else {
+            x = xx;
+            z = zz;
+            y = h;
+          }
+          stamina = clamp(
+            stamina +
+              dt *
+                (fast ? -0.093 : brace ? 0.023 : 0.048 - max(0, grade) * 0.12),
+          );
+          steady = clamp(
+            steady +
+              dt *
+                (brace
+                  ? 0.43
+                  : 0.29 -
+                    slope * (fast ? 0.91 : 0.48) -
+                    (stamina < 0.15 ? 0.18 : 0)),
+          );
+          if (steady < 0.55) warn = "Losing footing · Hold Space to brace";
+          if (steady <= 0) {
+            restore();
+            warn = "Slipped · Back at the last marker";
+            $("msg").innerText = warn;
+            notice = 3;
+          }
+        } else {
+          steady = clamp(steady + dt * 0.55);
+          stamina = clamp(stamina + dt * 0.18);
+        }
+        let dest = marks[stage],
+          dist = hypot(path(dest) - x, dest - z);
+        if (dist < 3.15) {
+          if (stage === marks.length - 1) {
+            stop(true);
+            return;
+          }
+          stage++;
+          notice = 2;
+          $("msg").innerText = "Marker " + (stage - 1) + " reached";
+          dest = marks[stage];
+        }
+        notice -= dt;
+        if (notice <= 0 || warn) {
+          $("msg").innerText = warn;
+          notice = 0;
+        }
+        $("energy").style.width = stamina * 100 + "%";
+        $("balance").style.width = steady * 100 + "%";
+        $("balance").style.background = steady < 0.55 ? "#ff9146" : "white";
+        $("stats").innerText =
+          "Marker " + stage + " / 14    ·    " + Math.round(y + 1842) + " m";
+        $("loc").textContent = "North basin  /  " + Math.round(y + 1842) + " m";
+      }
+      let old = phase;
+      phase += speed * dt * 4.34;
+      if (floor(old / PI) != floor(phase / PI)) audio.step();
+      let moving = min(speed, 1),
+        str = sin(phase) * moving;
+      man.position.set(x, y + 0.003 + 0.023 * abs(str), z);
+      man.rotation.y = face;
+      torso.rotation.set(
+        0.13 + max(0, grade) * 0.18 + (brace ? 0.19 : 0),
+        str * 0.08,
+        0.038 * str + (1 - steady) * 0.24 * sin(elapsed * 4),
+      );
+      torso.position.y = 0.91 + 0.005 * sin(elapsed * 1.7);
+      legs.forEach(({ hip, knee, ankle }, i) => {
+        let side = i ? 1 : -1,
+          a = phase + i * PI,
+          lift = max(0, cos(a)) * moving,
+          reach = 0.31 * sin(a) * moving,
+          lat = 0.115 * side;
+        let ground =
+          height(
+            x + lat * cos(face) + reach * sin(face),
+            z - lat * sin(face) + reach * cos(face),
+          ) - y;
+        let down = clamp(0.837 - ground - 0.16 * lift, 0.36, 0.84),
+          bend = Math.acos(
+            clamp(
+              (down * down + reach * reach - 0.435 ** 2 - 0.405 ** 2) /
+                (0.87 * 0.405),
+              -1,
+              1,
+            ),
+          );
+        hip.rotation.x = -atan2(reach, down) - bend * 0.48;
+        knee.rotation.x = bend;
+        ankle.rotation.x = -hip.rotation.x - bend + 0.26 * lift;
+        arms[i].rotation.set(
+          0.1 + side * str * 0.45,
+          0,
+          side * (0.13 + (brace ? 0.69 : 0) + (1 - steady) * 0.75),
+        );
+      });
+      let forward = new V(sin(yaw), 0, cos(yaw)),
+        right = new V(cos(yaw), 0, -sin(yaw));
+      let aim = new V(x, y + 1.21, z).add(right.scale(intro ? -1.24 : 0.38)),
+        eye = aim.subtract(forward.scale(intro ? 3.9 : 4.15 * cos(pitch)));
+      eye.y += intro ? 0.21 : 4.15 * sin(pitch);
+      for (let i = 1; i <= 10; i++) {
+        let a = i * 0.1;
+        eye.y = max(
+          eye.y,
+          aim.y +
+            (height(mix(aim.x, eye.x, a), mix(aim.z, eye.z, a)) + 0.4 - aim.y) /
+              a,
+        );
+      }
+      cam.position.copyFrom(eye);
+      cam.setTarget(aim);
+      sun.position.copyFrom(man.position.subtract(sun.direction.scale(60)));
+      if (play) {
+        let d = marks[stage],
+          tx = path(d) - 1.22,
+          t = new V(tx, height(tx, d) + 2.3, d),
+          u = V.Project(
+            t,
+            B.Matrix.Identity(),
+            cam.getViewMatrix().multiply(cam.getProjectionMatrix()),
+            new B.Viewport(0, 0, innerWidth, innerHeight),
+          ),
+          a = atan2(tx - x, d - z) - yaw;
+        let back = cos(a) < 0;
+        $("target").style.left =
+          (back
+            ? (sin(a) > 0 ? 0.93 : 0.07) * innerWidth
+            : clamp(u.x, innerWidth * 0.07, innerWidth * 0.93)) + "px";
+        $("target").style.top =
+          (back ? innerHeight * 0.45 : clamp(u.y, 115, innerHeight * 0.77)) +
+          "px";
+        $("target").innerText =
+          (back && sin(a) < 0 ? "◀  " : "") +
+          Math.round(hypot(path(d) - x, d - z)) +
+          " m" +
+          (back && sin(a) > 0 ? "  ▶" : "");
+      }
+    }
+    tick(0);
+    s.executeWhenReady(() => {
+      $("begin").disabled = false;
+      $("begin").innerText = "Begin hike   →";
+    });
+    engine.runRenderLoop(() => {
+      tick(min(engine.getDeltaTime() / 1000, 0.08));
+      s.render();
+    });
+  </script>
+</html>
