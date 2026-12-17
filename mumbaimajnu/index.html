@@ -3,8 +3,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#221733">
-<meta name="description" content="Explore Mumbai on foot or by car with Majnu in this free-roam browser game.">
 <title>Mumbai Majnu • City & Beaches</title>
+<meta name="description" content="Explore Mumbai on foot or by car in Mumbai Majnu. Cruise Marine Drive and visit Juhu Beach in one of Arpit Karwasara’s vibe coded games for PC.">
+<link rel="canonical" href="https://www.arpitkarwasara.in/mumbaimajnu/">
+<meta property="og:title" content="Mumbai Majnu • City & Beaches">
+<meta property="og:description" content="Explore Mumbai on foot or by car in Mumbai Majnu. Cruise Marine Drive and visit Juhu Beach in one of Arpit Karwasara’s vibe coded games for PC.">
+<meta property="og:url" content="https://www.arpitkarwasara.in/mumbaimajnu/">
+<meta property="og:type" content="website">
+<script>
+(() => {
+  const phone = navigator.userAgentData?.mobile ||
+    /iPhone|iPod|Windows Phone|Android.*Mobile|Opera Mini/i.test(navigator.userAgent);
+  if (!phone) return;
+
+  // Stop parsing before the game engine and asset loaders start.
+  window.stop();
+  const body = document.createElement("body");
+  body.style.cssText = "margin:0;background:#0e1015;color:#fffaf1;font:16px/1.5 Arial,sans-serif;display:grid;place-items:center;min-height:100vh;min-height:100svh";
+  body.innerHTML = `<main style="max-width:30rem;padding:28px">
+    <strong style="color:#ffb569;letter-spacing:2px;font-size:12px">PC REQUIRED</strong>
+    <h1 role="alert" style="line-height:1.1;font-size:36px">Please use a PC to play.</h1>
+    <p></p>
+    <a href="/" style="display:inline-block;margin-top:12px;padding:12px 20px;border-radius:30px;background:#ffb569;color:#20160f;font-weight:bold;text-decoration:none">Back to games</a>
+  </main>`;
+  body.querySelector("p").textContent = document.title.split(" • ")[0] + " isn’t available on phones. Open this link on your computer.";
+  document.documentElement.append(body);
+})();
+</script>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#201736;color:#fff9df;font: bold 14px Arial,sans-serif;overflow:hidden}

@@ -2,6 +2,32 @@
 <html lang="en">
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta charset="utf-8" /><title>Far Ridge • Alpine Traverse</title>
+<meta name="description" content="Hike rugged mountain trails in Far Ridge. Balance your pack and reach the summit with ambient music in one of Arpit Karwasara’s vibe coded games for PC.">
+<link rel="canonical" href="https://www.arpitkarwasara.in/farridge/">
+<meta property="og:title" content="Far Ridge • Alpine Traverse">
+<meta property="og:description" content="Hike rugged mountain trails in Far Ridge. Balance your pack and reach the summit with ambient music in one of Arpit Karwasara’s vibe coded games for PC.">
+<meta property="og:url" content="https://www.arpitkarwasara.in/farridge/">
+<meta property="og:type" content="website">
+<script>
+(() => {
+  const phone = navigator.userAgentData?.mobile ||
+    /iPhone|iPod|Windows Phone|Android.*Mobile|Opera Mini/i.test(navigator.userAgent);
+  if (!phone) return;
+
+  // Stop parsing before the game engine and asset loaders start.
+  window.stop();
+  const body = document.createElement("body");
+  body.style.cssText = "margin:0;background:#0e1015;color:#fffaf1;font:16px/1.5 Arial,sans-serif;display:grid;place-items:center;min-height:100vh;min-height:100svh";
+  body.innerHTML = `<main style="max-width:30rem;padding:28px">
+    <strong style="color:#ffb569;letter-spacing:2px;font-size:12px">PC REQUIRED</strong>
+    <h1 role="alert" style="line-height:1.1;font-size:36px">Please use a PC to play.</h1>
+    <p></p>
+    <a href="/" style="display:inline-block;margin-top:12px;padding:12px 20px;border-radius:30px;background:#ffb569;color:#20160f;font-weight:bold;text-decoration:none">Back to games</a>
+  </main>`;
+  body.querySelector("p").textContent = document.title.split(" • ")[0] + " isn’t available on phones. Open this link on your computer.";
+  document.documentElement.append(body);
+})();
+</script>
   <style>
     * {
       box-sizing: border-box;
