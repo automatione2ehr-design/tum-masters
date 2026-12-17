@@ -168,6 +168,11 @@ h1 em{color:#ffac58}
 #taste:active{transform:translateX(-50%) scale(.96)}
 @media(pointer:coarse),(max-width:760px){#taste{bottom:calc(max(18px,env(safe-area-inset-bottom)) + clamp(122px,32vmin,168px) + 8px);padding:11px 14px}}
 @media(max-height:480px){#taste{bottom:7%;max-width:33vw}}
+#cityMap section{display:flex;flex-direction:column;max-height:92dvh;min-height:0}
+#places{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;min-height:0}
+#places button{touch-action:pan-y;min-height:40px}
+#closeMap{flex-shrink:0}
+@media(max-aspect-ratio:1/1){#cityMap section{width:94vw;max-height:51dvh}#atlas{max-height:37dvh;object-fit:contain;width:min(94vw,52dvh)}}
 </style><body>
 <canvas id="view"></canvas><canvas id="gpu" hidden style="pointer-events:none"></canvas>
 <div id="startup" role="status"><small>19° N &nbsp; / &nbsp; WEST COAST</small><strong>MUMBAI <i>MAJNU</i></strong><span>Loading the waterfront…</span></div>
@@ -251,6 +256,7 @@ const awnings=['#9f3023','#12605d','#1e344a','#cc641b'];
 const coastLine=[[0,-55],[0,20],[0,120],[0,225],[-5,286],[-17,354],[-40,410],[-83,452],[-145,471],[-210,471]];
 // Local beach coordinates run along the water and inland from the tide line.
 const beaches=[
+ {name:'Versova Beach',x:-325,z:943,length:212,width:75,west:true,profile:[60,38,21,11,9,6,2,5,8,11,19,33,60]},
  {name:'Juhu Beach',x:-329,z:582,length:346,width:82,west:true,profile:[58,28,12,5,1,0,3,6,9,14,24,43,65]},
  {name:'Girgaon Chowpatty',x:-210,z:414,length:86,width:48,west:false,profile:[33,17,9,4,1,0,1,4,9,15,22,31,42]}
 ];
@@ -288,7 +294,11 @@ const stalls=[
  [120,237,'बन मस्का','BUN MASKA'],[125,237,'इराणी चहा','IRANI CHAI'],[155,237,'साबुदाणा वडा','SABUDANA VADA'],
  [190,90,'कुल्फी','KULFI'],[190,97,'शेवपुरी','SEV PURI'],[310,106,'दाबेली','DABELI'],
  [310,114,'मसाला चहा','MASALA CHAI'],[310,186,'पाव भाजी','PAV BHAJI'],[310,193,'भेळपुरी','BHEL PURI'],
- [-227,659,'फालुदा','FALOODA'],[-227,665,'वडा पाव','VADA PAV'],[-227,751,'पाणीपुरी','PANI PURI'],[-227,758,'कुल्फी','KULFI']
+ [-227,659,'फालुदा','FALOODA'],[-227,665,'वडा पाव','VADA PAV'],[-227,751,'पाणीपुरी','PANI PURI'],[-227,758,'कुल्फी','KULFI'],
+ [207,631,'मिसळ पाव','MISAL PAV'],[207,640,'चहा','MILL CHAI'],
+ [398,643,'बटाटा वडा','BATATA VADA'],[398,666,'कोथिंबीर वडी','KOTHIMBIR VADI'],
+ [64,745,'ब्रेड पॅटीस','PUFFS'],[64,765,'बन मस्का','BUN MASKA'],
+ [-254,1001,'सोलकढी','SOLKADHI'],[-254,1070,'कोळंबी','PRAWNS']
 ];
 const foodStops=stalls.map(([x,z,local,name],i)=>{
  const along=z===237||z===456;
@@ -314,9 +324,12 @@ function taste(){
  stop.vendor.serving=clock+1.6;
  notice(stop.local+'  •  '+stop.name+'  ✓');
 }
-const busStops=[[10.7,105],[170,149],[310,73],[-227,788]];
+const busStops=[[171.7,665],[360.6,741],[535,837],[-229,992],[10.7,105],[170,149],[310,73],[-227,788]];
 const parasols=[[-292,666],[-286,673],[-300,717],[-294,723],[-288,731],[-298,787],[-306,791],[-293,844],[-169,432],[-163,436],[-181,434],[-153,444]];
 const parks=[
+ {name:'Shivaji Park',x:437,z:757,w:72,l:39},
+ {name:'Bandra Village Green',x:68,z:860,w:53,l:36},
+ {name:'Mill Garden',x:258,z:543,w:52,l:34},
  {name:'Mint Garden',x:426,z:385,w:42,l:34},
  {name:'Juhu Gardens',x:-107,z:885,w:18,l:25},
  {name:'Oval Maidan',x:240,z:122,w:52,l:94},
@@ -326,7 +339,10 @@ const parks=[
 const sites=[
  ['Marine Drive',-5,26],['Oval Maidan',235,119],['Churchgate',164,230],['Cross Maidan',257,330],
  ['Horniman Circle',450,238],['Rajabai Tower',298,68],['High Court',297,151],['Eros Cinema',202,218],
- ['Girgaon Chowpatty',-173,447],['Juhu Beach',-279,716],['Mint Garden',420,384],['Juhu Gardens',-111,886]
+ ['Girgaon Chowpatty',-173,447],['Juhu Beach',-279,716],['Mint Garden',420,384],['Juhu Gardens',-111,886],
+ ['Lower Parel Mills',217,646,1.45],['Dadar Flower Market',420,657,1.57],
+ ['Shivaji Park',395,757,1.57],['Bandra • Ranwar',28,753,1.25],
+ ['Versova Koliwada',-268,1044,-1.3],['Versova Village',-159,1094,1.51]
 ];
 function road(name,width,pts){
  for(let i=1;i<pts.length;i++){
@@ -366,6 +382,22 @@ road('Mint Road',6,[[350,434],[460,434],[493,421],[507,389],[507,346]]);
 road('Juhu Link Road',6,[[-136,522.5],[-136,608]]);
 road('Juhu Village Lane',4.5,[[-194,608],[-194,706],[-194,810],[-194,914]]);
 road('Juhu North Road',6,[[-136,810],[-136,890],[-147,907],[-164,914],[-194,914],[-238,914]]);
+// North Mumbai, compressed around two continuous northbound corridors.
+road('Senapati Bapat Marg',8,[[161,441],[204,524],[161,608],[161,706],[161,810],[161,914]]);
+road('Dr Ambedkar Road',8,[[350,434],[350,608],[350,706],[350,810],[350,914]]);
+road('Tulsi Pipe Road',7,[[-136,608],[-18,608],[78,608],[161,608],[264,608],[350,608],[525,608]]);
+road('Linking Road',7,[[-18,608],[-18,706],[-18,810],[-18,914]]);
+road('Hill Road',6,[[-136,706],[-18,706],[78,706],[161,706],[264,706],[350,706],[525,706]]);
+road('Ranwar Lane',4.5,[[78,608],[78,706],[78,810]]);
+road('Bandra West',6,[[-136,810],[-18,810],[78,810],[161,810],[264,810],[350,810],[525,810]]);
+road('Mori Road',8,[[-18,914],[161,914],[264,914],[350,914],[525,914]]);
+road('Mill Lane',5,[[264,608],[264,706],[264,810],[264,914]]);
+road('Dadar TT',7,[[525,608],[525,706],[525,810],[525,914]]);
+road('Yari Road',8,[[-238,914],[-238,1030]]);
+road('Yari Road',8,[[-238,1030],[-238,1138],[-194,1138],[-92,1138],[-92,1030],[-92,914]]);
+road('Yari Road',8,[[-92,914],[-18,914]]);
+road('Versova Village Road',5,[[-194,914],[-194,1030],[-194,1138]]);
+road('Fisheries Road',5,[[-238,1030],[-194,1030],[-92,1030]]);
 // Neighbouring sections share a miter at uninterrupted bends. Leave junctions open.
 const ends=new Map();
 for(const r of roads)for(const [key,end] of [[r.x+','+r.z,0],[r.X+','+r.Z,1]]){
@@ -512,6 +544,36 @@ row(0,478,55,[[16,3,1]]);
 row(1,535,254,bazaar);
 row(1,539,360,bazaar);
 
+passage(true,462,350,12);
+passage(false,-108,810,10);passage(false,-110,706,10);passage(true,465,174,16);
+const chawl=[[17,2,0],[15,3,3],[19,2,1],[16,3,2]];
+const glassline=[[25,15,12],[24,9,13],[24,18,12]];
+for(const [X,Z,plan] of [
+ [138,505,bazaar],[329,498,offices.slice(0,3)],[374,500,glassline],[489,505,bazaar],
+ [0,620,chawl],[57,620,bazaar],[100,620,chawl],[140,620,chawl],
+ [184,621,glassline],[325,621,glassline],[374,621,bazaar],[503,621,chawl],
+ [-47,720,chawl],[102,721,bazaar],[139,721,bazaar],[185,720,bazaar],[241,720,chawl],[284,721,chawl],[327,720,bazaar],
+ [-43,827,chawl],[134,827,bazaar],[185,827,bazaar],[239,827,chawl],[285,827,bazaar],[329,827,chawl],[374,827,bazaar],[503,827,chawl],
+ [-216,940,chawl],[-171,939,chawl],[-113,939,chawl],[-216,1047,chawl],[-113,1047,chawl]
+])row(1,X,Z,plan);
+row(0,574,-28,offices.slice(0,3));
+row(0,574,58,chawl);
+row(0,629,-90,chawl.slice(0,3));
+row(0,682,-90,chawl.slice(0,3));
+row(0,872,403,chawl);
+row(0,846,403,chawl);
+row(0,657,274,[[16,10,13],[16,13,12]]);
+row(0,582,406,bazaar);
+const quarterLots=[];
+function lot(type,x,z,w,l,h,tint=0){quarterLots.push({type,x,z,w,l,h,tint})}
+lot('mill',239,655,14,24,12);
+lot('stack',210,676,3.2,3.2,41);
+lot('stack',218,683,2.5,2.5,29);
+for(const [X,Z,i] of [[6,729,0],[6,752,1],[6,779,2],[53,733,3],[53,757,4],[53,782,5],[-66,737,2],[-66,773,0],[-142,1060,4],[-142,1095,3]])
+ lot('cottage',X,Z,7,8,7,i);
+for(const X of [411,429])for(let i=0;i<6;i++)lot('flowers',X,631+i*10,2,3.5,3.3,i);
+for(const [X,Z,i] of [[-273,981,0],[-286,1006,1],[-289,1041,2],[-281,1061,3],[-280,1093,4],[-268,1118,5]])
+ lot('boat',X,Z,6,1.7,1.8,i);
 function propAt(type,x,z,label=''){props.push({type,x,z,label})}
 for(let [X,Z] of [[-254,612],[-261,636],[-266,659],[-255,671],[-256,715],[-265,735],[-253,754],[-260,767],[-271,797],[-255,826],[-263,848],[-254,875],[-259,892],[-198,453],[-172,453],[-148,455]])propAt('palm',X,Z);
 for(let [X,Z] of [[-225,633],[-225,672],[-224,741],[-225,759],[-225,840],[-225,874],[-187,698],[-178,799],[-147,698],[-140,481],[-92,481],[-55,487],[10,96],[10,159],[10,189],[191,111],[291,161]])propAt('tree',X,Z);
@@ -519,6 +581,11 @@ for(let [X,Z,label] of [[-198,482,'JUHU ↑'],[-164,460,'GIRGAON CHOWPATTY'],[-2
 for(const [X,Z] of [[406,366],[390,398],[402,408],[436,360],[441,399],[454,390],[460,376],[-109,868],[-101,878],[-97,898],[-114,889],[33,389],[30,410],[65,180],[62,133],[431,96],[432,157],[362,154],[449,72],[53,323],[99,400],[36,476]])propAt('tree',X,Z);
 for(const [X,Z] of [[418,364],[439,388],[399,381],[-103,886],[27,385],[357,167]])propAt('bench',X,Z);
 propAt('eros',204,251);propAt('tower',323,93);propAt('court',325,176);
+for(const [X,Z] of [[382,743],[406,732],[462,730],[487,745],[481,770],[408,778],[460,782],[384,766],[229,540],[281,534],[266,561],[41,849],[98,866],[56,877],[108,542],[38,750],[22,781],[201,687],[450,634],[471,677],[482,859],[-130,970],[-159,1111]])propAt('tree',X,Z);
+for(const [X,Z] of [[-253,968],[-256,1020],[-255,1059],[-251,1110],[-261,1132],[-38,649],[39,724],[42,790],[91,865]])propAt('palm',X,Z);
+for(const [X,Z] of [[386,750],[474,750],[221,549],[86,842],[38,770],[-257,1083]])propAt('bench',X,Z);
+for(const [X,Z,label] of [[151,584,'LOWER PAREL ↑'],[340,588,'DADAR ↑'],[-29,721,'RANWAR →'],[-228,932,'VERSOVA ↑'],[363,727,'SHIVAJI PARK'],[432,696,'फूल बाजार']])propAt('sign',X,Z,label);
+propAt('cricket',442,773);
 propAt('cricket',246,143);propAt('cricket',276,369);
 for(const [X,Z] of [[209,79],[217,167],[265,183],[273,80],[237,319],[281,403],[470,235],[438,257],[-10.65,84],[-10.65,185]])propAt('bench',X,Z);
 for(const [X,Z] of [[206,81],[208,99],[206,126],[208,149],[224,181],[251,198],[272,172],[282,137],[281,104],[270,72],[234,49],[249,271],[243,309],[239,343],[246,383],[263,420],[293,371],[292,325],[439,232],[442,260],[461,262],[472,234],[454,222],[31,239],[62,238],[105,212],[146,236],[314,124],[312,199],[379,248],[394,251],[88,69],[104,145],[167,155],[168,92]])propAt('tree',X,Z);
@@ -536,7 +603,7 @@ for(let r of roads){
  }
 }
 for(let [X,Z,name] of [[10.5,48,'MARINE DRIVE'],[10.5,199,'CHURCHGATE →'],[112,238,'EROS CINEMA'],[169,191,'OVAL MAIDAN'],[190,62,'KALA GHODA'],[309,120,'HIGH COURT'],[291,207,'FORT →'],[316,249,'CROSS MAIDAN'],[406,254,'HORNIMAN CIRCLE'],[-47,438,'CHOWPATTY'],[168,38,'NARIMAN POINT']])propAt('sign',X,Z,name);
-const flows=[[47,29,216,1],[138,29,216,1],[440,36,181,1],[-136,618,877,1],[-238,596,910,1],[0,-22,223,1],[180,24,281,1],[300,28,219,1],[225,5,290,0],[20,12,287,0]];
+const flows=[[161,621,901,1],[350,451,902,1],[525,622,900,1],[-18,618,899,1],[608,-118,512,0],[810,-120,510,0],[47,29,216,1],[138,29,216,1],[440,36,181,1],[-136,618,877,1],[-238,596,910,1],[0,-22,223,1],[180,24,281,1],[300,28,219,1],[225,5,290,0],[20,12,287,0]];
 for(let [line,start,end,vertical] of flows){
  for(let i=0;i<4;i++){
  const dir=i%2?-1:1,p=start+[.34,.42,.83,.96][i]*(end-start),lane=line+(vertical?-1:1)*dir*([47,138,440,-136].includes(line)?2.25:3.2);
@@ -1047,7 +1114,7 @@ function streets(){
  oval('#43532a',1);oval('#c9a36e',.93);oval(lawn,.87);
  ground('#cfac7b',p.x-1.25,p.z-p.l,2.5,p.l*2);
  ground('#d3ae79',p.x-p.w,p.z-1.3,p.w*2,2.6);
- if(p.name==='Oval Maidan'||p.name==='Cross Maidan'){
+ if(p.name==='Oval Maidan'||p.name==='Cross Maidan'||p.name==='Shivaji Park'){
  ground('#b39863',p.x+3,p.z+9,5,22);
  for(let t of [10,29])ground('#e8d8ac',p.x+3,p.z+t,5,.15);
  }else if(p.name==='Horniman Circle Garden'){oval('#416031',.36);oval('#aaa496',.22);oval('#618a89',.17)}
@@ -1057,12 +1124,15 @@ const monuments=props.filter(o=>['court','tower','eros'].includes(o.type)).map(o
  const [w,l,h]=o.type==='eros'?[11.6,7.85,25]:o.type==='tower'?[5,18.4,48]:[6.5,19,31];
  return {...o,w,l,h};
 });
+monuments.push(...quarterLots);
 const solidBuildings=buildings.concat(monuments);
 // A local street coordinate system shared by rendering, camera and Havok.
 // u runs along the shopfront. Positive depth points out towards the road.
 const openShops=[
  [21,44.5,0,'Marine Drive Bakery'],[73,65,4,'Churchgate Café'],
- [409,46,3,'Fort Book House'],[-214,645.5,2,'Juhu Juice House']
+ [409,46,3,'Fort Book House'],[-214,645.5,2,'Juhu Juice House'],
+ [102,729,0,'Bandra Bakery'],[374,629,1,'Dadar Florist'],
+ [184,633.5,4,'Parel Café'],[-216,1055.5,2,'Versova Juice House']
 ];
 const addresses=buildings.map(o=>{
  const vertical=o.w===9,street=closest(o.x,o.z);
@@ -1070,7 +1140,7 @@ const addresses=buildings.map(o=>{
  const width=vertical?o.l:o.w,depth=vertical?o.w:o.l;
  const face=(u,y,d)=>vertical?[o.x+dir*(depth+d),o.z+u,y]:[o.x+u,o.z+dir*(depth+d),y];
  const side=vertical?dir:-dir;
- const style=o.tower?4:o.z>570?3:o.x>305?2:o.x===21||o.x===73?o.tex%2:o.tex===1?3:o.tex%4;
+ const style=o.tower?4:o.z>940?3:o.z>600&&o.x>=350?2:o.z>600&&o.x>150?o.tex%2:o.z>600&&o.x> -95?(o.tex+1)%4:o.z>570?3:o.x>305?2:o.x===21||o.x===73?o.tex%2:o.tex===1?3:o.tex%4;
  const shop=openShops.find(([X,Z])=>X===o.x&&Z===o.z);
  const bays=shop?3:width>9.6?4:width<5?2:3;
  const span=2*width/bays;
@@ -1136,6 +1206,15 @@ for(const o of pedestrians){
 }
 // The footway and crowd controller both use these hand-drawn paths.
 const walks=[
+ ['Mill Courtyard',5,12,[[217,618],[217,646],[218,662],[201,663]]],
+ ['Mill Garden Walk',3.4,12,[[211,543],[256,515],[303,543],[256,570],[211,543]]],
+ ['Phool Galli',5.4,22,[[420,617],[420,653],[420,698]]],
+ ['Dadar Bazaar',3.6,13,[[399,620],[402,650],[402,694]]],
+ ['Shivaji Park Loop',4,24,[[373,757],[390,736],[437,724],[484,736],[501,757],[484,778],[437,790],[390,778],[373,757]]],
+ ['Ranwar Village',4.6,16,[[29,713],[25,737],[29,765],[32,797]]],
+ ['Bandra Green Walk',3,13,[[21,860],[68,831],[116,860],[68,888],[21,860]]],
+ ['Versova Fish Walk',4,23,[[-257,950],[-264,982],[-267,1026],[-268,1056],[-262,1096],[-257,1142]]],
+ ['Koliwada Lane',3.5,11,[[-161,1038],[-159,1094],[-168,1128]]],
  ['Queens Court',3.8,15,[[34,28],[34,77],[39,87],[39,111],[39,130],[34,144],[34,212]]],
  ['Stadium Walk',4,18,[[59,29],[59,95],[55,109],[55,132],[59,146],[59,212]]],
  ['Churchgate Parade',3.4,18,[[129,28],[129,82],[130,111],[130,128],[129,175],[129,214]]],
@@ -1197,10 +1276,10 @@ function initCity(){
  clock=viewAngle=stride=0;
  ride={name:'Comet',color:'#ff6124',top:37};
  parked=[];
- for(const [X,Z,bike] of [[-244,684,true],[-244,723,false],[-244,779,true],[-232,848,false],[-195,476,false],[-158,476,true],[-6.35,45,true],[-6.35,39,false],[7,139,true],[8,206,false],[112,231,true],[173.9,85,false],[186,158,true],[294,137,false],[319,221,true],[362,239,false],[421,227,true],[488,193,false],[172,306,true],[-11,325,false]]){
+ for(const [X,Z,bike] of [[-244,684,true],[-244,723,false],[-244,779,true],[-232,848,false],[-195,476,false],[-158,476,true],[-6.35,45,true],[-6.35,39,false],[7,139,true],[8,206,false],[112,231,true],[173.9,85,false],[186,158,true],[294,137,false],[319,221,true],[362,239,false],[421,227,true],[488,193,false],[172,306,true],[-11,325,false],[155,653,false],[344,648,true],[356,742,true],[-23,750,false],[82,766,true],[-242,1048,true],[-189,1119,false]]){
  parked.push({x:X,z:Z,a:0,name:bike?'Bike':'Auto',bike,auto:!bike,top:bike?34:18});
  }
- for(let [X,Z,type] of [[-7,52,1],[7,90,1],[7,167,0],[88,89,0],[173.8,125,1],[186,186,0],[293.8,94,1],[293.8,186,0],[186,270,1],[363,230,0],[394,245,1],[489,154,0],[-11,285,1]]){
+ for(let [X,Z,type] of [[-7,52,1],[7,90,1],[7,167,0],[88,89,0],[173.8,125,1],[186,186,0],[293.8,94,1],[293.8,186,0],[186,270,1],[363,230,0],[394,245,1],[489,154,0],[-11,285,1],[167,683,1],[356,678,1],[519.6,754,0],[-23,850,0],[-233.6,1064,1]]){
  parked.push({x:X,z:Z,a:0,name:type?'Taxi':'Comet',taxi:!!type,color:type?'#252532':'#ff6124',top:type?29:37});
  }
 }
@@ -2928,7 +3007,137 @@ function renderer(B,scene,engine,sun,ambient){
  }
  panel('#ffffff',pts,0,hardware,uv);
  }
+ // Local facades, drawn once and shared by the district meshes.
+ const brick=surface(512,512,g=>{
+ fill(g,'#aa8669',0,0,512,512);
+ for(let j=0;j<26;j++)for(let i=-1;i<12;i++)
+ fill(g,['#97523a','#a86145','#824a38','#ad644a','#985039'][abs(3*i+j*7+i*j)%5],i*44+j%2*22,j*20,42,18);
+ for(let i=0;i<73;i++)fill(g,'#24191115',i*53%512,0,1+i%6,40+i*97%472);
+ });
+ const marigolds=surface(512,256,g=>{
+ fill(g,'#67251c',0,0,512,256);
+ for(let row=0;row<3;row++)for(let j=0;j<38;j++){
+ const x=14*j,y=row*78+25+24*sin(j*.26);
+ for(let k=0;k<18;k++){
+ g.fillStyle=['#ffe176','#e67312','#ffb810','#b32a19','#ffcf29'][(j*19+k*7+row)%5];
+ g.beginPath();g.arc(x+15*cos(k*1.74),y+18*sin(k*3.67),4+k%5,0,PI*2);g.fill();
+ }
+ }
+ });
+ const lanes=surface(1024,1024,g=>{
+ const labels=[['गिरणगाव','PAREL   •   MILL  07'],['फूल बाजार','DADAR   FLOWER   MARKET'],['रानवार','RANWAR   •   BANDRA'],['वेसावे','VERSOVA   •   KOLIWADA']];
+ g.textAlign='center';
+ labels.forEach(([local,en],i)=>{
+ const y=i*256;
+ fill(g,'#f2d298',0,y,1024,256);
+ fill(g,['#5c2923','#9d2442','#1c6159','#114568'][i],8,y+8,1008,240);
+ g.fillStyle='#fff0ca';g.font='bold 108px sans-serif';g.fillText(local,512,y+119,970);
+ g.font='bold 69px sans-serif';g.fillText(en,512,y+214,955);
+ });
+ });
+ function localFacade(o){
+ const {x:X,z:Z,h,type,tint:i}=o;
+ const dir=type==='flowers'?(X<420?1:-1):type==='cottage'?(X===6||X===-66?1:-1):-1;
+ const f=(u,y,d)=>[X+dir*d,Z+u,y],box=(...args)=>block(f,...args);
+ const front=(img,a,b,y,t,d,scale=1)=>panel('#ffffff',[f(a,y,d),f(b,y,d),f(b,t,d),f(a,t,d)],0,img,[[0,scale],[scale,scale],[scale,0],[0,0]]);
+ const label=(k,w,y,d)=>panel('#ffffff',[f(-w,y,d),f(w,y,d),f(w,y+w*.5,d),f(-w,y+w*.5,d)],0,lanes,[[.004,(k+.99)/4],[.996,(k+.99)/4],[.996,(k+.01)/4],[.004,(k+.01)/4]]);
+ const trim='#ffe6b8',iron='#354248',red='#a44026';
+ if(type==='stack'){
+ const r=o.w*.84;
+ function band(y,t,R,S,c){
+ for(let j=0;j<16;j++){
+ const pt=(a,y,r)=>f(r*cos(a*PI/8),y,r*sin(a*PI/8));
+ panel(c,[pt(j,y,R),pt(j+1,y,R),pt(j+1,t,S),pt(j,t,S)],0,brick,[[j/6,0],[(j+1)/6,0],[(j+1)/6,(t-y)/5],[j/6,(t-y)/5]]);
+ }
+ }
+ box('#773d2b',0,0,0,o.w*2,3,o.w*2);
+ band(3,h,r,r*.52,'#ffffff');
+ for(const y of [4,h*.52,h-3,h-.6]){
+ const R=r*(1-.48*(y-3)/(h-3))+.15;band(y,y+.55,R,R,'#755b44');
+ }
+ for(let y=4;y<h-2;y+=1.4){
+ const R=r*(1-.48*(y-3)/(h-3))+.09;
+ box(iron,0,y,R,.92,.074,.09);
+ for(const s of [-1,1])box(iron,s*.41,y,R,.068,1.43,.08);
+ }
+ return;
+ }
+ if(type==='mill'){
+ box('#8b4836',0,0,0,48,9,28);
+ for(const s of [-1,1]){
+ front(brick,-24,24,0,9,14.01*s,7);
+ for(let j=-24;j<24;j+=8){
+ panel('#9d5139',[f(j,9,14*s),f(j+8,9,14*s),f(j+8,12,14*s)]);
+ panel('#65767d',[f(j,9,-14),f(j,9,14),f(j+8,12,14),f(j+8,12,-14)]);
+ box(iron,j+8,9,0,.18,3,28);
+ box('#be8b63',j+.2,0,14.12*s,.52,9.3,.56);
+ box(iron,j+4,1.4,14.07*s,5.5,4.35,.14);
+ for(let k=-2;k<=2;k++)box('#937861',j+4+k,1.4,14.19*s,.07,4.35,.1);
+ for(let k=2;k<6;k++)box('#937861',j+4,k,14.19*s,5.5,.07,.1);
+ }
+ }
+ label(0,5.5,6,14.52);
+ box('#393331',0,0,14.35,6.6,4.6,.27);
+ for(let k=-3;k<=3;k++)box('#67533d',k,0,14.55,.09,4.6,.1);
+ box(iron,0,4.64,14.6,8,.18,1.5);
+ return;
+ }
+ if(type==='cottage'){
+ const colour=['#e78778','#349990','#c09948','#87bad2','#d17c46','#b5b684'][i];
+ box(colour,0,0,0,16,5.55,13);
+ box('#755237',0,.04,0,16.15,.53,13.22);
+ for(const s of [-1,1]){
+ panel(colour,[f(-8,5.55,s*6.51),f(8,5.55,s*6.51),f(0,7.8,s*6.51)]);
+ panel(red,[f(0,7.86,-7.4),f(0,7.86,7.4),f(8.6*s,5.35,7.4),f(8.6*s,5.35,-7.4)]);
+ for(let j=0;j<12;j++)box('#c86642',s*j*.72,7.84-j*.21,0,.13,.12,14.9);
+ box(trim,s*7.82,0,6.53,.35,5.6,.3);
+ }
+ for(const u of [-5,0,5]){
+ box(trim,u,0,6.56,2.7,3.38,.16);
+ box('#245353',u,u?1:0,6.7,2.28,u?2.1:3.12,.17);
+ for(let j=0;j<8;j++)box('#4d877b',u,1.1+j*.26,6.81,2.16,.09,.14);
+ box(trim,u,3.96,6.6,2.45,1.08,.15);
+ box('#274649',u,4.07,6.71,2.18,.86,.15);
+ box('#824535',u,3.73,6.9,2.49,.25,.48);
+ for(let k=-3;k<=3;k++)box(k%2?'#c72f6a':'#598145',u+k*.31,3.93,7,.29,.21+.1*cos(k),.33);
+ }
+ box('#89412d',0,3.33,6.95,16.5,.15,1.37);
+ if(X===53&&i===4)label(2,3.2,5.36,6.74);
+ if(X===-142&&i===3)label(3,3,5.36,6.74);
+ return;
+ }
+ if(type==='flowers'){
+ const petals=['#ffb514','#f05a17','#cc2854','#fbe9ba','#ad144c','#eb8722'];
+ box('#765033',0,.04,0,6.9,1,3.8);
+ front(marigolds,-3.41,3.41,.32,1.07,1.91,2);
+ for(const s of [-1,1])box(iron,s*3.26,0,1.78,.094,3.2,.094);
+ for(let j=0;j<12;j++){
+ const u=-3.19+j*.58;
+ box(j%2?trim:i%2?'#99343e':'#317270',u,3.08,0,.59,.13,4.6);
+ for(let k=0;k<3;k++){
+ const y=1.12+.22*k+.08*sin(j);
+ box(petals[(j+2*k+i)%6],u,y,1.7-k*.58,.57,.42,.62);
+ }
+ for(let k=0;k<5;k++)box(petals[(k+i)%2],u,2.86-.21*k+.16*cos(j),1.84,.133,.23,.14);
+ }
+ if(i===2)label(1,3.4,3.21,1.97);
+ return;
+ }
+ // Bright timber fishing hulls drawn up on the sand.
+ const c=['#007f93','#ba3924','#215591','#df992e','#118572','#cb4822'][i];
+ const boat=(u,h,d)=>[X+u,Z+d+.13*u*sin(i),h];
+ for(let j=-5;j<5;j++)for(const s of [-1,1]){
+ const edge=(k,y)=>boat(k*1.16,.08+y+.47*(k/5)**2,s*(.2+1.26*(1-(k/5)**2))*(.56+.4*y));
+ for(const [bottom,top,paint] of [[0,.6,'#503123'],[.6,1.06,c],[1.06,1.21,trim]])
+ panel(paint,[edge(j,bottom),edge(j+1,bottom),edge(j+1,top),edge(j,top)]);
+ panel('#97613d',[edge(j,.93),edge(j+1,.93),boat((j+1)*1.16,.99,0),boat(j*1.16,.99,0)]);
+ }
+ for(let j=-3;j<=3;j++)block(boat,trim,j*1.1,1.24,0,.22,.09,2.17);
+ block(boat,iron,1,1.12,0,.08,3.3,.08);
+ panel(i%2?'#ed6020':c,[boat(1,4.4,0),boat(2.9,4.1,0),boat(1,3.7,0)]);
+ }
  function world(){
+ for(const o of quarterLots)district(o.x,o.z,()=>localFacade(o),o.w+2,o.l+2);
  const edge=coastEdge;
  for(let i=1;i<edge.length;i++){
  const [u,v]=edge[i-1],[U,V]=edge[i];if(V<=v)continue;const pts=[[u,v,0],[900,v,0],[900,V,0],[U,V,0]];
@@ -3102,9 +3311,9 @@ function renderer(B,scene,engine,sun,ambient){
  }
  }
  // One canvas atlas for the hand-painted vendor boards.
- const boards=surface(1024,2048,(g,w,h)=>{
+ const boards=surface(2048,2048,(g,w,h)=>{
  stalls.forEach(([X,Z,local,label],i)=>{
- let u=i%2*512,v=Math.floor(i/2)*128;
+ let u=i%4*512,v=Math.floor(i/4)*128;
  fill(g,['#982723','#0f5c50','#16416a','#ab4f12'][i%4],u,v,512,128);
  g.textAlign='center';g.fillStyle='#ffe8a8';g.font='bold 53px sans-serif';g.fillText(local,u+256,v+57,484);
  g.fillStyle='white';g.font='900 42px Arial';g.fillText(label,u+256,v+108,484);
@@ -3160,10 +3369,10 @@ function renderer(B,scene,engine,sun,ambient){
  pot(-.12,.48,1.04,.155,.23,.16,steel);
  pot(-.12,.48,1.2,.213,.154,.034,'#ce5618');
  }
- const u=i%2*.5,v=Math.floor(i/2)/16;
+ const u=i%4*.25,v=Math.floor(i/4)/16;
  for(let side of [-1,1]){
  const point=(s,y)=>p(-side*s*1.72,y,side*.89);
- panel('#ffffff',[point(-1,1.92),point(1,1.92),point(1,2.49),point(-1,2.49)],0,boards,[[u+.003,v+.0615],[u+.497,v+.0615],[u+.497,v+.001],[u+.003,v+.001]]);
+ panel('#ffffff',[point(-1,1.92),point(1,1.92),point(1,2.49),point(-1,2.49)],0,boards,[[u+.003,v+.0615],[u+.247,v+.0615],[u+.247,v+.001],[u+.003,v+.001]]);
  }
  });
  });
@@ -3797,7 +4006,7 @@ function render(){
 }
 function radar(){
  map.clearRect(0,0,300,300);map.save();map.translate(150,150);map.rotate(-cam-viewAngle);map.scale(.82,-.82);map.translate(-x,-z);
- map.fillStyle='#225363';map.beginPath();map.moveTo(-600,-400);for(const [X,Z] of coastEdge)map.lineTo(X,Z);map.lineTo(-600,1050);map.fill();
+ map.fillStyle='#225363';map.beginPath();map.moveTo(-600,-400);for(const [X,Z] of coastEdge)map.lineTo(X,Z);map.lineTo(-600,1290);map.fill();
  map.fillStyle='#ecc582';for(const b of beaches){map.beginPath();for(let [X,Z] of beachOutline(b))map.lineTo(X,Z);map.fill()}
  map.fillStyle='#488859';for(let p of parks){map.beginPath();map.ellipse(p.x,p.z,p.w,p.l,0,0,7);map.fill()}
  map.lineCap='round';map.strokeStyle='#d6ae79';
@@ -4247,7 +4456,7 @@ function physicsWorld(B,scene,hk){
  }
  return {node,body,mass,drop(){registered.delete(body);body.dispose();shape.dispose();node.dispose()}};
  }
- hull(100,420,-1,1500,2,1500,0);
+ hull(100,550,-1,1500,2,1600,0);
  for(let o of streetWalls)hull(o.x,o.z,o.h/2,2*o.w,o.h,2*o.l,0);
  for(let o of props)if(['lamp','palm','tree','sign'].includes(o.type))hull(o.x,o.z,1,.35,2,.35,0);
  function wall(x,z,X,Z){hull((x+X)/2,(z+Z)/2,1,.55,2,hypot(X-x,Z-z)+.5,Math.atan2(X-x,Z-z))}
@@ -4255,7 +4464,7 @@ function physicsWorld(B,scene,hk){
  const [X,Z]=roadPoint(r,-13.6,0),[U,V]=roadPoint(r,-13.6,r.len);
  wall(X,Z,U,V);
  }
- for(let line of [[-14,-65,560,-65],[560,-65,560,578],[560,578,-64,578],[-64,578,-64,934],[-64,934,-250,934],[-250,934,-250,928],[-250,582,-250,471],[-250,471,-210,471],[-14,-65,-14,-55],[-210,447,-210,471],[-124,456,-145,457]])wall(...line);
+ for(let line of [[-14,-65,560,-65],[560,-65,560,942],[560,942,-60,942],[-60,942,-60,1164],[-60,1164,-250,1164],[-250,943,-250,928],[-250,1155,-250,1164],[-250,582,-250,471],[-250,471,-210,471],[-14,-65,-14,-55],[-210,447,-210,471],[-124,456,-145,457]])wall(...line);
  for(const b of beaches){
  for(let i=0;i<coastSteps;i++){
  const p=beachPoint(b,i*b.length/coastSteps,b.samples[i]),q=beachPoint(b,(i+1)*b.length/coastSteps,b.samples[i+1]);
@@ -4442,6 +4651,14 @@ function physicsWorld(B,scene,hk){
  scene.onBeforePhysicsObservable.add(control);scene.onAfterPhysicsObservable.add(read);
  return {respawn};
 }
+function neighbourhood(X,Z){
+ if(Z>929&&X< -60)return 'Versova';
+ if(Z>600&&X< -92)return 'Juhu';
+ if(Z>=600&&X<155)return 'Bandra West';
+ if(Z>700&&X>=155||Z>590&&X>349)return 'Dadar';
+ if(Z>492&&X>153&&X<350)return 'Lower Parel';
+ return '';
+}
 function hud(){
  $('dash').hidden=!ride;
  $('dash').style.setProperty?.('--pace',round(min(1,abs(v)/(ride?.top||37))*100)+'%');
@@ -4459,7 +4676,9 @@ function hud(){
  $('action').classList.toggle('foot',!ride);
  const heading=(round(a*180/PI)%360+360)%360;
  $('goal').textContent=ride?ride.name+' • '+heading+'°':'Majnu • On foot';
- $('nav').textContent=insideShop(x,z)?.name||beachAt(x,z)?.name||parkAt(x,z)?.name||(!ride&&pathName(x,z))||closest(x,z).r.name;
+ const districtName=neighbourhood(x,z);
+ const street=insideShop(x,z)?.name||beachAt(x,z)?.name||parkAt(x,z)?.name||(!ride&&pathName(x,z))||closest(x,z).r.name;
+ $('nav').textContent=districtName&&!street.includes(districtName)?districtName+' · '+street:street;
  $('toast').hidden=messageTime<=0;
  if(!muted)soundscape?.tick();
  radar();
@@ -4471,13 +4690,13 @@ function openMap(){
  previousState=state;clearKeys();state='map';soundscape?.silence();
  cityMap.hidden=false;
  const g=$('atlas').getContext('2d');
- const pos=(X,Z,h=0)=>[323+X*.851+.042*(Z-220),547-Z*.542-h*.47];
+ const pos=(X,Z,h=0)=>[316+X*.86+.022*(Z-220),548-Z*.424-h*.32];
  function path(c,pts,w=0){
  g.beginPath();for(let pt of pts)g.lineTo(...pos(...pt));
  if(w){g.strokeStyle=c;g.lineWidth=w;g.stroke()}else{g.fillStyle=c;g.fill()}
  }
  fill(g,'#141e28',0,0,860,600);
- path('#304050',[[0,-65],[560,-65],[560,578],[-64,578],[-64,934],[-250,934],[-250,471],[-210,471],...shore.slice().reverse()]);
+ path('#304050',[[0,-65],[560,-65],[560,942],[-60,942],[-60,1164],[-250,1164],[-250,471],[-210,471],...shore.slice().reverse()]);
  path('#165473',[[-570,-170],...coastEdge,[-570,1100]]);
  for(const b of beaches)path('#e3b579',beachOutline(b));
  for(let p of parks)path('#438953',Array.from({length:48},(_,i)=>[p.x+p.w*cos(i*PI/24),p.z+p.l*sin(i*PI/24)]));
@@ -4491,15 +4710,18 @@ function openMap(){
  }
  g.font='italic 23px Georgia';g.fillStyle='#a3d1d7';g.fillText('Arabian Sea',48,402);
  g.font='bold 21px Arial';g.fillText('N ↑',782,42);
- g.font='bold 18px Arial';g.fillStyle='#ffdfb5';
- g.fillText('JUHU BEACH',326,145);g.fillText('CHOWPATTY',14,272);
- g.fillText('FORT',657,317);g.fillText('MARINE DRIVE',132,487);
- g.beginPath();
- for(const [u,v,U,V] of [[122,288,165,301],[315,141,129,157],[288,495,303,511]]){
- g.moveTo(u,v);g.lineTo(U,V);
+ g.font='bold 15px Arial';g.fillStyle='#ffdfb5';
+ for(const [label,X,Z,tx,ty] of [
+ ['VERSOVA',-268,1044,18,55],['JUHU',-279,716,15,218],['BANDRA',28,753,290,110],
+ ['DADAR',420,657,700,118],['PAREL',217,646,461,110],['CHOWPATTY',-173,447,22,334],
+ ['FORT',450,238,730,418],['MARINE DRIVE',-5,26,132,538]]){
+ const [u,v]=pos(X,Z);
+ g.beginPath();g.moveTo(u,v);g.lineTo(tx+g.measureText(label).width/2,ty+4);
+ g.strokeStyle='#132232';g.lineWidth=4;g.stroke();g.strokeStyle='#ffdfb5';g.lineWidth=1.3;g.stroke();
+ fill(g,'#141e28ef',tx-6,ty-16,g.measureText(label).width+12,22);
+ g.fillStyle='#ffdfb5';g.fillText(label,tx,ty);
  }
- g.strokeStyle='#132232';g.lineWidth=4;g.stroke();g.strokeStyle='#ffdfb5';g.lineWidth=1.5;g.stroke();
- g.fillStyle='#59f2f2';g.fillText('●   Your location',633,103);
+ g.fillStyle='#59f2f2';g.fillText('●   Your location',617,42);
  sites.forEach(([name,X,Z],i)=>{
  const [u,v]=pos(X,Z);
  g.fillStyle='#ffd256';g.beginPath();g.arc(u,v,14,0,7);g.strokeStyle='#112333';g.lineWidth=3;g.stroke();g.fill();g.fillStyle='#151926';g.font='bold 18px Arial';g.textAlign='center';g.fillText(i+1,u,v+6);g.textAlign='left';
@@ -4528,7 +4750,7 @@ function openMap(){
  sites.forEach(([,a,b],i)=>{const [u,v]=pos(a,b),d=hypot(X-u,Y-v);if(d<best){best=d;closestPin=i}});
  if(closestPin>=0)$('places').children[closestPin].click();
  };
- $('directions').textContent='Choose a stop to explore on foot. Walk through the OPEN signs at the four shop stops.';
+ $('directions').textContent='Tap a pin or pick a stop to explore on foot. Scroll for shops.';
 }
 function closeMap(){cityMap.hidden=true;state=previousState;dirty=true}
 $('openCity').onclick=$('map').onclick=openMap;$('closeMap').onclick=closeMap;
