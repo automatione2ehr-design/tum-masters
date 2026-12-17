@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moon Drive · Lunar off-road simulator</title>
+<meta name="description" content="Pilot a four-wheel lunar rover over crater rims and boulder fields with low gravity and ambient music. A vibe coded game for PC by Arpit Karwasara.">
+<link rel="canonical" href="https://www.arpitkarwasara.in/moondrive/">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#020307;color:white;font:12px 'Courier New',monospace;letter-spacing:1.5px;user-select:none;overflow:hidden}
+#view,main{width:100vw;height:100vh;position:absolute;inset:0;outline:none;touch-action:none}
+main{pointer-events:none;background:linear-gradient(#0006,transparent 20%,transparent 68%,#000b);text-shadow:0 2px 5px #000}
+header,footer,nav,button,section{display:flex;align-items:center;gap:14px}
+header,footer{position:absolute;left:3%;right:3%;justify-content:space-between}header{top:5%}footer{bottom:6%;align-items:end}
+strong{font:900 italic 24px Arial;letter-spacing:-1px}i,b{color:#ffc675}b{font-weight:normal}button,a{cursor:pointer;pointer-events:auto;color:inherit}
+button{font:inherit;letter-spacing:1px;background:#12161c99;border:1px solid #ffffff50;border-radius:30px;padding:12px 17px}button:hover{background:#40444c}
+#speed{font:500 62px Arial;letter-spacing:-3px}#meter{height:5px;margin:6px 0 12px;background:repeating-linear-gradient(90deg,transparent 0 5px,#14181a 5px 8px),linear-gradient(to right,#ffc675 var(--v,0%),#ffffff55 0)}
+#hint{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center;line-height:32px}
+kbd{padding:4px 7px;border:1px solid #fff7;border-radius:4px;background:#16181c77}
+#target{position:absolute;transform:translate(-50%,-100%);text-align:center;color:#ffce84;font-weight:bold}
+#target:after{content:'';display:block;margin:10px auto;width:13px;height:13px;border:2px solid;transform:rotate(45deg);box-shadow:0 0 6px #000}
+#route{text-align:right;line-height:1.8}#name{font:bold 21px Arial;letter-spacing:0}
+#panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#080d13ed;border:1px solid #ffffff40;padding:36px;border-radius:12px;line-height:2;pointer-events:auto;width:min(450px,95vw)}
+h1{font:600 32px Arial;letter-spacing:-1px;margin:0}#resume{background:#ffbf72;color:#111;font-weight:bold}a{text-decoration:none}
+@media(max-width:1080px){#hint{bottom:1%}footer{bottom:10%}}
+</style></head><body><canvas id="view" tabindex="0"></canvas>
+<main>
+<header><section><svg width="38" height="38" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#fff"/><path d="M0 31L17 13 22 19 26 16 40 32" fill="#080a0f"/><path d="M3 34L18 19 22 24 26 21 38 34" fill="none" stroke="#ffc675" stroke-width="3"/></svg><strong>MOON <i>DRIVE</i></strong></section>
+<nav><button id="sound">♫ MUSIC ON</button><button id="pause" title="Pause and controls (Esc)">Ⅱ &nbsp; MENU</button></nav></header>
+<div id="target" hidden></div>
+<footer><div><b>4×4 &nbsp; / &nbsp; <span id="gear">PARK</span></b><div><span id="speed">00</span> KM/H</div><div id="meter"></div><span id="grade">0° SLOPE</span> · 1.62 M/S²</div>
+<div id="route"><canvas id="map" width="240" height="240" style="width:126px"></canvas><br><b id="count"></b><div id="name"></div></div></footer>
+<div id="hint" hidden><kbd>W A S D</kbd> DRIVE &nbsp; <kbd>SPACE</kbd> BRAKE &nbsp; <kbd>C</kbd> CAMERA &nbsp; <kbd>R</kbd> RECOVER</div>
+<div id="panel"><h1 id="title">Preparing lunar terrain…</h1><div id="info" hidden><p>Reach each amber beacon at your own pace. Slow down on crater rims to keep your wheels in contact.</p>W / S &nbsp; Accelerate / reverse<br>A / D &nbsp; Steer · Space &nbsp; Brake<br>C &nbsp; Change view · Drag &nbsp; Look around<br>R &nbsp; Recover · M &nbsp; Music · Esc &nbsp; Menu<p><nav><button id="resume">RESUME</button><button id="restart">RESTART</button><a href="/">Games ↗</a></nav></p></div></div>
+</main>
+<script>
+const $=s=>document.getElementById(s);
+if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1){
+$('title').textContent='Moon Drive requires a PC.';$('title').insertAdjacentHTML('afterend','Use a desktop browser and keyboard to play. <a href="/">All games ↗</a>')
+}else{
+window.onerror=(msg)=>{$('panel').hidden=false;$('title').textContent='Unable to start Moon Drive';$('title').after(String(msg))};
+let script=document.createElement('script');script.src='/racecar/vendor/babylon.js';script.onload=()=>{let game=document.createElement('script');game.src='drive.js';game.onerror=script.onerror;document.body.append(game)};script.onerror=()=>$('title').textContent='Game download failed. Reload to retry.';document.body.append(script)}
+</script></body></html>
