@@ -151,7 +151,6 @@ h1 em{color:#ffac58}
 #action{bottom:calc(max(18px,env(safe-area-inset-bottom)) + clamp(74px,20vmin,106px) + 9px)}
 #action.foot{bottom:max(18px,env(safe-area-inset-bottom));width:74px;height:74px;border-radius:50%}
 #touch{pointer-events:none}#touch .group{pointer-events:none}#touch .group button{pointer-events:auto}
-#orbit{font-size:10px}
 #toast{pointer-events:none}
 }
 @media(max-height:480px) and (orientation:landscape){
@@ -174,8 +173,8 @@ h1 em{color:#ffac58}
 <div id="startup" role="status"><small>19° N &nbsp; / &nbsp; WEST COAST</small><strong>MUMBAI <i>MAJNU</i></strong><span>Loading the waterfront…</span></div>
 <div id="play" hidden>
 <header><div class="panel"><small id="time"></small><div id="goal"></div><div id="nav"></div></div>
-<div class="group"><button id="sound" aria-label="Toggle game sound">♪</button><button id="pause" aria-label="Pause">❚❚</button></div></header>
-<div id="tools"><button id="swap">EXIT</button><button id="orbit">CENTRE</button><button id="cabin" hidden aria-pressed="false">CABIN</button></div><button id="taste" hidden></button><button data-key="space" id="action">RUN</button><div id="toast" hidden></div>
+<div class="group"><button id="sound" aria-label="Game sound" aria-pressed="true">♫</button><button id="pause" aria-label="Pause">❚❚</button></div></header>
+<div id="tools"><button id="swap">EXIT</button><button id="cabin" hidden aria-pressed="false">CABIN</button></div><button id="taste" hidden></button><button data-key="space" id="action">RUN</button><div id="toast" hidden></div>
 <footer id="desktop"><canvas aria-label="Open Mumbai map" id="map" width="300" height="300"></canvas><div class="panel" id="dash"><span id="speed">0</span> <small>km/h</small></div></footer>
 <footer id="touch"><div id="stick" aria-label="Move or steer"><span>◀</span><div id="thumb"></div><span>▶</span></div><div class="group" id="pedals"><button data-key="s" id="brake">BRAKE<br>REV</button><button data-key="w" id="gas">GAS</button></div></footer>
 </div>
@@ -3819,17 +3818,26 @@ function radar(){
  map.fillText('N',150-123*sin(north),158-123*cos(north));
  map.save();map.translate(150,150);map.rotate(a-north);map.translate(-150,-150);map.fillStyle='#fff';map.beginPath();map.moveTo(150,128);map.lineTo(165,165);map.lineTo(150,158);map.lineTo(135,165);map.closePath();map.strokeStyle="#052031";map.lineWidth=6;map.stroke();map.fill();map.restore();
 }
-let keys={},audio,muted=true,soundscape;
+let keys={},audio,muted=false,soundscape;
 function engine(){
  if(muted){soundscape?.silence();return}
  if(!window.AudioContext)return;
  if(!audio){
- audio=new window.AudioContext();
- soundscape=buildSoundscape(audio);
+ try{
+ const ac=new window.AudioContext();
+ soundscape=buildSoundscape(ac);audio=ac;
+ }catch(e){return}
  }
- audio.resume().catch(()=>{});
- soundscape.tick();
+ if(audio.state!=='running')audio.resume().catch(()=>{});
+ if(Number.isFinite(ca))soundscape.tick();
 }
+// Retry on a user gesture when autoplay is suspended or iOS interrupts audio.
+function unlockSound(e){
+ if(muted||audio?.state==='running'||e.target===$('sound')||e.repeat)return;
+ if(e.type==='pointerdown'&&e.pointerType!=='mouse')return;
+ engine();
+}
+for(const event of ['pointerdown','pointerup','touchend','keydown','click'])addEventListener(event,unlockSound,true);
 // One shared, gesture-unlocked audio graph. Panning uses the camera's right axis.
 function buildSoundscape(ac){
  const master=ac.createGain(),room=ac.createBiquadFilter();
@@ -3950,7 +3958,12 @@ function buildSoundscape(ac){
  }
  return {tick,silence,master};
 }
-$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'♪':'♫';engine()};
+$('sound').onclick=()=>{
+ muted=!muted;
+ $('sound').textContent=muted?'♪':'♫';
+ $('sound').setAttribute('aria-pressed',String(!muted));
+ engine();
+};
 const pressed=new Map(),touchKeys=new Map(),stick=$('stick'),thumb=$('thumb');
 let stickId=null,drag=null,walkBlend=0,lookUntil=0;
 function syncKeys(){
@@ -4002,7 +4015,6 @@ function orbit(){
  if(state!=='drive')return;
  drag=null;viewAngle=0;cam=a;lookUntil=0;
 }
-$('orbit').onclick=orbit;
 const view=$('view');
 view.onpointerdown=e=>{
  if(state!=='drive'||drag||e.button!==0)return;
@@ -4441,7 +4453,7 @@ function hud(){
  const near=ride?null:nearby();
  $('swap').textContent=(mobile||(!ride&&!near)?'':'[F] ')+(ride?'EXIT':near?'ENTER '+near.name.toUpperCase():'FIND RIDE');
  $('action').textContent=ride?'HANDBRAKE':'RUN';
- $('orbit').hidden=false;cameraButton();
+ cameraButton();
  $('pedals').hidden=!ride;
  stick.classList.toggle('drive',!!ride);
  $('action').classList.toggle('foot',!ride);
@@ -4585,6 +4597,6 @@ async function launch(check=false){
  gameScene.dispose();bEngine.dispose();
  }
 }
-launch().then(()=>requestAnimationFrame(frame)).catch(failed);
+launch().then(()=>{requestAnimationFrame(frame);engine()}).catch(failed);
 </script>
 </body></html>
