@@ -301,7 +301,7 @@
         b,
       );
     }
-    const engine = new B.Engine($("c"), true, { preserveDrawingBuffer: true }),
+    const engine = new B.Engine($("c"), true, { preserveDrawingBuffer: false }),
       s = new B.Scene(engine),
       cam = new B.FreeCamera("eye", new V(0, 2, -4), s);
     cam.minZ = 0.045;
@@ -986,15 +986,29 @@ baseColor.rgb*=vColor.b;`,
     };
     onresize = () => engine.resize();
     // Interpolate the same two triangles used by grid(), including at tile seams.
-    function ground(px, pz) {
-      const cell = 54 / 144;
-      const a = floor(px / cell) * cell, b = floor(pz / cell) * cell;
-      const u = (px - a) / cell, v = (pz - b) / cell;
-      const right = height(a + cell, b), far = height(a, b + cell);
-      return u + v <= 1
-        ? height(a, b) * (1 - u - v) + right * u + far * v
-        : height(a + cell, b + cell) * (u + v - 1) + right * (1 - v) + far * (1 - u);
+    // Cache shared mesh vertices. Physics, boots and camera sample these repeatedly.
+    const cell = 54 / 144, columns = 4*144+1;
+    const heights = new Float64Array(columns*(8*144+1)).fill(NaN);
+    function vertexHeight(ix,iz) {
+      const key = (iz+144)*columns + ix+288;
+      if (ix < -288 || ix > 288 || iz < -144 || iz > 1008)
+        return height(ix*cell,iz*cell);
+      if (Number.isNaN(heights[key])) heights[key] = height(ix*cell,iz*cell);
+      return heights[key];
     }
+    function ground(px, pz) {
+      const a = floor(px/cell), b = floor(pz/cell);
+      const u = (px-a*cell)/cell, v = (pz-b*cell)/cell;
+      const right = vertexHeight(a+1,b), far = vertexHeight(a,b+1);
+      return u+v <= 1
+        ? vertexHeight(a,b)*(1-u-v) + right*u + far*v
+        : vertexHeight(a+1,b+1)*(u+v-1) + right*(1-v) + far*(1-u);
+    }
+    function setLabel(id,text) {
+      const label = $(id);
+      if (label.textContent !== text) label.textContent = text;
+    }
+    let lastBand = NaN;
     const gait = {};
     function resetMotion() {
       y = ground(x,z);
@@ -1149,8 +1163,13 @@ baseColor.rgb*=vColor.b;`,
         brace = play && (keys.Space || held.has("brace")),
         warn = "";
       elapsed += dt;
-      for (let [m, cz, cast] of clusters)
-        m.setEnabled(abs(z - cz) < (cast ? 82 : 33));
+      // Chunk centres and visibility distances are integral. Only update at crossings.
+      const band = floor(z);
+      if (band !== lastBand) {
+        for (const [mesh, centre, rock] of clusters)
+          mesh.setEnabled(abs(band-centre) <= (rock ? 82 : 33));
+        lastBand = band;
+      }
       water.material.bumpTexture.uOffset += dt * 0.012;
       flags.forEach((m, i) => {
         m.rotation.y = 0.28 * sin(elapsed * 3 + i);
@@ -1171,7 +1190,7 @@ baseColor.rgb*=vColor.b;`,
         for (let i=0;i<count;i++) {
           warn = advance(dt/count,f,r,jog,brace);
           if (warn.startsWith("Slipped")) {
-            $("msg").innerText = warn;
+            setLabel("msg",warn);
             notice = 3;
             warn = "";
             break;
@@ -1191,15 +1210,15 @@ baseColor.rgb*=vColor.b;`,
         }
         notice -= dt;
         if (notice <= 0 || warn) {
-          $("msg").innerText = warn;
+          setLabel("msg",warn);
           notice = 0;
         }
         $("energy").style.width = stamina * 100 + "%";
         $("balance").style.width = steady * 100 + "%";
         $("balance").style.background = steady < 0.55 ? "#ff9146" : "white";
-        $("stats").innerText =
-          "Marker " + stage + " / 14    ·    " + Math.round(y + 1842) + " m";
-        $("loc").textContent = "North basin  /  " + Math.round(y + 1842) + " m";
+        setLabel("stats",
+          "Marker " + stage + " / 14    ·    " + Math.round(y + 1842) + " m");
+        setLabel("loc", "North basin  /  " + Math.round(y + 1842) + " m");
       }
       poseHiker();
       let forward = new V(sin(yaw), 0, cos(yaw)),
@@ -1212,7 +1231,7 @@ baseColor.rgb*=vColor.b;`,
         eye.y = max(
           eye.y,
           aim.y +
-            (height(mix(aim.x, eye.x, a), mix(aim.z, eye.z, a)) + 0.4 - aim.y) /
+            (ground(mix(aim.x, eye.x, a), mix(aim.z, eye.z, a)) + 0.4 - aim.y) /
               a,
         );
       }
@@ -1224,7 +1243,7 @@ baseColor.rgb*=vColor.b;`,
       if (play) {
         let d = marks[stage],
           tx = path(d) - 1.22,
-          t = new V(tx, height(tx, d) + 2.3, d),
+          t = new V(tx, ground(tx, d) + 2.3, d),
           u = V.Project(
             t,
             B.Matrix.Identity(),
@@ -1240,11 +1259,11 @@ baseColor.rgb*=vColor.b;`,
         $("target").style.top =
           (back ? innerHeight * 0.45 : clamp(u.y, 115, innerHeight * 0.77)) +
           "px";
-        $("target").innerText =
+        setLabel("target",
           (back && sin(a) < 0 ? "◀  " : "") +
           Math.round(hypot(path(d) - x, d - z)) +
           " m" +
-          (back && sin(a) > 0 ? "  ▶" : "");
+          (back && sin(a) > 0 ? "  ▶" : ""));
       }
     }
     tick(0);
