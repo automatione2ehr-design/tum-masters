@@ -31,15 +31,10 @@ header{align-items:flex-start}
 #map{position:static;width:clamp(100px,17vmin,155px);height:auto;border:2px solid #ffffff55;border-radius:50%;background:#19162ce6}
 footer{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:4%;right:4%}
 #speed{font-size:30px;font-style:italic}
-#touch{display:none}
-#touch button{width:clamp(56px,14vmin,85px);height:clamp(58px,15vmin,88px);font-size:26px;padding:0;background:#171329af;border:2px solid #fff8;border-radius:22px}
-#touch #gas{background:#ffd563de;color:#211830}
-#touch #brake{font-size:12px}
 #toast{position:absolute;top:32%;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;background:#1d1732da;padding:9px 16px;border-radius:30px;color:#ffda72}
 #car{inset:auto auto 8% 50%;height:auto;width:min(43vh,54vw);transform:translateX(-50%);filter:drop-shadow(0 7px 5px #15112199);pointer-events:none}
 body.home #car{display:none;left:66%;width:min(56vh,43vw);bottom:10%}
 @media(pointer:coarse),(max-width:760px){
-#touch{display:flex}#desktop{display:contents}
 #map{position:absolute;top:82px;left:max(14px,env(safe-area-inset-left));width:clamp(83px,20vmin,125px)}
 #dash{position:absolute;top:84px;right:16px;padding:4px 10px}#speed{font-size:21px}
 #play button{padding:11px}#car{bottom:19%}
@@ -48,7 +43,7 @@ body.home #car{display:none;left:66%;width:min(56vh,43vw);bottom:10%}
 #menu{align-items:flex-start;padding: max(6vh,env(safe-area-inset-top)) 6vw;background:linear-gradient(#19142ade,transparent 46%,transparent 65%,#170e2afa 90%)}
 h1{font-size:17vw}body.home #car{left:50%;width:65vw;bottom:30%}
 #brief{position:fixed;bottom:max(4%,env(safe-area-inset-bottom));left:6%;right:6%}
-#actions button{flex:1;padding:14px 8px}#help{display:none}#touch button{width:19vw}#car{bottom:25%;width:60vw}
+#actions button{flex:1;padding:14px 8px}#help{display:none}#car{bottom:25%;width:60vw}
 }
 @media(max-height:500px){#openCity{margin-top:7px!important}#help{display:none}h1{font-size:14vh}p{margin:4px 0 10px}#car{bottom:9%}#toast{top:22%}}
 
@@ -63,15 +58,13 @@ body:not(.home) #car{display:none}
 #view{cursor:grab}
 @media(pointer:coarse),(max-width:760px){
 #tools{top:142px}#map{top:106px}
-#touch button{max-width:19vw}
 }
 @media(max-height:500px){
 #tools{top:110px}#tools button{min-height:35px;padding:7px}
 #dash{top:60px}#toast{top:14px}
 }
 @media(max-width:420px){#brief p{font-size:12px}#toast{top:34%}#actions button{font-size:12px}}
-#action{position:absolute;bottom:calc(max(18px,env(safe-area-inset-bottom)) + clamp(58px,15vmin,88px) + 10px);right:4%;color:#ffd575;font-size:12px;background:#19162cdc}
-@media(pointer:fine) and (min-width:761px){#desktop{align-items:flex-end}#action{bottom:105px}}
+@media(pointer:fine) and (min-width:761px){#desktop{align-items:flex-end}}
 #map{pointer-events:auto;cursor:pointer}
 #cityMap{position:fixed;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;background:#0f1426f7;padding:3vmin;gap:3vmin}
 #atlas{cursor:pointer;position:static;width:min(60vw,118vh);height:auto;border-radius:16px}
@@ -86,9 +79,9 @@ body:not(.home) #car{display:none}
 body{background:#141c22;color:#fffaf1;font-family:system-ui,sans-serif}
 #play:before,#menu:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 47%,transparent 53%,#14142130 100%),linear-gradient(#08111d42,transparent 18%,transparent 76%,#07112156);z-index:-1}
 #play,#menu{isolation:isolate}
-button,.panel,#action,#touch button,#toast{background:#0b161dd6;border:1px solid #fff3;border-radius:8px;box-shadow:0 3px 12px #13111529;font-family:inherit}
+button,.panel,#toast{background:#0b161dd6;border:1px solid #fff3;border-radius:8px;box-shadow:0 3px 12px #13111529;font-family:inherit}
 button:active,button.held{background:#bc5d31!important;color:white}
-.primary,#touch #gas{background:#ffbd69;color:#171d21;box-shadow:none}
+.primary{background:#ffbd69;color:#171d21;box-shadow:none}
 #play .panel{line-height:1.36;font-size:12px}
 header .panel{display:flex;flex-direction:column;padding:9px 14px;border-left:3px solid #ffb968}
 #time{font-size:9px;letter-spacing:.22em;color:#ffbf6b}
@@ -98,15 +91,13 @@ header .panel{display:flex;flex-direction:column;padding:9px 14px;border-left:3p
 #dash:after{content:"";position:absolute;bottom:0;left:0;background:linear-gradient(90deg,#ffce78,#ff773e);height:3px;width:var(--pace,0%)}
 #speed{font-size:37px;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
 #map{background:#162027ea;border:3px solid #fff9;box-shadow:0 0 0 4px #09131899,0 6px 22px #1116}
-#swap,#action,small,#toast{color:#ffc27b}
-#touch button{border-radius:30%;border-color:#ffffff78;background:#0b161db3}
-#tools button,#action{letter-spacing:.09em;font-size:11px}
+#swap,small,#toast{color:#ffc27b}
+#tools button{letter-spacing:.09em;font-size:11px}
 #menu{background:linear-gradient(90deg,#07141af7,#0b161dac 38%,#141c2240)}
 h1{color:#fff8eb;text-shadow:0 .035em #1b151e;letter-spacing:-.07em}
 h1 em{color:#ffac58}
 #cityMap{background:#08121af7}
 #brief p,#help{color:#eee7db}
-#quality{font-size:12px;padding:9px}
 #startup{background:linear-gradient(#12192440,#0a0e16c9),url('/clearbay.webp') center 44%/cover;color:white}
 #startup strong{font:italic 1000 clamp(38px,10vmin,122px)/.96 Arial;letter-spacing:-.08em;margin:.25em 0}
 #startup i{color:#ffb35d}
@@ -119,50 +110,31 @@ h1 em{color:#ffac58}
 #tools{top:calc(max(14px,env(safe-area-inset-top)) + 102px)}
 #map{top:calc(max(14px,env(safe-area-inset-top)) + 92px)}
 #speed{font-size:23px}
-#touch{left:max(4%,env(safe-area-inset-left));right:max(4%,env(safe-area-inset-right))}
-#action{right:max(4%,env(safe-area-inset-right))}
 #toast{white-space:normal;width:max-content;top:27%}
 }
 @media(max-height:500px){
 #tools{display:flex;top:calc(max(12px,env(safe-area-inset-top)) + 99px)}
 #map{width:74px}#toast{top:6%;max-width:40vw}
 }
-@media(max-width:520px){#toast{top:31%;font-size:11px}#quality{font-size:11px}#menu{background:linear-gradient(#08121ae3,transparent 50%,#08121af7)}}
+@media(max-width:520px){#toast{top:31%;font-size:11px}#menu{background:linear-gradient(#08121ae3,transparent 50%,#08121af7)}}
 @media(prefers-reduced-motion:reduce){#startup span:after{animation:none}}
 </style>
 <style>
-#stick{position:relative;width:clamp(122px,32vmin,168px);aspect-ratio:1;border-radius:50%;border:2px solid #ffffff85;background:radial-gradient(circle,#ffffff20 0 25%,transparent 26% 47%,#ffffff38 48% 49%,transparent 50%),#08131d82;pointer-events:auto;touch-action:none;box-shadow:0 4px 20px #0003;display:flex;align-items:center;justify-content:space-between;padding:0 10px;color:#fffb}
-#stick.drive{width:clamp(140px,36vmin,202px);height:clamp(65px,16vmin,86px);border-radius:50px;background:linear-gradient(90deg,#ffffff20,transparent 45% 55%,#ffffff20),#07121db5}
-#thumb{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:38%;aspect-ratio:1;border-radius:50%;background:#f8e7cfeb;border:3px solid #fff9;box-shadow:0 3px 12px #0006}
-.drive #thumb{height:74%}
-#stick.active #thumb{background:#ffb55d}
-#stick>*{pointer-events:none}
-#touch{align-items:flex-end}
-#touch #gas,#touch #brake{width:clamp(54px,16vmin,86px);height:clamp(74px,20vmin,106px);font-size:12px;line-height:1.4;touch-action:none}
-#touch #gas{font-weight:900;font-size:15px}
-#action{min-height:44px}
 #tools button{min-height:42px}
 #view:active{cursor:grabbing}
 #help{max-width:405px;line-height:1.65}
 #copy{font-size:14px;max-width:375px}
-#padHelp{display:none}
-@media(pointer:coarse),(max-width:760px){
-#padHelp{display:block}#pcHelp,#help{display:none}
-#action{bottom:calc(max(18px,env(safe-area-inset-bottom)) + clamp(74px,20vmin,106px) + 9px)}
-#action.foot{bottom:max(18px,env(safe-area-inset-bottom));width:74px;height:74px;border-radius:50%}
-#touch{pointer-events:none}#touch .group{pointer-events:none}#touch .group button{pointer-events:auto}
+@media(max-width:760px){
 #toast{pointer-events:none}
 }
 @media(max-height:480px) and (orientation:landscape){
 #tools{top:calc(max(12px,env(safe-area-inset-top)) + 55px);right:calc(max(14px,env(safe-area-inset-right)) + 110px)}
 #tools button{padding:8px;min-height:38px}
-#stick:not(.drive){width:clamp(94px,31vh,122px)}
 #map{top:calc(max(14px,env(safe-area-inset-top)) + 85px);width:64px}
 #toast{top:34%;max-width:45vw}
 #menu>div{max-height:95dvh;overflow:auto;touch-action:pan-y}
 #copy{font-size:12px;max-width:330px}
 }
-@media(max-width:360px){#stick.drive{width:124px}#tools button{font-size:10px}}
 </style><style>
 #taste{position:absolute;bottom:max(7%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#ffce84;color:#181e21;max-width:46vw;font-size:12px}
 #taste:active{transform:translateX(-50%) scale(.96)}
@@ -179,33 +151,24 @@ h1 em{color:#ffac58}
 <div id="play" hidden>
 <header><div class="panel"><small id="time"></small><div id="goal"></div><div id="nav"></div></div>
 <div class="group"><button id="sound" aria-label="Game sound" aria-pressed="true">♫</button><button id="pause" aria-label="Pause">❚❚</button></div></header>
-<div id="tools"><button id="swap">EXIT</button><button id="cabin" hidden aria-pressed="false">CABIN</button></div><button id="taste" hidden></button><button data-key="space" id="action">RUN</button><div id="toast" hidden></div>
+<div id="tools"><button id="swap">EXIT</button><button id="cabin" hidden aria-pressed="false">CABIN</button></div><button id="taste" hidden></button><div id="toast" hidden></div>
 <footer id="desktop"><canvas aria-label="Open Mumbai map" id="map" width="300" height="300"></canvas><div class="panel" id="dash"><span id="speed">0</span> <small>km/h</small></div></footer>
-<footer id="touch"><div id="stick" aria-label="Move or steer"><span>◀</span><div id="thumb"></div><span>▶</span></div><div class="group" id="pedals"><button data-key="s" id="brake">BRAKE<br>REV</button><button data-key="w" id="gas">GAS</button></div></footer>
+
 </div>
 <output id="perf" hidden style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#08151ce6;color:#ffe6ad;padding:8px 14px;border-radius:6px;pointer-events:none;font:12px monospace;white-space:nowrap"></output>
-<div id="menu" hidden><div><small id="kicker">MUMBAI &nbsp; / &nbsp; FREE ROAM</small>
+<div id="menu" hidden><div><small id="kicker">PC ULTRA &nbsp; / &nbsp; FREE ROAM</small>
 <h1>MUMBAI<br><em>MAJNU</em></h1>
 <div id="brief"><small id="tag">Majnu &nbsp; • &nbsp; Mumbai</small>
-<p id="copy"><span id="pcHelp">WASD or arrows to move and drive · Shift to run<br>Drag or use J / L to look · C to centre · V for cabin · Q rear view · Wheel zoom · P mouse look · H performance · Alt + Enter fullscreen<br>Gamepad · Left stick move · Right stick look · RT gas · LT brake · A run / handbrake · Y vehicle · X camera · Start pause</span><span id="padHelp">Push the stick to walk, all the way to run. Drag the scene to look around. In a vehicle, slide to steer and hold Brake to reverse. Tap the speed to reset.</span></p>
-<div id="actions"><button class="primary" id="start">RESUME ▶</button><button id="quality">Graphics</button></div>
+<p id="copy"><span id="pcHelp">WASD or arrows to move and drive · Shift to run<br>Drag or use J / L to look · C to centre · V for cabin · Q rear view · Wheel zoom · P mouse look · H performance · Alt + Enter fullscreen<br>Gamepad · Left stick move · Right stick look · RT gas · LT brake · A run / handbrake · Y vehicle · X camera · Start pause</span></p>
+<div id="actions"><button class="primary" id="start">RESUME ▶</button></div>
 <button id="openCity" style="margin-top:14px;padding:9px 12px;font-size:11px">CITY MAP</button> <button id="recover" style="font-size:11px;padding:9px 12px">RESET</button> <a href="/" style="color:#fff3dd;font-size:12px;padding:12px">All games</a> <a style="color:#fff3dd;font-size:12px" href="/mumbaimajnu/babylon/CREDITS.txt" target="_blank" rel="noopener">Credits</a><div id="help">F / Enter / E enter or exit · G try food · Space run / handbrake · M map<br>R reset · Esc pause / resume</div></div></div></div>
 <div id="cityMap" hidden><canvas id="atlas" width="860" height="600"></canvas><section><small>MUMBAI • CITY MAP</small><p id="directions"></p><div id="places"></div><button class="primary" id="closeMap">BACK</button></section></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), ctx=$('view').getContext('2d'), map=$('map').getContext('2d');
 const {sin,cos,abs,min,max,round,PI,hypot}=Math, clamp=(x,a,b)=>min(b,max(a,x));
-const mobile=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
 const still=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-const modes=mobile?['Auto','Cinema','Smooth']:['Auto','Cinema','Smooth','Ultra'];
-let quality=mobile?0:3,lastHUD=-100;
-try{const saved=localStorage.getItem('mumbai-quality');if(saved!==null)quality=clamp(parseInt(saved)||0,0,modes.length-1)}catch{}
-function showQuality(){$('quality').textContent='Graphics · '+modes[quality]}
-showQuality();
-$('quality').onclick=()=>{
- quality=(quality+1)%modes.length;showQuality();dirty=true;
- try{localStorage.setItem('mumbai-quality',quality)}catch{}
-};
+let lastHUD=-100;
 // One simulation minute per second. The clock stops with Havok when paused.
 // Coastal monsoon model. Weather evolves from heat, incoming moist air and
 // cloud water. A session seed changes the strength and spacing of offshore fronts.
@@ -642,7 +605,7 @@ function tileTexture(B,scene,file){
  const img=library[file];
  const t=new B.DynamicTexture(file,{width:img.width,height:img.height},scene,true,B.Texture.TRILINEAR_SAMPLINGMODE);
  t.gammaSpace=false;t.wrapU=t.wrapV=B.Texture.WRAP_ADDRESSMODE;
- t.anisotropicFilteringLevel=mobile?2:8;
+ t.anisotropicFilteringLevel=16;
  t.getContext().drawImage(img,0,0);t.update(false,false);
  return t;
 }
@@ -987,7 +950,7 @@ function garage(B,scene,shadows,plate,mirror){
  const env=new B.DynamicTexture('Babylon sky',1024,scene,true,B.Texture.TRILINEAR_SAMPLINGMODE);
  env.getContext().drawImage(library['sky.jpg'],0,0,1024,1024);env.update(false);
  const city=new B.DynamicTexture('Street reflections',512,scene,true,B.Texture.TRILINEAR_SAMPLINGMODE);
- city.getContext().drawImage(library['floor.png'],0,0,512,512);city.update(false);
+ city.getContext().drawImage(library['concrete_pavers_Diffuse.webp'],0,0,512,512);city.update(false);
  city.wrapU=city.wrapV=B.Texture.MIRROR_ADDRESSMODE;
  const tag=new B.DynamicTexture('Registration and bus destination',{width:512,height:192},scene,false);
  const labels=tag.getContext();
@@ -1175,7 +1138,7 @@ vec3 horizonColor(sampler2D envMap,float yaw,float v){
  function show(o,ref){
  let versions=active.get(ref);
  if(!versions){versions={};active.set(ref,versions)}
- const limit=quality===3?107:quality===1?80:quality===2?32:mobile?43:58;
+ const limit=107;
  const distant=!o.player&&hypot(o.x-x,o.z-z)>limit+(versions.far? -3:3);
  versions.far=distant;
  const slot=distant?'traffic':'detail';
@@ -1223,7 +1186,7 @@ vec3 horizonColor(sampler2D envMap,float yaw,float v){
 // Camera-local, world-aligned rain. Depth testing hides drops behind walls.
 function monsoon(B,scene){
  const mesh=new B.Mesh('Monsoon',scene),pos=[],uv=[],indices=[];
- const count=mobile?850:1750;
+ const count=1750;
  for(let i=0;i<count;i++){
  const n=i*4;
  for(let j=0;j<4;j++){
@@ -1404,11 +1367,9 @@ function evening(B,scene,env){
 function renderer(B,scene,engine,sun,ambient){
  atmosphere(0);
  const wave=buildWater(B,scene),showRain=monsoon(B,scene),lanterns=[];
- let pavement,reflecting=false;
+ let pavement;
  const maxRT=Number(engine.getCaps?.()?.maxTextureSize)||4096;
- const shadowPixels=()=>mobile?1024:quality===3?min(maxRT,4096):2048;
- const reflectionPixels=()=>mobile?384:quality===3?1280:768;
- let mirrorSize=reflectionPixels(),shadowSize=shadowPixels();
+ const mirrorSize=1280,shadowSize=min(maxRT,4096);
  const mirror=new B.MirrorTexture('Rain sheen',{width:mirrorSize,height:mirrorSize},scene,true);
  mirror.mirrorPlane=new B.Plane(0,-1,0,0);
  mirror.clearColor=new B.Color4(.24,.46,.64,1);mirror.level=.58;
@@ -1417,7 +1378,7 @@ function renderer(B,scene,engine,sun,ambient){
  const white=surface(2,2,g=>fill(g,'#fff',0,0,2,2)),colors=new Map();
  const fixed=new Map(),moving=new Map(),groves=new Map();
  const shadows=new B.ShadowGenerator(shadowSize,sun);
- shadows.usePercentageCloserFiltering=true;shadows.filteringQuality=mobile?B.ShadowGenerator.QUALITY_LOW:B.ShadowGenerator.QUALITY_MEDIUM;
+ shadows.usePercentageCloserFiltering=true;shadows.filteringQuality=B.ShadowGenerator.QUALITY_HIGH;
  shadows.bias=.00022;shadows.normalBias=.018;shadows.setDarkness(.09);
  shadows.frustumEdgeFalloff=.13;
  // Snap the light target in its own right/up basis to keep shadows stable.
@@ -1425,9 +1386,6 @@ function renderer(B,scene,engine,sun,ambient){
  beam.diffuse=new B.Color3(1,.88,.66);beam.falloffType=B.Light.FALLOFF_PHYSICAL;beam.range=34;beam.intensity=0;
  const litWindows=[];
  function lighting(){
- if(shadowSize!==shadowPixels())shadows.mapSize=shadowSize=shadowPixels();
- if(mirrorSize!==reflectionPixels()){mirrorSize=reflectionPixels();mirror.resize({width:mirrorSize,height:mirrorSize})}
- shadows.filteringQuality=mobile?B.ShadowGenerator.QUALITY_LOW:quality===3?B.ShadowGenerator.QUALITY_HIGH:B.ShadowGenerator.QUALITY_MEDIUM;
  const {day,warm,cloud,rain,wet,sx,sy,sz}=air,night=1-day,clear=1-cloud;
  sun.direction.set(-sx,-sy,-sz);sun.direction.normalize();
  sun.intensity=.14*night+day*(1.27-.98*cloud-.29*warm);
@@ -1536,13 +1494,13 @@ function renderer(B,scene,engine,sun,ambient){
  windZones.push({mesh:b.mesh,pos:b.pos,rest,weight,left,right,front,back,last:-1});
  }
  function seaBreeze(){
- const radius=quality===2?30:mobile?48:80;
+ const radius=80;
  const u=air.drift*1.82+.42*sin(clock*.53),strength=(.69+.31*sin(clock*.83))*(.77+.81*air.wind);
  const A=sin(u)*strength,B=cos(u)*strength;
  for(const zone of windZones){
  if(x<zone.left-radius||x>zone.right+radius||z<zone.front-radius||z>zone.back+radius)continue;
  const {pos,rest,weight}=zone;
- if(clock>=zone.last&&clock-zone.last<1/(quality===2?12:mobile?19:28))continue;
+ if(clock>=zone.last&&clock-zone.last<1/(28))continue;
  zone.last=clock;
  for(let j=0,k=0;j<pos.length;j+=3,k+=2){
  pos[j]=rest[j]+weight[k]*A+weight[k+1]*B;
@@ -1551,74 +1509,26 @@ function renderer(B,scene,engine,sun,ambient){
  zone.mesh.updateVerticesData('position',pos,false);
  }
  }
- const asphalt=library['road.webp'],paving=library['floor.png'],grassTile=library['grass.jpg'],sand=library['sand.jpg'];
- const normalFile=new Map([[library['floor.png'],'floorn.png'],[library['grass.jpg'],'grassn.png']]);
- const terrain=new Map([[asphalt,.32],[paving,.64],[sand,.27],[grassTile,.39]]);
- const masonry=new Set();
- const finish=new Map([[asphalt,.64],[paving,.79],[sand,.89],[grassTile,.94]]);
+ const terrain=new Map(surfaceSets.map(id=>[library[id+'_Diffuse.webp'],id]));
+ const [asphalt,paving,grassTile,sand]=terrain.keys();
  const film=new B.ImageProcessingConfiguration();
  film.toneMappingEnabled=true;film.toneMappingType=B.ImageProcessingConfiguration.TONEMAPPING_ACES;
  film.exposure=1.16;film.contrast=1.035;
  function cityMaterial(img,albedo){
- const ground=terrain.has(img),size=512;
- const mat=new B.PBRMaterial(ground?'Ground surface':'Mumbai street frontage',scene);
+ const id=terrain.get(img),mat=new B.PBRMaterial(id,scene);
  mat.imageProcessingConfiguration=film;
  mat.albedoTexture=albedo;mat.metallic=0;mat.roughness=1;
  mat.backFaceCulling=false;mat.twoSidedLighting=true;
- mat.directIntensity=1.18;mat.specularIntensity=ground?.65:.44;
- const wrap=ground?B.Texture.MIRROR_ADDRESSMODE:B.Texture.CLAMP_ADDRESSMODE;
- albedo.wrapU=albedo.wrapV=wrap;albedo.anisotropicFilteringLevel=mobile?4:16;
- function mapTexture(name){
- const t=new B.DynamicTexture(name,size,scene,true,B.Texture.TRILINEAR_SAMPLINGMODE);
- t.gammaSpace=false;t.wrapU=t.wrapV=wrap;t.anisotropicFilteringLevel=mobile?2:8;
- return t;
- }
- const packed=mapTexture('Occlusion and roughness'),g=packed.getContext();
- g.drawImage(img,0,0,size,size);
- const pixels=g.getImageData(0,0,size,size),data=pixels.data;
- const grey=new Uint8Array(size*size);
- for(let i=0;i<grey.length;i++)grey[i]=(data[i*4]+data[i*4+1]*2+data[i*4+2])/4;
- const source=normalFile.get(img);
- const normal=ground&&library[source]?tileTexture(B,scene,source):ground?mapTexture('Surface relief'):null;
- const relief=ground?g.createImageData(size,size):null;
- const windows=ground?null:g.createImageData(size,size);
- const depth=terrain.get(img),rough=finish.get(img);
- for(let y=0;y<size;y++)for(let x=0;x<size;x++){
- const j=size*y+x,i=4*j;
- const left=grey[j-(x>0)],right=grey[j+(x<size-1)];
- const up=grey[j-(y>0?size:0)],down=grey[j+(y<size-1?size:0)];
- const cavity=clamp(((left+right+up+down)*.25-grey[j])/64,0,1);
- // Cool, dark panes reflect more strongly than surrounding plaster.
- const glass=ground?0:clamp((data[i+2]-data[i]+4)/32,0,1)*clamp((178-grey[j])/88,0,1);
- if(windows){
- const on=sin(Math.floor(x/44)*32.14+Math.floor(y/51)*17.23)>.19;
- const light=on?255*glass*glass:0;
- windows.data[i]=windows.data[i+1]=windows.data[i+2]=light;windows.data[i+3]=255;
- }
- data[i]=255*(1-.42*cavity);
- data[i+1]=255*(ground?clamp(rough+(grey[j]-110)*.0017+cavity*.14,.39,.98):.87-.52*glass);
- data[i+2]=0;data[i+3]=255;
- if(ground){
- const n=relief.data;
- n[i]=128+depth*(left-right);n[i+1]=128+depth*(up-down);n[i+2]=255;n[i+3]=255;
- }
- }
- if(windows){
- const glow=mapTexture('Occupied windows');
- glow.getContext().putImageData(windows,0,0);glow.update(false,false);
- mat.emissiveTexture=glow;litWindows.push(mat);
- }
- g.putImageData(pixels,0,0);packed.update(false,false);
- mat.metallicTexture=packed;mat.useRoughnessFromMetallicTextureAlpha=false;
- mat.useRoughnessFromMetallicTextureGreen=true;mat.useMetallnessFromMetallicTextureBlue=true;
- mat.useAmbientOcclusionFromMetallicTextureRed=true;mat.ambientTextureImpactOnAnalyticalLights=.86;
- if(ground){
- if(library[source]){
- albedo.wrapU=albedo.wrapV=packed.wrapU=packed.wrapV=B.Texture.WRAP_ADDRESSMODE;
- normal.level=img===paving?.65:.36;
- }else{normal.getContext().putImageData(relief,0,0);normal.update(false,false)}
- mat.bumpTexture=normal;
- }
+ mat.directIntensity=1.18;mat.specularIntensity=.65;
+ mat.bumpTexture=tileTexture(B,scene,id+'_nor_gl.webp');
+ mat.bumpTexture.level=img===asphalt?.45:.7;
+ mat.invertNormalMapX=true;mat.invertNormalMapY=true;
+ mat.metallicTexture=tileTexture(B,scene,id+'_arm.webp');
+ mat.useRoughnessFromMetallicTextureAlpha=false;
+ mat.useRoughnessFromMetallicTextureGreen=true;
+ mat.useMetallnessFromMetallicTextureBlue=true;
+ mat.useAmbientOcclusionFromMetallicTextureRed=true;
+ mat.ambientTextureImpactOnAnalyticalLights=.86;
  return mat;
  }
  // Sunless strips at ground contacts, included in opaque geometry.
@@ -1811,12 +1721,12 @@ function renderer(B,scene,engine,sun,ambient){
  if(wind>=0)windZones.splice(wind,1);
  mesh.dispose(false,false);
  }
- function viewLimit(){return quality===3?660:quality===2?335:quality===1?540:425}
+ function viewLimit(){return 660}
  let streamX=Infinity,streamZ=Infinity,streamYaw=Infinity,streamFov=0,streamRange=0;
  let nextPrefetch=0;
  function stream(){
  const far=viewLimit(),fov=mid/F,edge=Math.sqrt(1+fov*fov);
- const nearLimit=quality===3?200:quality===1?158:quality===2?79:mobile?94:119;
+ const nearLimit=200;
  const changed=abs(cx-streamX)+abs(cz-streamZ)>3||abs(cam-streamYaw)>.025||abs(streamFov-fov)>.018||far!==streamRange;
  if(!changed&&clock<nextPrefetch&&nextPrefetch-clock<1)return;
  streamX=cx;streamZ=cz;streamYaw=cam;streamRange=far;streamFov=fov;
@@ -1829,7 +1739,7 @@ function renderer(B,scene,engine,sun,ambient){
  const radius=hypot(w,l);
  // Use the same forward clipping plane as the camera, including wide screens.
  const visible=ahead+radius>=-18&&ahead-radius<=far+18&&abs(across)<=ahead*fov+(radius+18)*edge;
- const keep=far+(mobile?50:100);
+ const keep=far+100;
  const detailed=d<nearLimit+(cell.detailed?27:0);
  if(cell.meshes){
  if(!visible&&d>keep+70){
@@ -1846,7 +1756,7 @@ function renderer(B,scene,engine,sun,ambient){
  }
  // Preload outside the view as we turn or walk. Never block entry into a district.
  if(!loadedNow&&next&&(clock>=nextPrefetch||nextPrefetch-clock>=1)){
- loadCell(next);nextPrefetch=clock+(mobile?.14:.09);
+ loadCell(next);nextPrefetch=clock+.09;
  }else if(!next)nextPrefetch=clock+.45;
  }
  // Shared opaque, mipmapped street fixtures.
@@ -2183,17 +2093,13 @@ function renderer(B,scene,engine,sun,ambient){
  if(o.type==='tree'||o.type==='palm'){
  district(o.x,o.z,()=>tree(o));continue;
  }
- if(o.type==='bench'){place('seat',o.x,o.z,2,1.07,.83,o.x<0?PI/2:o.x<255?-.48:2.8);continue}
  if(['court','tower','eros'].includes(o.type)){
  const m=monuments.find(q=>q.type===o.type);
  const name=o.type==='court'?'clocktower':o.type==='tower'?'sky2':'store';
  district(o.x,o.z,()=>place(name,o.x,o.z,2*m.w,m.h,2*m.l,PI));continue;
  }
- if(o.type==='cricket')place('seat',o.x,o.z,2,1.07,.83);
  if(o.type==='lamp'){
- const s=closest(o.x,o.z).x>o.x?1:-1;
- district(o.x,o.z,()=>place('lamp',o.x+s*.82,o.z,2.15,7.06,.44,s<0?PI:0));
- lanterns.push([o.x+s*1.6,o.z]);
+ lanterns.push([o.x,o.z]);
  }
  if(o.type==='sign'){
  block(point,'#463f37',0,0,0,.12,3.4,.12);
@@ -2233,7 +2139,7 @@ function renderer(B,scene,engine,sun,ambient){
  for(const i of offset?[-offset,offset]:[0]){
  glow(o.x+c*i+s*end*dir,o.z-s*i+c*end*dir,y,front||brake?.75:.44,front||brake?.42:.24,tint);
  }
- if(quality===2)return;
+
  for(const sign of [1,-1]){
  if(sign<0&&!brake)continue;
  const reach=sign>0?5:1.55,L=chassis(o)[2]*.5;
@@ -2332,7 +2238,7 @@ function renderer(B,scene,engine,sun,ambient){
  const d=depth(X,Z);
  if(d< -6||d>112||abs((X-cx)*ca-(Z-cz)*sa)>d*mid/F+8)continue;
  const tint=(r,g,b)=>'#'+[r,g,b].map(n=>round(n*amount).toString(16).padStart(2,'0')).join('');
- glow(X,Z,6.8,2.2,1.45,tint(255,193,104));
+ glow(X,Z,5.94,2.2,1.45,tint(255,193,104));
  if(d>57)continue;
  const pt=(i,j)=>[X+6.5*i,Z+6.5*j,.047];
  panel(tint(137,94,47),[pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1)],0,bloom);
@@ -2348,10 +2254,10 @@ function renderer(B,scene,engine,sun,ambient){
  panel(clock-time>9?'#57524b':'#302e2c',[pt(prev,-.074),pt(prev,.074),pt(q,.074),pt(q,-.074)]);
  }
  }
- const sight=quality===3?74:quality===2?40:mobile?49:62;
+ const sight=74;
  for(let group of [traffic,parked,pedestrians])for(let o of group){
  let d=depth(o.x,o.z);
- if(d<.6||d>(o.person?sight:(quality===3?275:quality===2?165:215))||abs((o.x-cx)*ca-(o.z-cz)*sa)>d*mid/F+5)continue;
+ if(d<.6||d>(o.person?sight:(275))||abs((o.x-cx)*ca-(o.z-cz)*sa)>d*mid/F+5)continue;
  if(o.person)person(o);else {if(d<55)shade(o);fleet.show(o,o)}
  }
  if(ride&&(cockpit||boom>(ride.bike?1.35:ride.auto?1.95:2.85))){
@@ -2378,7 +2284,7 @@ function renderer(B,scene,engine,sun,ambient){
  tex=new B.DynamicTexture('Mumbai atlas',{width:img.width,height:img.height},scene,!cutout,cutout?B.Texture.BILINEAR_SAMPLINGMODE:B.Texture.TRILINEAR_SAMPLINGMODE);
  tex.getContext().drawImage(img,0,0);tex.update(false,false);
  tex.wrapU=tex.wrapV=(cutout||leaf)?B.Texture.CLAMP_ADDRESSMODE:B.Texture.WRAP_ADDRESSMODE;
- tex.anisotropicFilteringLevel=cutout?1:mobile?4:12;
+ tex.anisotropicFilteringLevel=cutout?1:16;
  }
  if(cutout){
  // Cut out the atlas before writing depth. Never cast rectangular billboard shadows.
@@ -2408,12 +2314,12 @@ function renderer(B,scene,engine,sun,ambient){
  if(img===white||leaf||img===glazing||img===bloom)mirror.renderList.push(mesh);
  if(!dynamic&&shared.has(img)){
  mesh.material=shared.get(img);mesh.receiveShadows=img!==gutter;if(img!==hardware&&img!==gutter&&img!==glazing&&img!==occupiedGlass&&!terrain.has(img))shadows.addShadowCaster(mesh);
- }else if(!dynamic&&(terrain.has(img)||masonry.has(img))){
+ }else if(!dynamic&&terrain.has(img)){
  const mat=mesh.material=cityMaterial(img,tex);
  shared.set(img,mat);
  if(img===asphalt)pavement=mat;
  mesh.receiveShadows=true;
- if(masonry.has(img))shadows.addShadowCaster(mesh);
+
  }else{
  const mat=mesh.material=new B.StandardMaterial(mesh.name,scene);
  if(!dynamic)shared.set(img,mat);
@@ -2502,20 +2408,11 @@ function renderer(B,scene,engine,sun,ambient){
  }
  }
  }
- let reflectX=Infinity,reflectZ=Infinity,reflectYaw=Infinity;
+
  world();upload(fixed);fixed.clear();pool=moving;
  return ()=>{
  stream();lighting();wave();skyPass();seaBreeze();showRain();
- const reflect=quality===3||quality===1||(!mobile&&quality===0)||(mobile&&quality===0&&air.wet>(reflecting?.09:.16));
- const moved=abs(cx-reflectX)+abs(cz-reflectZ)>.19||abs(cam-reflectYaw)>.008;
- reflectX=cx;reflectZ=cz;reflectYaw=cam;
- const cadence=quality===3||quality===1||moved?1:mobile?3:2;
- if(mirror.refreshRate!==cadence)mirror.refreshRate=cadence;
- if(reflect&&!reflecting)mirror.resetRefreshCounter();
- if(reflect!==reflecting){
- reflecting=reflect;
- pavement.reflectionTexture=reflect?mirror:null;
- }
+ if(pavement.reflectionTexture!==mirror)pavement.reflectionTexture=mirror;
  placeSun(x+sa*9,z+ca*9);
  bCamera.position.set(cx,eye,cz);bCamera.rotation.set(0,cam,0);
  const proj=B.Matrix.PerspectiveFovLH(2*Math.atan(H/(2*F)),W/H,cockpit?.083:.28,viewLimit());
@@ -2547,6 +2444,47 @@ async function loadPhysics(){
  }
  throw Error('Havok physics could not load. Check that WebAssembly and game downloads are allowed.');
 }
+// Each GLB shares its geometry and materials across the district instances.
+async function streetFurniture(B,scene){
+ if(!B.SceneLoader.IsPluginForExtensionAvailable('.glb'))
+ await script('https://cdn.jsdelivr.net/npm/babylonjs-loaders@7.54.3/babylonjs.loaders.min.js','BABYLON');
+ const shadows=scene.lights.find(light=>light instanceof B.DirectionalLight).getShadowGenerator();
+ async function install(file,types,height){
+ const {meshes}=await B.SceneLoader.ImportMeshAsync('',libraryRoot,file+'.glb',scene);
+ const root=meshes[0],bounds=root.getHierarchyBoundingVectors(true);
+ root.scaling.scaleInPlace(height/(bounds.max.y-bounds.min.y));
+ const parts=meshes.filter(m=>m.getTotalVertices()>0);
+ for(const mesh of parts){
+ mesh.receiveShadows=true;mesh.isPickable=false;
+ shadows.addShadowCaster(mesh,false);
+ }
+ const sites=props.filter(o=>types.includes(o.type));
+ const anchors=[];
+ // Avoid submitting distant street furniture to every shadow and camera pass.
+ scene.onBeforeRenderObservable.add(()=>{
+ for(const anchor of anchors){
+ const dx=anchor.position.x-x,dz=anchor.position.z-z;
+ anchor.setEnabled(dx*dx+dz*dz<220*220);
+ }
+ });
+ sites.forEach((o,index)=>{
+ const anchor=new B.TransformNode(file+index,scene);
+ anchors.push(anchor);
+ anchor.position.set(o.x,.02,o.z);
+ if(o.type==='bench')anchor.rotation.y=o.x<0?PI/2:o.x<255?-.48:2.8;
+ // Both source models have one untransformed mesh node under the glTF root.
+ if(!index){root.parent=anchor;return}
+ anchor.scaling.copyFrom(root.scaling);
+ anchor.rotationQuaternion=root.rotationQuaternion.clone();
+ if(o.type==='bench')anchor.rotate(B.Axis.Y,o.x<0?PI/2:o.x<255?-.48:2.8,B.Space.WORLD);
+ for(const mesh of parts){
+ const instance=mesh.createInstance(file+index);
+ instance.parent=anchor;instance.isPickable=false;
+ }
+ });
+ }
+ await Promise.all([install('street_lamp_01',['lamp'],7.06),install('painted_wooden_bench',['bench','cricket'],1.07)]);
+}
 // Load the single standing gull once, only when approaching the coast.
 function shoreLife(B,scene){
  let loading=false,flock=[],current;
@@ -2568,7 +2506,7 @@ function shoreLife(B,scene){
  flock=[pivot,pivot.clone('Gull 2'),pivot.clone('Gull 3')];
  }
  scene.onBeforeRenderObservable.add(()=>{
- const b=quality===3&&beaches.find(b=>b.west?abs(x-b.x)<112&&z>b.z-55&&z<b.z+b.length+55:abs(z-b.z)<112&&x>b.x-55&&x<b.x+b.length+55);
+ const b=beaches.find(b=>b.west?abs(x-b.x)<112&&z>b.z-55&&z<b.z+b.length+55:abs(z-b.z)<112&&x>b.x-55&&x<b.x+b.length+55);
  if(b&&!loading)load().catch(e=>console.warn('Coastal detail unavailable',e));
  if(!flock.length)return;
  for(let i=0;i<flock.length;i++){
@@ -2587,7 +2525,7 @@ function shoreLife(B,scene){
 function boot(hk,check){
  const B=window.BABYLON,canvas=$('gpu');
  stage='Creating the 3D scene';
- bEngine=check?new B.NullEngine():new B.Engine(canvas,!mobile,{alpha:true,stencil:true,preserveDrawingBuffer:false});
+ bEngine=check?new B.NullEngine():new B.Engine(canvas,true,{alpha:true,stencil:true,preserveDrawingBuffer:false});
  const scene=gameScene=new B.Scene(bEngine);
  scene.clearColor=new B.Color4(0,0,0,0);
  bCamera=new B.FreeCamera('Chase',new B.Vector3(0,2,-5),scene);
@@ -2601,8 +2539,8 @@ function boot(hk,check){
  const sun=new B.DirectionalLight('Afternoon',new B.Vector3(1.36,-1,-1),scene);
  sun.diffuse=new B.Color3(1,.855,.69);sun.intensity=1.24;
  sun.specular=new B.Color3(1,.91,.78);
- sun.shadowFrustumSize=mobile?58:76;sun.shadowMinZ=1;sun.shadowMaxZ=190;
- stage="Building Mumbai";gpu=renderer(B,scene,bEngine,sun,ambient);if(!check&&!mobile)shoreLife(B,scene);canvas.hidden=false;dirty=true;notice(mobile?'Push the stick to walk · Drag to look':'WASD to move · Drag to look · F / Enter for vehicles');messageTime=4;
+ sun.shadowFrustumSize=76;sun.shadowMinZ=1;sun.shadowMaxZ=190;
+ stage="Building Mumbai";gpu=renderer(B,scene,bEngine,sun,ambient);canvas.hidden=false;dirty=true;notice('WASD to move · Drag to look · F / Enter for vehicles');messageTime=4;
 }
 let cockpit=false;
 function hasCabin(){return !!ride&&!ride.bus}
@@ -2610,7 +2548,7 @@ function cameraButton(){
  const button=$('cabin');
  button.hidden=!hasCabin();
  button.setAttribute('aria-pressed',String(cockpit));
- button.textContent=(mobile?'':'[V] ')+(cockpit?'CHASE':ride?.bike?'RIDER':'CABIN');
+ button.textContent='[V] '+(cockpit?'CHASE':ride?.bike?'RIDER':'CABIN');
 }
 function toggleCabin(){
  if(state!=='drive'||!hasCabin())return;
@@ -2794,40 +2732,15 @@ $('sound').onclick=()=>{
  $('sound').setAttribute('aria-pressed',String(!muted));
  engine();
 };
-const pressed=new Map(),touchKeys=new Map(),stick=$('stick'),thumb=$('thumb');
-let stickId=null,drag=null,walkBlend=0,lookUntil=0;
+const pressed=new Map();
+let drag=null,walkBlend=0,lookUntil=0;
 function syncKeys(){
- const {axis,push}=keys;keys={axis,push};
+ keys={};
  for(const k of pressed.values())keys[k]=true;
- for(const b of touchKeys.values())keys[b.dataset.key]=true;
- for(const b of document.querySelectorAll('[data-key]'))b.classList.toggle('held',!!keys[b.dataset.key]);
-}
-function centreStick(){
- stickId=null;thumb.style.transform='translate(-50%,-50%)';
- stick.classList.remove('active');delete keys.axis;delete keys.push;
 }
 function clearKeys(){
- pressed.clear();touchKeys.clear();drag=null;keys={};centreStick();syncKeys();
+ pressed.clear();drag=null;keys={};
 }
-function aimStick(e){
- if(stickId!==e.pointerId)return;
- const r=stick.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
- const X=dx/(r.width*.345),Y=ride?0:-dy/(r.height*.345);
- const length=hypot(X,Y),f=1/max(1,length);
- thumb.style.transform='translate(-50%,-50%) translate('+dx*f+'px,'+(ride?0:dy*f)+'px)';
- const amount=clamp((length-.095)/.905,0,1);
- const power=(ride?amount*(.55+.45*amount):amount)/max(.001,length);
- keys.axis=X*power;keys.push=Y*power;
-}
-stick.onpointerdown=e=>{
- if(state!=='drive'||stickId!==null||e.button!==0)return;
- e.preventDefault();stick.setPointerCapture(e.pointerId);stickId=e.pointerId;
- stick.classList.add('active');aimStick(e);
-};
-stick.onpointermove=aimStick;
-stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
- if(e.pointerId===stickId)centreStick();
-};
 function notice(t){$('toast').textContent=t;messageTime=1.8}
 function run(){
  clearKeys();state='drive';$('menu').hidden=true;$('play').hidden=false;
@@ -2870,7 +2783,7 @@ const arrow={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};
 let zoomGoal=1,zoomNow=1,buttonMask=0;
 const pad={turn:0,push:0,pan:0,gas:0,brake:0,action:false,rear:false};
 function pollController(){
- if(mobile||typeof navigator==='undefined'||!navigator.getGamepads)return;
+ if(typeof navigator==='undefined'||!navigator.getGamepads)return;
  let p;
  try{p=Array.from(navigator.getGamepads()).find(p=>p&&p.mapping==='standard')}catch{}
  const axis=i=>{const n=p?.axes[i]||0;return Math.sign(n)*clamp((abs(n)-.14)/.86,0,1)};
@@ -2894,7 +2807,7 @@ function pollController(){
  pad.rear=enabled&&value(10)>.5;
 }
 function releaseLook(){if(document.pointerLockElement===view)document.exitPointerLock?.()}
-if(!mobile){
+{
  addEventListener('wheel',e=>{
  if(state!=='drive'||cockpit||e.ctrlKey)return;
  e.preventDefault();zoomGoal=clamp(zoomGoal+clamp(e.deltaY*(e.deltaMode?.04:.001),-.15,.15),.74,1.55)
@@ -2907,13 +2820,13 @@ if(!mobile){
 function key(e,down){
  const id=e.code||e.key;
  if(!down){const rear=pressed.get(id)==='q';if(pressed.delete(id))syncKeys();if(rear&&ride&&!drag)viewAngle=0;return}
- if(!mobile&&!e.repeat&&e.altKey&&id==='Enter'){
+ if(!e.repeat&&e.altKey&&id==='Enter'){
  e.preventDefault();
  const job=document.fullscreenElement?document.exitFullscreen?.():document.documentElement.requestFullscreen?.();
  job?.catch(()=>notice('Fullscreen unavailable'));return;
  }
  if(e.ctrlKey||e.metaKey||e.altKey)return;
- if(!mobile&&id==='KeyP'&&!e.repeat&&state==='drive'){
+ if(id==='KeyP'&&!e.repeat&&state==='drive'){
  if(document.pointerLockElement===view)releaseLook();
  else if(view.requestPointerLock){drag=null;view.requestPointerLock()?.catch(()=>notice('Drag to look'))}
  return;
@@ -2937,27 +2850,13 @@ function key(e,down){
  if(state==='map'){if(k==='escape')closeMap();return}
  if(k==='escape'){if(state==='drive')menu();else if(state==='paused')run();return}
  if(state!=='drive')return;
- if(k==='h'&&!mobile){$('perf').hidden=!$('perf').hidden;statsAt=-1}
+ if(k==='h'){$('perf').hidden=!$('perf').hidden;statsAt=-1}
  if(k==='c')orbit();
  if(k==='v')toggleCabin();
  if(k==='g')taste();
  if(k==='r')reset();
 }
 addEventListener('keydown',e=>key(e,true));addEventListener('keyup',e=>key(e,false));
-for(const b of document.querySelectorAll('[data-key]')){
- b.onpointerdown=e=>{
- if(state!=='drive'||e.button!==0)return;
- e.preventDefault();b.setPointerCapture(e.pointerId);touchKeys.set(e.pointerId,b);syncKeys();
- };
- b.onpointermove=e=>{
- if(!touchKeys.has(e.pointerId)||b===$('action'))return;
- const next=document.elementFromPoint(e.clientX,e.clientY);
- if(next===$('gas')||next===$('brake')){
- if(touchKeys.get(e.pointerId)!==next){touchKeys.set(e.pointerId,next);syncKeys()}
- }
- };
- b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{if(touchKeys.delete(e.pointerId))syncKeys()};
-}
 addEventListener('visibilitychange',()=>{if(document.hidden&&state==='drive')menu()});
 addEventListener('orientationchange',clearKeys);
 addEventListener('blur',()=>{if(state==='drive')menu('paused')});
@@ -3085,7 +2984,7 @@ function physicsWorld(B,scene,hk){
  if(hit<=0){
  impactAudio(person?power*.24:power);hit=.38;
  if(player.o.person)notice(speed>=4?'Getting up…':'Regaining balance');
- else if(!person&&speed>9)notice('Tap speed to repair and reset');
+ else if(!person&&speed>9)notice('Press R to repair and reset');
  }
  }
  }
@@ -3164,7 +3063,7 @@ function physicsWorld(B,scene,hk){
  const pan=Number(!!keys.l)-Number(!!keys.j)+pad.pan;
  if(pan&&!drag){viewAngle+=pan*2.55*dt;lookUntil=clock+.65}
  else if(ride&&(keys.q||pad.rear)&&!drag){viewAngle=PI;lookUntil=0}
- else if(ride&&!drag&&clock>lookUntil&&(abs(v)>=.5||keys.w||keys.s||keys.a||keys.d||keys.axis||pad.gas||pad.turn||pad.brake))
+ else if(ride&&!drag&&clock>lookUntil&&(abs(v)>=.5||keys.w||keys.s||keys.a||keys.d||pad.gas||pad.turn||pad.brake))
  viewAngle=Math.atan2(sin(viewAngle),cos(viewAngle))*Math.exp(-8*dt);
  for(let entry of agents){
  const o=entry.o;
@@ -3248,13 +3147,13 @@ function physicsWorld(B,scene,hk){
  }
  const {body,node,mass}=player,velocity=player.lastVelocity;
  const forward=new V(sin(a),0,cos(a)),side=new V(cos(a),0,-sin(a));
- const turn=clamp((keys.axis||0)+pad.turn+Number(!!keys.d)-Number(!!keys.a),-1,1);
- const response=!turn||turn*steer<0?21:ride?(mobile?14:14-6*clamp(abs(v)/30,0,1)):18;
+ const turn=clamp(pad.turn+Number(!!keys.d)-Number(!!keys.a),-1,1);
+ const response=!turn||turn*steer<0?21:ride?(14-6*clamp(abs(v)/30,0,1)):18;
  steer=ease(steer,turn,response,dt);
  if(!ride){
- const push=(keys.push||0)+pad.push+Number(!!keys.w)-Number(!!keys.s);
+ const push=pad.push+Number(!!keys.w)-Number(!!keys.s);
  const strength=min(1,hypot(turn,push));
- const sprint=keys.shift||keys.space||pad.action?1:clamp((hypot(keys.axis||0,keys.push||0)-.73)/.27,0,1);
+ const sprint=keys.shift||keys.space||pad.action?1:0;
  runBlend=ease(runBlend,strength?sprint:0,9,dt);
  const target=strength*(2.12+runBlend*2.8);
  const heading=cam+viewAngle+Math.atan2(turn,push);
@@ -3328,14 +3227,10 @@ function hud(){
  $('time').textContent='FREE ROAM';
  const stop=foodNearby();
  $('taste').hidden=!stop;
- if(stop)$('taste').textContent=(mobile?'':'G · ')+(stop.vendor.serving>clock?'SERVING…':'TRY '+stop.name);
+ if(stop)$('taste').textContent='G · '+(stop.vendor.serving>clock?'SERVING…':'TRY '+stop.name);
  const near=ride?null:nearby();
- $('swap').textContent=(mobile||(!ride&&!near)?'':'[F] ')+(ride?'EXIT':near?'ENTER '+near.name.toUpperCase():'FIND RIDE');
- $('action').textContent=ride?'HANDBRAKE':'RUN';
+ $('swap').textContent=((!ride&&!near)?'':'[F] ')+(ride?'EXIT':near?'ENTER '+near.name.toUpperCase():'FIND RIDE');
  cameraButton();
- $('pedals').hidden=!ride;
- stick.classList.toggle('drive',!!ride);
- $('action').classList.toggle('foot',!ride);
  const heading=(round(a*180/PI)%360+360)%360;
  $('goal').textContent=ride?ride.name+' • '+heading+'°':'Majnu • On foot';
  const districtName=neighbourhood(x,z);
@@ -3413,21 +3308,23 @@ function openMap(){
  sites.forEach(([,a,b],i)=>{const [u,v]=pos(a,b),d=hypot(X-u,Y-v);if(d<best){best=d;closestPin=i}});
  if(closestPin>=0)$('places').children[closestPin].click();
  };
- $('directions').textContent='Tap a pin or pick a stop to explore on foot. Scroll for shops.';
+ $('directions').textContent='Click a pin or pick a stop to explore on foot. Scroll for shops.';
 }
 function closeMap(){cityMap.hidden=true;state=previousState;dirty=true}
 $('openCity').onclick=$('map').onclick=openMap;$('closeMap').onclick=closeMap;
 let dirty=true;
 run();changeRide();hud();
-const artNames=['grass.jpg','grassn.png','floor.png','floorn.png','sand.jpg','waterbump.png','woodAlbedo.png','road.webp','sky.jpg'];
+const surfaceSets=['asphalt_02','concrete_pavers','leafy_grass','sand_01'];
+const artNames=['waterbump.png','woodAlbedo.png','sky.jpg',
+ ...surfaceSets.flatMap(id=>['Diffuse','nor_gl','arm'].map(channel=>id+'_'+channel+'.webp'))];
 addEventListener('resize',()=>dirty=true);
 // Keep the drawing buffer stable for the whole frame, including shadow and mirror passes.
 // Frame timing must never change which part of the scene fills the screen.
 function prepareViewport(){
  const canvas=$('gpu');
  if(innerWidth>0&&innerHeight>0&&(W!==innerWidth||H!==innerHeight))resize();
- const budget=quality===3?8294400:quality===1?2800000:quality===2?820000:mobile?1150000:1850000;
- const res=min(quality===3?min(devicePixelRatio||1,3):quality===1?min(devicePixelRatio||1,2):ratio,Math.sqrt(budget/(W*H)));
+ const budget=8294400;
+ const res=min(min(devicePixelRatio||1,3),Math.sqrt(budget/(W*H)));
  const width=max(1,round(W*res)),height=max(1,round(H*res));
  if(canvas.width!==width||canvas.height!==height)bEngine.setSize(width,height);
  bEngine.setViewport(bCamera.viewport,width,height);
@@ -3449,9 +3346,9 @@ let statsAt=-1;
  try{
  stage='Rendering the city';prepareViewport();
  bEngine.beginFrame();gameScene.render(false,false);bEngine.endFrame();
- if(!mobile&&!$('perf').hidden&&(clock-statsAt>.35||clock<statsAt)){
+ if(!$('perf').hidden&&(clock-statsAt>.35||clock<statsAt)){
  statsAt=clock;
- $('perf').textContent=modes[quality]+'  •  '+$('gpu').width+' × '+$('gpu').height+'  •  '+round(bEngine.getFps())+' FPS';
+ $('perf').textContent='Ultra'+'  •  '+$('gpu').width+' × '+$('gpu').height+'  •  '+round(bEngine.getFps())+' FPS';
  }
  if(state==='drive'&&(clock<lastHUD||clock-lastHUD>=.05||dirty)){hud();lastHUD=clock}dirty=false;
  $('startup').hidden=true;
@@ -3473,7 +3370,7 @@ function failed(e){
  }
 }
 async function launch(check=false){
- if(!check&&!$('gpu').getContext('webgl2',{alpha:true,antialias:!mobile,stencil:true}))throw Error('WebGL 2 required');
+ if(!check&&!$('gpu').getContext('webgl2',{alpha:true,antialias:true,stencil:true}))throw Error('WebGL 2 required');
  const [hk]=await Promise.all([
  loadPhysics(),
  script('https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js','BABYLON').catch(()=>script('https://unpkg.com/babylonjs@7.54.3/babylon.js','BABYLON')),
@@ -3482,7 +3379,20 @@ async function launch(check=false){
  for(const file of artNames)if(!library[file])await loadLibrary(file);
  for(const file of artNames)if(!library[file])throw Error('Missing texture '+file);
  boot(hk,check);
+ stage='Installing street furniture';
+ await streetFurniture(window.BABYLON,gameScene);
+ if(!check)shoreLife(window.BABYLON,gameScene);
  gameScene.onBeforeRenderObservable.add(()=>{stage='Drawing street life';render();stage='Rendering the city'});
+ if(!check){
+ // The first render creates district meshes and compiles their PBR shaders.
+ // Keep the loading screen visible and simulation paused until they are ready.
+ stage='Preparing street materials';
+ gameScene.physicsEnabled=false;
+ prepareViewport();
+ bEngine.beginFrame();gameScene.render(false,false);bEngine.endFrame();
+ await gameScene.whenReadyAsync();
+ gameScene.physicsEnabled=true;
+ }
  if(check){
  stage='Checking scene';gameScene.render(false,false);gameScene.render(false,false);
  $('startup').textContent=Object.keys(libraryMeshes).length+' models, '+Object.keys(library).length+' textures and Havok loaded. WebGL 2 is required to play.';

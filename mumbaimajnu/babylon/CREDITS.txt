@@ -14,7 +14,6 @@ https://github.com/DanWBR/dwsim11/blob/HEAD/ui/DWSIM.Viewer3D/assets/models/kenn
 https://github.com/DanWBR/dwsim11/blob/HEAD/ui/DWSIM.Viewer3D/assets/models/kenney/nature/tree_tall.glb
 https://github.com/DanWBR/dwsim11/blob/HEAD/ui/DWSIM.Viewer3D/assets/models/kenney/nature/tree_palm.glb
 https://github.com/gingeapple182/COMP3013-/blob/HEAD/comp3013/models/kenney/stall.glb
-https://github.com/ickorwen/WTSS/blob/HEAD/models/kenney_assets/detail-bench.glb
 https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/HEAD/models/building-small-a.glb
 https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/HEAD/models/building-small-b.glb
 https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/HEAD/models/building-small-c.glb
@@ -29,7 +28,6 @@ https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_cit
 https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_city-kit-commercial_2.1/building-n.glb
 https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_city-kit-commercial_2.1/building-skyscraper-a.glb
 https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_city-kit-commercial_2.1/building-skyscraper-b.glb
-https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/HEAD/models/road-straight-lightposts.glb
 https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_city-kit-commercial_2.1/Textures/colormap.png
 https://github.com/gingeapple182/COMP3013-/blob/HEAD/comp3013/models/kenney/Textures/colormap.png
 https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/HEAD/models/Textures/colormap.png
@@ -59,10 +57,6 @@ https://github.com/jeremytoys/3moji/blob/HEAD/GLTF/house.gltf
 https://github.com/jeremytoys/3moji/blob/HEAD/GLTF/factory.gltf
 https://github.com/jeremytoys/3moji/blob/HEAD/GLTF/department_store.gltf
 https://github.com/jeremytoys/3moji/blob/HEAD/GLTF/auto_rickshaw.gltf
-
-Asphalt025B by ambientCG • CC0 1.0 • converted to WebP
-https://ambientcg.com/view?id=Asphalt025B
-https://github.com/jedbrnth-eng/sendit/blob/HEAD/assets/textures/asphalt/Asphalt025B_2K-JPG_Color.jpg
 
 Babylon.js contributors • skybox4 positive X face • CC BY 4.0
 https://github.com/BabylonJS/Assets/blob/master/skyboxes/skybox4/skybox4_px.jpg
@@ -102,11 +96,16 @@ https://github.com/BabylonJS/Assets/blob/master/README.md
 
 Original files are distributed unchanged. In the game, textures are tiled, lit and tinted, and the coastal gull is scaled and placed in the scene.
 
-https://github.com/BabylonJS/Assets/blob/master/textures/grass.jpg
-https://github.com/BabylonJS/Assets/blob/master/textures/grassn.png
-https://github.com/BabylonJS/Assets/blob/master/textures/floor.png
-https://github.com/BabylonJS/Assets/blob/master/textures/floorn.png
-https://github.com/BabylonJS/Assets/blob/master/textures/sand.jpg
 https://github.com/BabylonJS/Assets/blob/master/textures/waterbump.png
 https://github.com/BabylonJS/Assets/blob/master/meshes/seagulf.glb
 https://github.com/BabylonJS/Assets/blob/master/textures/woodAlbedo.png
+
+Poly Haven • CC0 1.0 • https://polyhaven.com/license
+2K diffuse, OpenGL normal and packed occlusion/roughness/metallic maps encoded as WebP
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/concrete_pavers
+https://polyhaven.com/a/leafy_grass
+https://polyhaven.com/a/sand_01
+glTF models with 1K materials bundled into GLB
+https://polyhaven.com/a/painted_wooden_bench
+https://polyhaven.com/a/street_lamp_01
