@@ -1,0 +1,17 @@
+Mumbai Majnu — Babylon.js library assets
+
+Babylon.js contributors • BabylonJS/Assets
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+https://github.com/BabylonJS/Assets/blob/master/README.md
+
+Original files are distributed unchanged. In the game, textures are tiled, lit and tinted, and the coastal gull is scaled and placed in the scene.
+
+https://github.com/BabylonJS/Assets/blob/master/textures/grass.jpg
+https://github.com/BabylonJS/Assets/blob/master/textures/grassn.png
+https://github.com/BabylonJS/Assets/blob/master/textures/floor.png
+https://github.com/BabylonJS/Assets/blob/master/textures/floorn.png
+https://github.com/BabylonJS/Assets/blob/master/textures/sand.jpg
+https://github.com/BabylonJS/Assets/blob/master/textures/waterbump.png
+https://github.com/BabylonJS/Assets/blob/master/meshes/seagulf.glb
+https://github.com/BabylonJS/Assets/blob/master/textures/woodAlbedo.png
