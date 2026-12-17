@@ -3,6 +3,23 @@ const $=id=>document.getElementById(id);
 const {sin,cos,abs,min,max,floor,round,exp,PI}=Math;
 const limit=(x,a,b)=>max(a,min(b,x));
 const held=new Set();
+// Each contact owns one input. Releasing it leaves other fingers and keys alone.
+const contacts=new Map();
+function pressed(code){
+ if(held.has(code))return true;
+ for(const button of contacts.values())if(button.dataset.drive===code)return true;
+ return false;
+}
+function releaseContact(id){
+ const button=contacts.get(id);
+ if(!button)return;
+ contacts.delete(id);
+ if(!Array.from(contacts.values()).includes(button))button.classList.remove('pressed');
+}
+function clearInput(){
+ held.clear();
+ for(const id of contacts.keys())releaseContact(id);
+}
 let best=0, muted=false;
 try{best=Number(localStorage.apexRushBest)||0; muted=localStorage.apexMute==='1'}catch{}
 const km=d=>(d/1000).toFixed(2)+' KM';
@@ -280,7 +297,7 @@ async function init(){
  lastRoad=-Infinity;sector=1;remaining=30;boost=1;boosting=false;
  teleport(player,0,0);
  opponents.forEach((r,i)=>spawn(r,25+i*46,true));
- $('notice').textContent='';held.clear();
+ $('notice').textContent='';clearInput();
  }
  function announce(text,duration=1){$('notice').textContent=text;message=duration}
  player.body.setCollisionCallbackEnabled(true);
@@ -295,8 +312,8 @@ async function init(){
  function update(dt){
  elapsed+=dt;remaining-=dt;cooldown-=dt;shake=max(0,shake-dt);message-=dt;
  if(message<=0)$('notice').textContent='';
- const down=(a,b)=>held.has(a)||held.has(b);
- const gas=down('KeyW','ArrowUp'),brake=down('KeyS','ArrowDown')||held.has('Space');
+ const down=(a,b)=>pressed(a)||pressed(b);
+ const gas=down('KeyW','ArrowUp'),brake=down('KeyS','ArrowDown')||pressed('Space');
  const turn=Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft'));
  steer+=(turn-steer)*(1-exp(-14*dt));
  const p=player.node.position,v=player.body.getLinearVelocity();
@@ -371,7 +388,7 @@ async function init(){
  const heading=Math.atan(slope(distance))-Math.atan(slope(0));
  sky.rotation.y=.54-heading;scene.environmentTexture.rotationY=.54-heading;
  drawCar(player,hero);for(const o of opponents)drawCar(o,hero);
- player.tail.emissiveColor.r=held.has('KeyS')||held.has('ArrowDown')||held.has('Space')?3.6:.85;
+ player.tail.emissiveColor.r=pressed('KeyS')||pressed('ArrowDown')||pressed('Space')?3.6:.85;
  if(hero){
  camera.position.set(-4.55,1.57,-5.85);
  camera.fov=max(.71,1.12/engine.getAspectRatio(camera));camera.setTarget(new V(-1.29,.78,1.24));
@@ -397,11 +414,11 @@ async function init(){
  motor.frequency.setTargetAtTime(rpm,audio.currentTime,.04);
  whine.frequency.setTargetAtTime(rpm*2.02,audio.currentTime,.06);
  wind.gain.value=.00045*speed+(boosting?.034:0);
- volume.gain.setTargetAtTime(muted||mode!=='run'?0:held.has('KeyW')||held.has('ArrowUp')?.77:.45,audio.currentTime,.04);
+ volume.gain.setTargetAtTime(muted||mode!=='run'?0:pressed('KeyW')||pressed('ArrowUp')?.77:.45,audio.currentTime,.04);
  }
  }
  function setMode(next){
- mode=next;held.clear();accumulator=0;previous=performance.now();
+ mode=next;clearInput();accumulator=0;previous=performance.now();
  const active=mode==='run';
  for(const id of ['menu','controls','shade'])$(id).hidden=active;
  $('caption').hidden=mode!=='grid';
@@ -440,6 +457,19 @@ async function init(){
  scene.render();await scene.whenReadyAsync();scene.render();
  $('world').style.opacity=1;
  $('label').textContent='START RACE';$('start').disabled=false;
+ const cycleCamera=()=>{if(mode==='run')cameraMode=(cameraMode+1)%3};
+ $('cameraTouch').onclick=cycleCamera;
+ for(const button of document.querySelectorAll('[data-drive]')){
+ button.oncontextmenu=e=>e.preventDefault();
+ button.onpointerdown=e=>{
+ if(mode!=='run'||e.button!==0)return;
+ e.preventDefault();
+ button.setPointerCapture(e.pointerId);
+ contacts.set(e.pointerId,button);
+ button.classList.add('pressed');
+ };
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>releaseContact(e.pointerId);
+ }
  $('start').onclick=start;$('pause').onclick=pause;
  $('restart').onclick=()=>{reset();start()};
  addEventListener('keydown',e=>{
@@ -451,7 +481,7 @@ async function init(){
  if(e.code==='Enter'&&mode!=='run'){e.preventDefault();start();return}
  if(e.code==='Escape'||e.code==='KeyP'){if(mode==='run')pause();else if(mode==='paused')start();return}
  if(mode==='run'){
- if(e.code==='KeyC')cameraMode=(cameraMode+1)%3;
+ if(e.code==='KeyC')cycleCamera();
  held.add(e.code);
  }
  });

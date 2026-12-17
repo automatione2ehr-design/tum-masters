@@ -14,6 +14,7 @@
 <header><div class="brand"><i class="mark"></i>APEX <b>RUSH</b></div>
 <div class="tools"><button id="sound" aria-label="Toggle sound" title="Sound (M)"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
 <button id="full" title="Fullscreen (F)" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+<button id="cameraTouch" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
 <button id="pause" title="Pause (Esc)" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14" stroke-width="3"/></svg></button></div></header>
 <main id="menu">
 <div class="eyebrow"><i></i><span id="mode">ENDLESS SPRINT</span></div>
@@ -33,6 +34,17 @@
 <div id="stats"><small>DISTANCE</small><strong id="distance"></strong><span id="passes"></span></div>
 <div id="dash"><div id="speed"></div><small>KM/H &nbsp; • &nbsp; <b id="gear"></b></small><div class="bar"><i id="boost"></i></div><small>SHIFT &nbsp; / &nbsp; NITRO</small></div>
 <div id="notice"></div>
+<div id="touch" aria-label="Touch controls">
+ <div class="steer">
+  <button data-drive="KeyA" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+  <button data-drive="KeyD" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
+ </div>
+ <div class="pedals">
+  <button data-drive="ShiftLeft">NITRO</button>
+  <button data-drive="KeyS">BRAKE</button>
+  <button data-drive="KeyW">GAS</button>
+ </div>
+</div>
 </section>
 <script src="vendor/babylon.js"></script>
 <script src="vendor/babylonjs.loaders.min.js"></script>
