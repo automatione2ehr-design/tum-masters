@@ -833,7 +833,7 @@ baseColor.rgb*=vColor.b;`,
       yaw = 0,
       pitch = 0.2,
       face = 0,
-      phase = 0,
+
       stamina = 1,
       steady = 1,
       notice = 0,
@@ -876,7 +876,7 @@ baseColor.rgb*=vColor.b;`,
       face = yaw = atan2(path(z + 5) - x, 5);
       pitch = 0.22;
       steady = stamina = 1;
-      phase = 0;
+      resetMotion();
     }
     const touchScreen = matchMedia("(any-pointer: coarse)");
     const held = new Map();
@@ -985,12 +985,169 @@ baseColor.rgb*=vColor.b;`,
       drag.y = e.clientY;
     };
     onresize = () => engine.resize();
+    // Interpolate the same two triangles used by grid(), including at tile seams.
+    function ground(px, pz) {
+      const cell = 54 / 144;
+      const a = floor(px / cell) * cell, b = floor(pz / cell) * cell;
+      const u = (px - a) / cell, v = (pz - b) / cell;
+      const right = height(a + cell, b), far = height(a, b + cell);
+      return u + v <= 1
+        ? height(a, b) * (1 - u - v) + right * u + far * v
+        : height(a + cell, b + cell) * (u + v - 1) + right * (1 - v) + far * (1 - u);
+    }
+    const gait = {};
+    function resetMotion() {
+      y = ground(x,z);
+      Object.assign(gait, {vx:0, vz:0, lean:0, roll:0, step:0, swing:0,
+        cameraY:y, cameraFloor:-Infinity, slip:0, tired:false, crouch:0, speed:0, grade:0});
+      legs.forEach((leg,i) => {
+        const side = i ? 1 : -1;
+        leg.foot = {x:x+.115*side*cos(face), z:z-.115*side*sin(face), yaw:face, lift:0};
+      });
+    }
+    resetMotion();
+    const damp = (a,b,rate,dt) => mix(a,b,1-Math.exp(-rate*dt));
+    const deltaAngle = (a,b) => atan2(sin(b-a),cos(b-a));
+
+    // Alternate the weight-bearing boot. Only the other boot moves to a new footprint.
+    function stepFeet(dt, brace) {
+      const g = gait, active = legs[g.swing], foot = active.foot;
+      const side = g.swing ? 1 : -1, forward = sin(face), right = cos(face);
+      const stride = clamp((.42 + .115*g.speed)/(1+.67*abs(g.grade)),.31,.79);
+      const moving = g.speed > .065;
+      const duration = clamp(stride / max(.1,g.speed),.18,.44);
+      const baseX = x + side*.115*right, baseZ = z - side*.115*forward;
+      if (!g.step && !moving) {
+        if (hypot(foot.x-baseX,foot.z-baseZ) < .025 && abs(deltaAngle(foot.yaw,face)) < .1) {
+          g.swing = 1-g.swing;
+          return;
+        }
+      }
+      if (!g.step) {
+        g.start = {...foot};
+        g.duration = moving ? min(duration,.32) : .18;
+      }
+      g.duration = damp(g.duration, moving ? duration : .15,12,dt);
+      g.step = min(1,g.step+dt/g.duration);
+      const t = g.step, blend = smooth(t);
+      const lead = moving ? min(.35,stride*.46,g.speed*.21) : 0;
+      const predict = min(.46,lead+(1-t)*g.duration*g.speed);
+      foot.x = mix(g.start.x,baseX+forward*predict,blend);
+      foot.z = mix(g.start.z,baseZ+right*predict,blend);
+      foot.yaw = g.start.yaw + deltaAngle(g.start.yaw,face)*blend;
+      foot.lift = sin(PI*t)*(.055+.025*min(g.speed,3)+.07*abs(g.grade)+(brace?.02:0));
+      if (t === 1) {
+        foot.lift = 0;
+        if (moving) audio.step?.();
+        g.swing = 1-g.swing;
+        g.step = 0;
+      }
+    }
+
+    function advance(dt, f, r, jog, brace) {
+      const g = gait, input = !!(f || r);
+      const gx = (ground(x+.24,z)-ground(x-.24,z))/.48;
+      const gz = (ground(x,z+.24)-ground(x,z-.24))/.48;
+      const slope = hypot(gx,gz), a = input ? yaw+atan2(r,f) : face;
+      const turn = deltaAngle(face,a);
+      face += clamp(turn,-dt*8,dt*8);
+      const grade = gx*sin(a)+gz*cos(a);
+      if (stamina < .1) g.tired = true;
+      if (stamina > .32) g.tired = false;
+      const fast = jog && !g.tired && !brace;
+      let target = (brace ? 1.05 : fast ? 3.65 : 1.78);
+      target /= 1+max(0,grade)*.95+max(0,-grade)*.62+.18*slope;
+      target *= input ? max(0,cos(turn)) : 0;
+      const slipping = g.slip > 0;
+      let warning = "";
+      if (slipping) {
+        g.slip -= dt;
+        g.vx = damp(g.vx,-gx*2.6,6,dt);
+        g.vz = damp(g.vz,-gz*2.6,6,dt);
+        warning = "Slipping…";
+        if (g.slip <= 0) {
+          restore();
+          return "Slipped · Back at the last marker";
+        }
+      } else {
+        const response = input && abs(turn)<.65 ? 6 : 13;
+        g.vx = damp(g.vx,sin(a)*target,response,dt);
+        g.vz = damp(g.vz,cos(a)*target,response,dt);
+        if (!input && hypot(g.vx,g.vz)<.035) g.vx = g.vz = 0;
+      }
+      const xx = x+dt*g.vx, zz = z+dt*g.vz, h = ground(xx,zz);
+      if (h < -18.86 || zz < -6 || zz > 289 || abs(xx-path(zz))>38 ||
+          (h>y && h-y>1.75*hypot(xx-x,zz))) {
+        g.vx = g.vz = 0;
+        warning = h < -18.86 ? "Deep water · Follow the shore" : "Find a gentler route";
+      } else {
+        x=xx; z=zz; y=h;
+      }
+      g.speed = hypot(g.vx,g.vz);
+      g.grade = damp(g.grade,clamp(grade,-1.5,1.5),10,dt);
+      const moving = g.speed > .065;
+      if (!slipping) {
+        stamina = clamp(stamina+dt*(!moving?.18:fast?-.093:brace?.023:.048-max(0,grade)*.12));
+        const load = slope*(fast?.91:.48)+abs(turn)*g.speed*.08+(stamina<.15?.18:0);
+        steady = clamp(steady+dt*(!moving?.55:brace?.43:.29-load));
+        if (steady<=0) g.slip = .8;
+        if (steady<.55) warning = "Losing footing · Hold Space to brace";
+      }
+      g.crouch = damp(g.crouch,slipping?1:brace?.55:0,10,dt);
+      g.lean = damp(g.lean,.08+g.speed*.04+clamp(grade,-.45,1)*.2+g.crouch*.22,8,dt);
+      const bank = clamp(gx*cos(face)-gz*sin(face),-1,1);
+      g.roll = damp(g.roll,-bank*.12-turn*.045+(1-steady)*.2*sin(elapsed*5),8,dt);
+      g.cameraY = damp(g.cameraY,y,10,dt);
+      stepFeet(dt,brace);
+      return warning;
+    }
+
+    function poseHiker() {
+      const g = gait, sf = sin(face), cf = cos(face);
+      let pelvis = y+.863-.112*g.crouch;
+      for (const leg of legs) {
+        const p = leg.foot, fx = sin(p.yaw), fz = cos(p.yaw);
+        const toe = ground(p.x+.19*fx,p.z+.19*fz);
+        const heel = ground(p.x-.1*fx,p.z-.1*fz);
+        const rise = clamp((toe-heel)/.29,-1.2,1.2);
+        const across = (ground(p.x+.075*fz,p.z-.075*fx)-ground(p.x-.075*fz,p.z+.075*fx))/.15;
+        p.pitch = -Math.atan(rise);
+        p.bank = Math.atan(clamp(across,-.75,.75));
+        p.y = max(ground(p.x,p.z),toe-.19*rise,heel+.1*rise)+.055+p.lift;
+        const dx = p.x-x, dz = p.z-z;
+        p.reach = dx*sf+dz*cf;
+        p.lateral = dx*cf-dz*sf-leg.hip.position.x;
+        // Lower the hips on uneven ground so that the planted leg still reaches.
+        const limit = Math.sqrt(max(.18,.835**2-p.reach**2-p.lateral**2));
+        pelvis = min(pelvis,p.y+limit);
+      }
+      man.position.set(x,pelvis-.91,z);
+      man.rotation.y = face;
+      const stride = clamp((legs[1].foot.reach-legs[0].foot.reach)*1.6,-1,1);
+      torso.rotation.set(g.lean,.115*stride,g.roll+.035*stride);
+      torso.position.y = .91+.004*sin(elapsed*1.7);
+      legs.forEach(({hip,knee,ankle,foot:p},i)=>{
+        const down = max(.12,pelvis-p.y);
+        const length = clamp(hypot(down,p.reach,p.lateral),.15,.8399);
+        const bend = Math.acos(clamp((length**2-.435**2-.405**2)/(.87*.405),-1,1));
+        const flex = atan2(.405*sin(bend),.435+.405*cos(bend));
+        const pitch = -atan2(p.reach,hypot(down,p.lateral))-flex;
+        const tilt = B.Quaternion.RotationAxis(B.Axis.Z,atan2(p.lateral,down));
+        hip.rotationQuaternion = tilt.multiply(B.Quaternion.RotationAxis(B.Axis.X,pitch));
+        knee.rotation.x = bend;
+        const shin = tilt.multiply(B.Quaternion.RotationAxis(B.Axis.X,pitch+bend));
+        ankle.rotationQuaternion = shin.conjugate().multiply(
+          B.Quaternion.RotationYawPitchRoll(p.yaw-face,p.pitch,p.bank));
+        const side = i ? 1 : -1;
+        arms[i].rotation.set(.12+side*stride*.52,0,side*(.14+.84*g.crouch+(1-steady)*.54));
+      });
+    }
+
     function tick(dt) {
       let play = mode == "play",
         intro = mode == "intro",
-        speed = 0,
         brace = play && (keys.Space || held.has("brace")),
-        grade = 0;
+        warn = "";
       elapsed += dt;
       for (let [m, cz, cast] of clusters)
         m.setEnabled(abs(z - cz) < (cast ? 82 : 33));
@@ -1008,65 +1165,17 @@ baseColor.rgb*=vColor.b;`,
         );
         let f = (keys.KeyW || 0) - (keys.KeyS || 0) + moveY,
           r = (keys.KeyD || 0) - (keys.KeyA || 0) + moveX,
-          fast =
-            (keys.ShiftLeft || keys.ShiftRight || held.has("jog")) && stamina > 0.12 && !brace;
-        let slope =
-          hypot(
-            height(x + 0.25, z) - height(x - 0.25, z),
-            height(x, z + 0.25) - height(x, z - 0.25),
-          ) * 2;
-        let warn = "";
-        if (f || r) {
-          let a = yaw + atan2(r, f),
-            dx = sin(a),
-            dz = cos(a);
-          face += atan2(sin(a - face), cos(a - face)) * min(1, dt * 10);
-          grade = (height(x + dx * 0.4, z + dz * 0.4) - y) / 0.4;
-          speed = (brace ? 1.15 : fast ? 4.3 : 2.18) / (1 + abs(grade) * 0.75);
-          let xx = x + dx * dt * speed,
-            zz = z + dz * dt * speed,
-            h = height(xx, zz);
-          if (
-            h < -18.86 ||
-            zz < -6 ||
-            zz > 289 ||
-            abs(xx - path(zz)) > 38 ||
-            grade > 1.65
-          ) {
-            speed = 0;
-            warn =
-              h < -18.86
-                ? "Deep water · Follow the shore"
-                : "Find a gentler route";
-          } else {
-            x = xx;
-            z = zz;
-            y = h;
-          }
-          stamina = clamp(
-            stamina +
-              dt *
-                (fast ? -0.093 : brace ? 0.023 : 0.048 - max(0, grade) * 0.12),
-          );
-          steady = clamp(
-            steady +
-              dt *
-                (brace
-                  ? 0.43
-                  : 0.29 -
-                    slope * (fast ? 0.91 : 0.48) -
-                    (stamina < 0.15 ? 0.18 : 0)),
-          );
-          if (steady < 0.55) warn = touchScreen.matches ? "Losing footing · Hold Brace" : "Losing footing · Hold Space to brace";
-          if (steady <= 0) {
-            restore();
-            warn = "Slipped · Back at the last marker";
+          jog = keys.ShiftLeft || keys.ShiftRight || held.has("jog");
+        // Substep at most 8.33 ms so a slow render cannot skip a footfall.
+        const count = max(1,Math.ceil(dt*120));
+        for (let i=0;i<count;i++) {
+          warn = advance(dt/count,f,r,jog,brace);
+          if (warn.startsWith("Slipped")) {
             $("msg").innerText = warn;
             notice = 3;
+            warn = "";
+            break;
           }
-        } else {
-          steady = clamp(steady + dt * 0.55);
-          stamina = clamp(stamina + dt * 0.18);
         }
         let dest = marks[stage],
           dist = hypot(path(dest) - x, dest - z);
@@ -1092,51 +1201,10 @@ baseColor.rgb*=vColor.b;`,
           "Marker " + stage + " / 14    ·    " + Math.round(y + 1842) + " m";
         $("loc").textContent = "North basin  /  " + Math.round(y + 1842) + " m";
       }
-      let old = phase;
-      phase += speed * dt * 4.34;
-      if (floor(old / PI) != floor(phase / PI)) audio.step();
-      let moving = min(speed, 1),
-        str = sin(phase) * moving;
-      man.position.set(x, y + 0.003 + 0.023 * abs(str), z);
-      man.rotation.y = face;
-      torso.rotation.set(
-        0.13 + max(0, grade) * 0.18 + (brace ? 0.19 : 0),
-        str * 0.08,
-        0.038 * str + (1 - steady) * 0.24 * sin(elapsed * 4),
-      );
-      torso.position.y = 0.91 + 0.005 * sin(elapsed * 1.7);
-      legs.forEach(({ hip, knee, ankle }, i) => {
-        let side = i ? 1 : -1,
-          a = phase + i * PI,
-          lift = max(0, cos(a)) * moving,
-          reach = 0.31 * sin(a) * moving,
-          lat = 0.115 * side;
-        let ground =
-          height(
-            x + lat * cos(face) + reach * sin(face),
-            z - lat * sin(face) + reach * cos(face),
-          ) - y;
-        let down = clamp(0.837 - ground - 0.16 * lift, 0.36, 0.84),
-          bend = Math.acos(
-            clamp(
-              (down * down + reach * reach - 0.435 ** 2 - 0.405 ** 2) /
-                (0.87 * 0.405),
-              -1,
-              1,
-            ),
-          );
-        hip.rotation.x = -atan2(reach, down) - bend * 0.48;
-        knee.rotation.x = bend;
-        ankle.rotation.x = -hip.rotation.x - bend + 0.26 * lift;
-        arms[i].rotation.set(
-          0.1 + side * str * 0.45,
-          0,
-          side * (0.13 + (brace ? 0.69 : 0) + (1 - steady) * 0.75),
-        );
-      });
+      poseHiker();
       let forward = new V(sin(yaw), 0, cos(yaw)),
         right = new V(cos(yaw), 0, -sin(yaw));
-      let aim = new V(x, y + 1.21, z).add(right.scale(intro ? -1.24 : 0.38)),
+      let aim = new V(x, gait.cameraY + 1.21, z).add(right.scale(intro ? -1.24 : 0.38)),
         eye = aim.subtract(forward.scale(intro ? 3.9 : 4.15 * cos(pitch)));
       eye.y += intro ? 0.21 : 4.15 * sin(pitch);
       for (let i = 1; i <= 10; i++) {
@@ -1148,6 +1216,8 @@ baseColor.rgb*=vColor.b;`,
               a,
         );
       }
+      gait.cameraFloor = Number.isFinite(gait.cameraFloor) ? max(eye.y,damp(gait.cameraFloor,eye.y,10,dt)) : eye.y;
+      eye.y = gait.cameraFloor;
       cam.position.copyFrom(eye);
       cam.setTarget(aim);
       sun.position.copyFrom(man.position.subtract(sun.direction.scale(60)));
