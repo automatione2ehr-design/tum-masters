@@ -12,7 +12,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0e1015">
 <title>Games · Arpit Karwasara</title>
-<meta name="description" content="Play Arpit Karwasara’s browser games on PC. Explore Mumbai with Majnu.">
+<meta name="description" content="Play Arpit Karwasara’s browser games on PC. Race in Apex Rush or explore Mumbai with Majnu.">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0e1015;color:#fffaf1;font-family:system-ui,sans-serif}
@@ -34,6 +34,10 @@ span{padding:15px 24px;background:#ffb569;color:#20160f;font-weight:750;border-r
 a:hover span{background:#ffcf93}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){a:hover:before{transform:scale(-1.04,1.04)}}
 @media(max-width:600px){a{min-height:clamp(435px,65vh,620px)}a:before{background-position:40% 100%;background-size:auto 142%}a:after{background:linear-gradient(transparent 20%,#090c16e6 70%)}p{font-size:15px}}
+li+li{margin-top:24px}
+a.race:before{background-image:url(/racecar/grid.webp);transform:none}
+a.race:hover:before{transform:scale(1.04)}
+.race em{color:#ff6028}.race span{background:#ff6028;color:#fff}
 </style>
 </head>
 <body>
@@ -44,5 +48,11 @@ a:hover span{background:#ffcf93}
 <h2>Mumbai <em>Majnu</em></h2>
 <p>Drive down Marine Drive, catch the sunset at Juhu Beach or explore Fort on foot.</p>
 <span>Play now &nbsp; ▶</span>
+</a></li>
+<li><a class="race" href="/racecar/">
+<small>PC · ENDLESS RACING</small>
+<h2>Apex <em>Rush</em></h2>
+<p>Race the sunset, draft your rivals and reach the next checkpoint before time runs out.</p>
+<span>Start racing &nbsp; ▶</span>
 </a></li></ul></main>
 </body></html>

@@ -5,3 +5,16 @@
 PC-only WebGL 2 free roam with one Ultra profile, up to a 4K drawing buffer, 4096px shadows and 1280px reflections. Use WASD, F to enter or leave a car, M for the map and Esc for controls. Gamepads are supported.
 
 Serve the repository root with `python3 -m http.server 8000` and open http://localhost:8000/mumbaimajnu/. Babylon.js, its glTF loader and Havok load from CDNs. Models, sound and textures are in `mumbaimajnu/babylon/`. See CREDITS.txt there for sources.
+
+## [Apex Rush](https://www.arpitkarwasara.in/racecar/)
+
+Endless PC checkpoint racer. Serve the repository root and open /racecar/.
+Requires WebGL 2 and WebAssembly. Babylon.js, Havok, Draco and the car models
+are served locally. The track shares Poly Haven maps with Mumbai Majnu.
+See racecar/credits.txt for asset attribution and vendor licences.
+
+Use W / S to accelerate or brake, A / D to steer, Shift for nitro and C
+to switch cameras. Arrow keys also work. Esc pauses, F toggles fullscreen
+and M toggles sound. Draft within 25 metres of a rival to recharge nitro.
+Clean passes add 0.65 seconds. Every kilometre adds time, with smaller
+bonuses at later gates. The personal best is stored in the browser.
