@@ -1,3 +1,98 @@
+Mumbai Majnu • library edition
+Model geometry is indexed, transformed, quantized, recolored and packed for Babylon.js. Character motion is sampled from the source rigs, with a modified motorcycle pose. Audio clips are trimmed and encoded in mono MP3.
+
+Kenney (https://kenney.nl) • CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+Car Kit, City Kit, Nature Kit, Racing and additional props
+https://github.com/kidscancode/3d_car_sphere/blob/HEAD/assets/kenney_car_kit/sedan.glb
+https://github.com/kidscancode/3d_car_sphere/blob/HEAD/assets/kenney_car_kit/taxi.glb
+https://github.com/kidscancode/3d_car_sphere/blob/HEAD/assets/kenney_car_kit/suv.glb
+https://github.com/kidscancode/3d_car_sphere/blob/HEAD/assets/kenney_car_kit/van.glb
+https://github.com/kidscancode/3d_car_sphere/blob/HEAD/assets/kenney_car_kit/race.glb
+https://github.com/achir1015/xiaoke-racing/blob/HEAD/assets/kenney/models/vehicle-motorcycle.glb
+https://github.com/DanWBR/dwsim11/blob/HEAD/ui/DWSIM.Viewer3D/assets/models/kenney/nature/tree_oak.glb
+https://github.com/DanWBR/dwsim11/blob/HEAD/ui/DWSIM.Viewer3D/assets/models/kenney/nature/tree_fat.glb
+https://github.com/DanWBR/dwsim11/blob/HEAD/ui/DWSIM.Viewer3D/assets/models/kenney/nature/tree_tall.glb
+https://github.com/DanWBR/dwsim11/blob/HEAD/ui/DWSIM.Viewer3D/assets/models/kenney/nature/tree_palm.glb
+https://github.com/gingeapple182/COMP3013-/blob/HEAD/comp3013/models/kenney/stall.glb
+https://github.com/ickorwen/WTSS/blob/HEAD/models/kenney_assets/detail-bench.glb
+https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/HEAD/models/building-small-a.glb
+https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/HEAD/models/building-small-b.glb
+https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/HEAD/models/building-small-c.glb
+https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/HEAD/models/building-small-d.glb
+https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/HEAD/models/building-garage.glb
+https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_city-kit-commercial_2.1/building-a.glb
+https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_city-kit-commercial_2.1/building-e.glb
+https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_city-kit-commercial_2.1/building-h.glb
+https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_city-kit-commercial_2.1/building-i.glb
+https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_city-kit-commercial_2.1/building-k.glb
+https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_city-kit-commercial_2.1/building-l.glb
+https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_city-kit-commercial_2.1/building-n.glb
+https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_city-kit-commercial_2.1/building-skyscraper-a.glb
+https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_city-kit-commercial_2.1/building-skyscraper-b.glb
+https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/HEAD/models/road-straight-lightposts.glb
+https://github.com/MMqd/godot-screenspace-projection/blob/HEAD/assets/kenney_city-kit-commercial_2.1/Textures/colormap.png
+https://github.com/gingeapple182/COMP3013-/blob/HEAD/comp3013/models/kenney/Textures/colormap.png
+https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/HEAD/models/Textures/colormap.png
+https://github.com/achir1015/xiaoke-racing/blob/HEAD/assets/kenney/models/Textures/colormap.png
+https://github.com/ickorwen/WTSS/blob/HEAD/models/kenney_assets/Textures/metal.png
+https://github.com/ickorwen/WTSS/blob/HEAD/models/kenney_assets/Textures/planks.png
+
+Quaternius • https://quaternius.com/
+Hoodie Character and Animated Woman • CC0 1.0
+https://poly.pizza/m/gKLBoRsyKe
+https://poly.pizza/m/qJ2gsTUBHL
+Suit by Quaternius • Creative Commons Attribution 3.0 https://creativecommons.org/licenses/by/3.0/
+https://poly.pizza/m/sOUciDsoVV
+https://github.com/Vitexus/ishtaria-client/blob/HEAD/assets/quaternius/characters/Models/hoodie_character.glb
+https://github.com/Vitexus/ishtaria-client/blob/HEAD/assets/quaternius/characters/Models/animated_woman.glb
+https://github.com/Vitexus/ishtaria-client/blob/HEAD/assets/quaternius/characters/Models/suit_woman.glb
+
+3moji by Jeremy Edelblut • https://github.com/jeremytoys/3moji
+The following adapted assets in city.pack remain under Creative Commons Attribution-ShareAlike 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+https://github.com/jeremytoys/3moji/blob/HEAD/GLTF/bus.gltf
+https://github.com/jeremytoys/3moji/blob/HEAD/GLTF/canoe.gltf
+https://github.com/jeremytoys/3moji/blob/HEAD/GLTF/umbrella_on_ground.gltf
+https://github.com/jeremytoys/3moji/blob/HEAD/GLTF/classical_building.gltf
+https://github.com/jeremytoys/3moji/blob/HEAD/GLTF/station.gltf
+https://github.com/jeremytoys/3moji/blob/HEAD/GLTF/convenience_store.gltf
+https://github.com/jeremytoys/3moji/blob/HEAD/GLTF/house.gltf
+https://github.com/jeremytoys/3moji/blob/HEAD/GLTF/factory.gltf
+https://github.com/jeremytoys/3moji/blob/HEAD/GLTF/department_store.gltf
+https://github.com/jeremytoys/3moji/blob/HEAD/GLTF/auto_rickshaw.gltf
+
+Asphalt025B by ambientCG • CC0 1.0 • converted to WebP
+https://ambientcg.com/view?id=Asphalt025B
+https://github.com/jedbrnth-eng/sendit/blob/HEAD/assets/textures/asphalt/Asphalt025B_2K-JPG_Color.jpg
+
+Babylon.js contributors • skybox4 positive X face • CC BY 4.0
+https://github.com/BabylonJS/Assets/blob/master/skyboxes/skybox4/skybox4_px.jpg
+
+Audio sources • CC0 1.0 except as indicated
+Jed Brown / SendIt • engine, traffic, horn, impacts and shifts
+SketchMan3 • Wind Whoosh Loop
+Joseph Sardin • Road roar and sea waves
+barkenov • Soft rain
+SecureSubset, bruno.auzet and OwlStorm • stone, sand and grass steps
+isaiah658 • Ambient Bird Sounds via Ciallo-Reader
+Soft cheering and chatter by Gregor Quendel (2022), adapted via Marvin • CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+https://opengameart.org/content/free-crowd-cheering-sounds
+https://github.com/rornic/ochre/blob/HEAD/assets/sounds/rain.ogg
+https://github.com/rornic/ochre/blob/HEAD/assets/sounds/waves.ogg
+https://github.com/roxycon-dev/Ciallo-Reader/blob/HEAD/app/src/main/assets/ambient/scene_sakura.ogg
+https://github.com/jedbrnth-eng/sendit/blob/HEAD/assets/sfx/wind_loop.wav
+https://github.com/jedbrnth-eng/sendit/blob/HEAD/assets/sfx/engine/v8_1900_on.wav
+https://github.com/jedbrnth-eng/sendit/blob/HEAD/assets/sfx/traffic/hum_loop.wav
+https://github.com/jedbrnth-eng/sendit/blob/HEAD/assets/sfx/police/horn_b.ogg
+https://github.com/jedbrnth-eng/sendit/blob/HEAD/assets/sfx/crash/crunch_b.ogg
+https://github.com/jedbrnth-eng/sendit/blob/HEAD/assets/sfx/crash/thud_c.ogg
+https://github.com/rornic/ochre/blob/HEAD/assets/sounds/footsteps/rock_1.ogg
+https://github.com/rornic/ochre/blob/HEAD/assets/sounds/footsteps/rock_2.ogg
+https://github.com/rornic/ochre/blob/HEAD/assets/sounds/footsteps/sand_1.ogg
+https://github.com/rornic/ochre/blob/HEAD/assets/sounds/footsteps/grass_1.ogg
+https://github.com/jedbrnth-eng/sendit/blob/HEAD/assets/sfx/engine/shift_a.ogg
+https://github.com/jedbrnth-eng/sendit/blob/HEAD/assets/sfx/road_roar_loop.wav
+https://github.com/entireio/marvin/blob/HEAD/apps/simulator-macos/Resources/Audio/crowd.wav
+
 Mumbai Majnu — Babylon.js library assets
 
 Babylon.js contributors • BabylonJS/Assets
