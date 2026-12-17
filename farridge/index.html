@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en">
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta charset="utf-8" /><title>Far Ridge • Alpine Traverse</title>
   <style>
     * {
@@ -137,6 +138,54 @@
     [hidden] {
       display: none !important;
     }
+    #touch { display: none }
+    @media (any-pointer: coarse) {
+      body { -webkit-user-select: none; -webkit-touch-callout: none }
+      #c, #touch button { touch-action: none }
+      #touch { display: block; --edge: max(20px, 5vw); --pad: clamp(104px, 30vmin, 138px) }
+      #touch button {
+        pointer-events: auto;
+        background: #10202cc4;
+        border: 1px solid #ffffff85;
+        border-radius: 40px;
+        min-height: 44px;
+        padding: 0 13px;
+        letter-spacing: 1px;
+        text-decoration: none;
+      }
+      #touch button.held, #touch button:active { background: #ffae64; color: #16222b }
+      #touchMenu, #actions { position: absolute; display: flex; gap: 8px }
+      #touchMenu { left: 4%; top: 3% }
+      #actions { bottom: 6%; right: var(--edge); align-items: end }
+      #actions button { height: 64px; width: 64px; padding: 0 }
+      #actions #brace { margin-bottom: 36px }
+      #touch #stick {
+        position: absolute;
+        bottom: 6%; left: var(--edge);
+        width: var(--pad); height: var(--pad);
+        border-radius: 50%; background: #10202c66;
+        display: grid; place-items: center;
+      }
+      #knob { width: 44px; height: 44px; border-radius: 50%; background: #fff9; pointer-events: none }
+      #base { bottom: calc(6% + clamp(104px, 30vmin, 138px) + 12px); left: 5%; right: 5% }
+      #base i { width: min(32vw,160px); margin: 4px 0 }
+      #stats { max-width: 44vw; text-align: right }
+      #msg { top: max(68px, 12%); padding: 0 10px; font-size: 13px }
+      #menu { overflow-y: auto; padding: 64px 5vw 16px; align-items: safe center }
+      #menu > div { flex: 1 }
+      #help { margin: 10px 0; line-height: 1.45 }
+      #sound { padding: 14px 8px; letter-spacing: 1px }
+      #begin, #guide { padding: 16px 12px }
+    }
+    @media (any-pointer: coarse) and (max-height: 600px) {
+      #menu { padding-top: 14px }
+      #menu footer { display: none }
+      #menu h1 { margin: 8px 0; font-size: 42px }
+      #desc { margin-bottom: 12px }
+      #base { bottom: 5%; left: 32%; right: 32%; flex-direction: column; align-items: center; gap: 5px }
+      #base i { width: min(24vw,160px) }
+      #base b { font-size: 10px; letter-spacing: 1px }
+    }
   </style>
   <canvas id="c"></canvas>
   <div id="shade"></div>
@@ -177,6 +226,17 @@
     </footer>
   </section>
   <div id="hud" hidden>
+    <div id="touch">
+      <div id="touchMenu">
+        <button id="pause">Pause</button>
+        <button id="reset">Return</button>
+      </div>
+      <button id="stick" aria-label="Move"><span id="knob"></span></button>
+      <div id="actions">
+        <button id="jog">Jog</button>
+        <button id="brace">Brace</button>
+      </div>
+    </div>
     <b id="target"></b>
     <div id="msg"></div>
     <div id="base">
@@ -752,7 +812,7 @@ baseColor.rgb*=vColor.b;`,
       steady = 1,
       notice = 0,
       elapsed = 0,
-      drag = false;
+      drag = null;
     let route = 0,
       line = "";
     for (let i = 0; i <= 280; i++) {
@@ -792,6 +852,50 @@ baseColor.rgb*=vColor.b;`,
       steady = stamina = 1;
       phase = 0;
     }
+    const touchScreen = matchMedia("(any-pointer: coarse)");
+    const held = new Map();
+    let moveX = 0, moveY = 0;
+    function moveStick(e) {
+      const box = $("stick").getBoundingClientRect();
+      const dx = e.clientX - box.left - box.width / 2;
+      const dy = e.clientY - box.top - box.height / 2;
+      const distance = hypot(dx, dy);
+      const scale = (box.width / 2 - 22) / max(1, distance);
+      moveX = distance > 9 ? dx / distance : 0;
+      moveY = distance > 9 ? -dy / distance : 0;
+      $("knob").style.transform =
+        "translate(" + dx * min(1, scale) + "px," + dy * min(1, scale) + "px)";
+    }
+    function release(id) {
+      held.delete(id);
+      $(id).classList.remove("held");
+      if (id === "stick") {
+        moveX = moveY = 0;
+        $("knob").style.transform = "";
+      }
+    }
+    for (const id of ["stick", "jog", "brace"]) {
+      const button = $(id);
+      button.onpointerdown = (e) => {
+        if (mode !== "play" || held.has(id)) return;
+        e.preventDefault();
+        button.setPointerCapture(e.pointerId);
+        held.set(id, e.pointerId);
+        button.classList.add("held");
+        if (id === "stick") moveStick(e);
+      };
+      button.onpointermove = (e) => {
+        if (id === "stick" && held.get(id) === e.pointerId) moveStick(e);
+      };
+      button.onpointerup = button.onpointercancel = button.onlostpointercapture = (e) => {
+        if (held.get(id) === e.pointerId) release(id);
+      };
+    }
+    $("pause").onclick = () => stop();
+    $("reset").onclick = () => { if (mode === "play") restore() };
+    if (touchScreen.matches) {
+      $("help").textContent = "Move with the left stick. Drag the landscape to look around. Hold Jog to run or Brace for balance. Return takes you to the last marker.";
+    }
     function start() {
       audio();
       if (mode == "done") {
@@ -803,6 +907,7 @@ baseColor.rgb*=vColor.b;`,
       $("hud").hidden = false;
       $("c").focus();
       $("msg").innerText =
+        touchScreen.matches ? "Left stick to move · Drag to look · Hold Brace on slopes" :
         "Follow the flags   ·   Drag to look   ·   Hold Space to brace";
       notice = 6;
     }
@@ -810,6 +915,8 @@ baseColor.rgb*=vColor.b;`,
     function stop(done = false) {
       mode = done ? "done" : "pause";
       keys = {};
+      drag = null;
+      for (const id of held.keys()) release(id);
       $("menu").hidden = false;
       $("hud").hidden = true;
       $("help").hidden = true;
@@ -831,26 +938,32 @@ baseColor.rgb*=vColor.b;`,
     };
     onkeyup = (e) => (keys[e.code] = false);
     onblur = () => {
-      drag = false;
+      drag = null;
       if (mode == "play") stop();
     };
     $("c").onpointerdown = (e) => {
-      drag = true;
+      if (drag || mode !== "play") return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
       $("c").setPointerCapture(e.pointerId);
     };
-    onpointerup = () => (drag = false);
-    onpointermove = (e) => {
-      if (drag && mode == "play") {
-        yaw += e.movementX * 0.004;
-        pitch = clamp(pitch + e.movementY * 0.003, -0.25, 0.97);
-      }
+    $("c").onpointerup = $("c").onpointercancel = $("c").onlostpointercapture = (e) => {
+      if (drag?.id === e.pointerId) drag = null;
+    };
+    $("c").onpointermove = (e) => {
+      if (drag?.id !== e.pointerId || mode !== "play") return;
+      const touch = e.pointerType === "touch";
+      yaw += touch ? (e.clientX - drag.x) * 0.007 : e.movementX * 0.004;
+      const dy = touch ? (e.clientY - drag.y) * 0.005 : e.movementY * 0.003;
+      pitch = clamp(pitch + dy, -0.25, 0.97);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
     };
     onresize = () => engine.resize();
     function tick(dt) {
       let play = mode == "play",
         intro = mode == "intro",
         speed = 0,
-        brace = play && keys.Space,
+        brace = play && (keys.Space || held.has("brace")),
         grade = 0;
       elapsed += dt;
       for (let [m, cz, cast] of clusters)
@@ -867,10 +980,10 @@ baseColor.rgb*=vColor.b;`,
           -0.25,
           1,
         );
-        let f = (keys.KeyW || 0) - (keys.KeyS || 0),
-          r = (keys.KeyD || 0) - (keys.KeyA || 0),
+        let f = (keys.KeyW || 0) - (keys.KeyS || 0) + moveY,
+          r = (keys.KeyD || 0) - (keys.KeyA || 0) + moveX,
           fast =
-            (keys.ShiftLeft || keys.ShiftRight) && stamina > 0.12 && !brace;
+            (keys.ShiftLeft || keys.ShiftRight || held.has("jog")) && stamina > 0.12 && !brace;
         let slope =
           hypot(
             height(x + 0.25, z) - height(x - 0.25, z),
@@ -918,7 +1031,7 @@ baseColor.rgb*=vColor.b;`,
                     slope * (fast ? 0.91 : 0.48) -
                     (stamina < 0.15 ? 0.18 : 0)),
           );
-          if (steady < 0.55) warn = "Losing footing · Hold Space to brace";
+          if (steady < 0.55) warn = touchScreen.matches ? "Losing footing · Hold Brace" : "Losing footing · Hold Space to brace";
           if (steady <= 0) {
             restore();
             warn = "Slipped · Back at the last marker";
