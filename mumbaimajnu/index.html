@@ -627,7 +627,7 @@ function unpackModels(data){
 async function loadPack(name){
  for(let attempt=0;attempt<2;attempt++){
  try{
- const r=await fetch(libraryRoot+name+'.pack',{cache:attempt?'reload':'default',signal:AbortSignal.timeout(30000)});
+ const r=await fetch(libraryRoot+name+'.pack'+(name==='city'?'':'?v=2'),{cache:attempt?'reload':'default',signal:AbortSignal.timeout(30000)});
  if(!r.ok)throw Error('HTTP '+r.status);
  const blob=await r.blob(),hdr=new Uint8Array(await blob.slice(0,2).arrayBuffer());
  const body=hdr[0]===31?blob.stream().pipeThrough(new DecompressionStream('gzip')):blob;
@@ -897,7 +897,8 @@ pedestrians.forEach((o,i)=>{
  o.hair=o.elder?[135,128,116]:[[25,20,18],[53,35,27],[19,18,21],[43,30,24]][Math.floor(i/5)%4];
  o.accent=cloth[(i*3+4)%cloth.length];
  o.pace=o.style===3?2.55:o.elder?.86:.96+(i%9)*.098;
- o.gait=.8;o.cycle=(o.style===3?1.88:o.elder?.98:1.16)*(1+o.stature*.55);
+ // Distance covered by a full cycle, measured from planted foot travel.
+ o.gait=.8;o.cycle=(o.style===3?2.4:1.78)*(.93+o.stature*.34);
  if(!o.route&&!o.horizontal)o.dir=cos(o.a)<0?-1:1;
 });
 function initCity(){
@@ -2190,7 +2191,7 @@ function renderer(B,scene,engine,sun,ambient){
  const {mesh,pos,normal,color}=slot;
  const same=slot.ref===(hero?majnu:o);
  const fall=fallPose(hero?majnu:o),down=fall?.amount||0;
- const motion=hero?walkBlend:o.vendor||o.resting?0:clamp((o.gait||0)*1.4,0,1);
+ const motion=hero?walkBlend:o.vendor?0:clamp((o.gait||0)*1.4,0,1);
  const running=hero?runBlend:o.style===3?1:0;
  const phase=((hero?stride:o.phase||0)/(2*PI)%1+1)%1;
  const serving=o.vendor&&o.serving>clock;
@@ -2198,7 +2199,8 @@ function renderer(B,scene,engine,sun,ambient){
  const size=hero?.97:.93+(o.stature||0)*.34;
  mesh.position.set(o.x,.042+down*.06,o.z);mesh.rotation.y=angle;
  mesh.scaling.set(size*(o.build||1),size,size);mesh.setEnabled(true);
- if(same&&!hero&&clock>=slot.last&&clock-slot.last<1/(down?30:depth(o.x,o.z)>20?12:23))return;
+ const distance=depth(o.x,o.z);
+ if(same&&!hero&&!down&&distance>18&&clock>=slot.last&&clock-slot.last<1/(distance>40?16:32))return;
  slot.last=clock;slot.ref=hero?majnu:o;
  const idle=(clock*.36+(o.tempo||0))%1*10,walk=phase*16,run=phase*14;
  const N=n*3;
