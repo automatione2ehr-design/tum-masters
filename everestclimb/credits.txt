@@ -1,15 +1,32 @@
-Everest Climb
+EVEREST CLIMB  /  South Col expedition
 
-Babylon.js 7.54.3 (Apache 2.0), shared with /racecar/vendor/.
-Poly Haven, CC0. Color and normal channels repacked for the terrain shader.
-https://polyhaven.com/a/snow_02
-https://polyhaven.com/a/dark_rock
+Babylon.js 7.54.3, Apache 2.0. Havok Physics for Babylon.js, MIT.
+Shared binaries and licenses are in /racecar/vendor/.
+The WebGPU engine loads Babylon's GLSL translators from cdn.babylonjs.com.
+
+Poly Haven CC0 materials, sky and models
+https://polyhaven.com/a/snow_03
+https://polyhaven.com/a/rock_face_03
 https://polyhaven.com/a/kloppenheim_06_puresky
-Barlow Condensed ExtraBold, Jeremy Tribby and the Barlow Project Authors, SIL OFL (OFL.txt).
+https://polyhaven.com/a/namaqualand_boulder_03
+https://polyhaven.com/a/coastal_cliff_01
+The models were decimated, normalized and remapped to mountain materials.
+https://ambientcg.com/a/Ice003 by ambientCG, CC0.
+4K normal and tonal detail, with displacement, roughness and luminance
+repacked at 1K. Ice formations reuse sculpted ravines and cliff geometry.
 
-Background relief adapted from Mapzen Terrain Tiles via AWS Open Data, zoom 11, tiles 1517–1519 / 857–858.
+Barlow Condensed ExtraBold, Jeremy Tribby and the Barlow Project Authors.
+SIL Open Font License (OFL.txt).
+
+Background relief adapted from Mapzen Terrain Tiles, AWS Open Data.
+Zoom 12, tiles 3035–3038 / 1714–1717. Includes NASA SRTM elevation.
 https://registry.opendata.aws/terrain-tiles/
 https://github.com/tilezen/joerd/blob/master/docs/attribution.md
-Includes NASA SRTM elevation data. The playable foreground is an original interpretation of the southeast ridge, with compressed distances and simulated weather. Not for navigation.
+Route reference: https://www.alanarnette.com/everest-home/everest-south-col-route/
 
-Original synthesized music and effects via Web Audio.
+Eight compressed playable stages. The altimeter interpolates between
+landmarks. Local terrain, camps and traverses are artistic interpretations.
+The weather, rope and physiology are simplified for gameplay.
+This simulation is not a navigation or training aid.
+
+Original synthesized music, sound effects and equipment models.

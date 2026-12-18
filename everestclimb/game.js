@@ -1,151 +1,215 @@
-import {world,ground,line,end,clamp} from './world.js'
-import {gear} from './gear.js'
+import {route,legs,clamp} from './route.js'
+import {build} from './world.js?v=2'
+import {gear} from './gear.js?v=2'
+import {physics,havok} from './physics.js'
+import {effects} from './effects.js'
 import {start,toggle,sound,step} from './audio.js'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
-const canvas=$('view'),engine=new B.Engine(canvas,true,{preserveDrawingBuffer:true}),scene=new B.Scene(engine)
-const cam=new B.FreeCamera('eyes',new V(0,0,0),scene)
-cam.minZ=.065;cam.maxZ=35000;cam.fov=1.19;cam.inertia=0
-const light=new B.HemisphericLight('blue sky',V.Up(),scene);light.intensity=.84
-light.groundColor=new B.Color3(.43,.5,.61)
-const sun=new B.DirectionalLight('sun',new V(-.64,-.39,-.68),scene)
-sun.diffuse=new B.Color3(1,.88,.72)
-const resize=()=>{engine.setHardwareScalingLevel(Math.max(1,innerWidth/2300));engine.resize()}
-resize();onresize=resize
-const keys=new Set()
-let active=false,won=false,ready=false,locked=false,drag=false
-let x,z,vx,vz,yaw,pitch,energy,clip,checkpoint,clock,gait,stroke,slip,belay,notice,storm,wind,eyeY
-function reset(at=0){
- checkpoint=z=at;x=line(z)-.87;vx=vz=0;energy=100;clip=true;slip=0;belay=z
- yaw=Math.atan((line(z+3)-line(z))/3);pitch=-.041;gait=stroke=0;eyeY=ground(x,z)+1.6
- if(!at){clock=storm=notice=0;won=false}
+const canvas=$('view'),keys=new Set(),select=$('select'),saveKey='everest-expedition-2'
+let engine,scene,cam,r,sim,kit,fx,gfx,sun,sky
+let busy=true,active=false,paused=false,done=false,paint=true,drag=false,locked=false
+let clock=0,yaw=0,pitch=0,eyeY=0,stroke=0,gait=0,notice=0,wind=0,storm=0,carry=0,elapsed=0
+let saved
+try{saved=JSON.parse(localStorage.getItem(saveKey))}catch{}
+if(!Number.isInteger(saved?.id)||!legs[saved.id])saved={id:0,z:0,time:0}
+function save(){
+ saved={id:r.id,z:sim.state.checkpoint,time:elapsed}
+ try{localStorage.setItem(saveKey,JSON.stringify(saved))}catch{}
 }
-reset()
-function tell(msg){notice=3;$('notice').innerHTML='<span>'+msg+'</span>'}
+legs.forEach(([name,alt],i)=>select.add(new Option((i+1)+' / 8  ·  '+name+'   ·   '+alt.toLocaleString('en-US')+' m',i)))
+select.value=saved.id
+function tell(message){notice=2.7;$('notice').innerHTML='<span>'+message+'</span>'}
+function resize(){
+ engine.setHardwareScalingLevel(Math.max(1,innerWidth/2560,innerHeight/1440))
+ engine.resize();paint=true
+}
+async function renderer(){
+ if(navigator.gpu&&await B.WebGPUEngine.IsSupportedAsync.catch(()=>false)){
+  const gpu=new B.WebGPUEngine(canvas,{antialias:true})
+  try{
+   await gpu.initAsync()
+   return gpu
+  }catch(error){console.warn('WebGPU initialization failed',error);gpu.dispose()}
+ }
+ return new B.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true})
+}
+function face(z){
+ yaw=Math.atan((r.line(z+4)-r.line(z))/4)
+ pitch=-Math.atan2(r.height(z+5)-r.height(z),5)*.8+.08
+ eyeY=sim.p.y+.72;carry=gait=stroke=0
+}
+async function load(id,z=0){
+ busy=true;active=false;keys.clear()
+ $('load').hidden=false;$('load').textContent='PREPARING  /  '+legs[id][0].toUpperCase()
+ await new Promise(f=>requestAnimationFrame(f))
+ scene?.dispose();scene=new B.Scene(engine);r=route(id)
+ cam=new B.FreeCamera('eyes',new V(0,0,0),scene)
+ cam.minZ=.048;cam.maxZ=40000;cam.fov=1.2
+ sky=new B.HemisphericLight('sky light',V.Up(),scene);sky.intensity=.88;sky.groundColor=new B.Color3(.46,.54,.68)
+ sun=new B.DirectionalLight('sun',new V(.75,-.52,-.34),scene)
+ sun.diffuse=new B.Color3(1,.87,.73)
+ const world=await build(scene,r)
+ gfx=world.gfx
+ kit=gear(scene,cam,r,world.casters)
+ gfx.setup(world.casters)
+ sim=physics(scene,r,world,await havok)
+ fx=effects(scene,cam,r)
+ sim.reset(clamp(z,0,r.end-2));face(sim.p.z);notice=0;done=false
+ cam.position.set(-6.8,r.ground(-6.8,-3)+3.7,-4.9)
+ cam.rotation.set(-.22,.4,0)
+ if(id===0){cam.position.set(-2.5,2.45,-3.2);cam.rotation.set(-.12,.32,0)}
+ for(const item of [kit.axe,kit.left,...kit.boots])item.setEnabled(false)
+ weather();gfx.update(cam.position,clock,storm)
+ await scene.whenReadyAsync()
+ // The engine submits the first frame inside its render loop.
+ busy=false;paint=true;$('load').hidden=true
+}
+function weather(){
+ const t=clock+12*r.id
+ storm=clamp(.09+.48*Math.sin(t*.037-1.4)+.28*Math.sin(t*.083)+(r.id===4?.25:0))
+ wind=13+storm*54+5*Math.sin(t*.73)+3*Math.cos(t*1.8)+r.id*1.6
+ sun.direction.copyFrom(gfx.sun).scaleInPlace(-1)
+ sun.intensity=1.08-.83*storm
+ fx.update(storm,wind)
+}
 function pause(){
  if(!active)return
- active=false;keys.clear();document.exitPointerLock?.()
+ active=false;paused=true;keys.clear();drag=false;paint=true;document.exitPointerLock?.()
  $('hud').hidden=true;$('menu').hidden=false;$('reset').hidden=false
- $('title').innerHTML=won?'Summit<br>reached':'Climb<br>paused'
- $('desc').textContent=won?'8,849 m · You reached the roof of the world in '+Math.floor(clock/60)+' min '+Math.floor(clock%60)+' sec. Enjoy the view.':'Hold Space to plant your axe on steep ice. Stop moving to recover. Press R to return to the last marker.'
- $('go').innerHTML=won?'Explore summit <span>→</span>':'Resume <span>→</span>'
+ select.hidden=false;select.value=done?(r.id+1)%8:r.id
+ $('title').innerHTML=done?(r.id===7?'Summit<br>reached':'Stage<br>complete'):'Climb<br>paused'
+ $('desc').textContent=done?(r.id===7?'8,849 m · You made it to the summit. Total climbing time '+Math.floor(elapsed/60)+' min '+Math.floor(elapsed%60)+' sec.':legs[r.id+1][7]):'Hold Space on steep ground. Stop to recover. R returns you to the last anchor. Choose a stage to travel there.'
+ if(!done)save()
+ else if(r.id<7){
+  saved={id:r.id+1,z:0,time:elapsed}
+  try{localStorage.setItem(saveKey,JSON.stringify(saved))}catch{}
+ }
+ button()
 }
-function play(){
- if(!ready)return
- start();active=true;$('hud').hidden=false;$('menu').hidden=true
- canvas.focus();canvas.requestPointerLock?.()?.catch(()=>tell('Drag to look around'))
+function button(){
+ const same=+select.value===r?.id
+ const msg=paused&&!done&&same?'Resume':done&&r.id===7&&+select.value===0?'New expedition':done&&+select.value===r.id+1?'Next stage':!paused&&+select.value===saved.id&&(saved.z||saved.id)?'Continue':+select.value===0?'Begin ascent':'Start stage'
+ $('go').innerHTML=msg+' <span>→</span>'
 }
-$('go').onclick=play;$('reset').onclick=()=>{reset();play()}
+select.onchange=()=>{button();$('desc').textContent=legs[+select.value][7]}
+async function play(restart){
+ if(busy)return
+ start();const id=restart?r.id:+select.value
+ const resume=!restart&&paused&&!done&&id===r.id
+ const fromSave=!restart&&!paused&&saved.id===id
+ if(!resume){
+  if(!paused)elapsed=fromSave?saved.time:0
+  if(done&&r.id===7&&id===0)elapsed=0
+  const z=fromSave?saved.z:0
+  if(id!==r.id)await load(id,z)
+  else {sim.reset(z);face(z)}
+  save()
+ }
+ done=paused=false;active=true
+ $('menu').hidden=true;$('hud').hidden=false
+ canvas.focus()
+ try{await canvas.requestPointerLock?.()}catch{tell('Drag or use arrow keys to look around')}
+}
+function failure(e){
+ console.error(e);active=false;busy=true;$('menu').hidden=false;$('load').hidden=true
+ $('desc').textContent='The 3D scene could not start. Check hardware acceleration and reload.'
+ $('go').textContent='Reload';$('go').disabled=false;$('go').onclick=()=>location.reload()
+}
+$('go').onclick=()=>play(false).catch(failure)
+$('reset').onclick=()=>play(true).catch(failure)
 $('sound').onclick=()=>{$('sound').textContent='♫　Music '+(toggle()?'on':'off')}
 document.onpointerlockchange=()=>{if(locked&&!document.pointerLockElement)pause();locked=!!document.pointerLockElement}
-canvas.onmousedown=()=>drag=true;window.onmouseup=()=>drag=false
-document.onmousemove=e=>{if(active&&(locked||drag)){yaw+=e.movementX*.002;pitch=clamp(pitch+e.movementY*.002,-1.43,1.43)}}
-window.onblur=()=>{keys.clear();if(active)pause()}
+canvas.onmousedown=()=>{drag=true;if(active&&!locked)canvas.requestPointerLock?.()?.catch(()=>{})}
+window.onmouseup=()=>drag=false
+document.onmousemove=e=>{if(active&&(locked||drag)){yaw+=e.movementX*.002;pitch=clamp(pitch+e.movementY*.002,-1.46,1.54)}}
+window.onblur=()=>pause()
 window.onkeydown=e=>{
  if(e.repeat)return
  if(e.code==='KeyM')$('sound').click()
  if(!active)return
  keys.add(e.code)
  if(e.code==='KeyP'||e.code==='Escape')pause()
- if(e.code==='KeyR'){reset(checkpoint);tell('Back at the last marker')}
+ const s=sim.state
+ if(e.code==='KeyR'){sim.reset(s.checkpoint);face(s.checkpoint);tell('Back at the last marker')}
  if(e.code==='KeyE'){
-  if(clip)clip=false
-  else if(Math.abs(x-line(z))<2.35){clip=true;belay=z}
+  if(s.clip)s.clip=false
+  else if(Math.abs(sim.p.x-r.line(sim.p.z))<2.1){s.clip=true;s.anchor=sim.p.z}
   else tell('Move closer to the orange rope')
  }
 }
 window.onkeyup=e=>keys.delete(e.code)
 const down=k=>+keys.has(k)
-let axe,shade
-function weather(){
- storm=clamp(.12+.61*Math.sin(clock*.037-1.4)+.35*Math.sin(clock*.083))*(.8+.2*z/end)
- wind=14+storm*48+5*Math.sin(clock*.73)+3*Math.cos(clock*1.8)
-}
 function advance(dt){
- clock+=dt;notice-=dt;weather()
+ const {p,state:s}=sim
+ clock+=dt;elapsed+=dt;notice-=dt;weather()
  yaw+=(down('ArrowRight')-down('ArrowLeft'))*dt*1.7
- pitch=clamp(pitch+(down('ArrowDown')-down('ArrowUp'))*dt*1.25,-1.43,1.43)
- const f=down('KeyW')-down('KeyS'),s=down('KeyD')-down('KeyA'),len=Math.hypot(f,s)||1
- let dx=(f*Math.sin(yaw)+s*Math.cos(yaw))/len,dz=(f*Math.cos(yaw)-s*Math.sin(yaw))/len
- if(clip&&f>0&&!s&&dz>.5){
-  const guide=clamp((line(z+2)-x-.78)/2,-.89,.89)
-  dx=.24*dx+.76*guide;dz=Math.sqrt(1-dx*dx)
+ pitch=clamp(pitch+(down('ArrowDown')-down('ArrowUp'))*dt*1.25,-1.46,1.54)
+ const event=sim.tick(dt,keys,yaw,wind,clock)
+ if(event==='anchor'){save();tell('Anchor secured　·　'+Math.round(r.altitude(p.z))+' m')}
+ if(event==='fall'){face(p.z);tell('Lost footing · Returned to anchor')}
+ if(event==='finish'){
+  done=true;yaw=Math.PI+.4;pitch=.24
+  cam.rotation.set(pitch,yaw,0);pause();return
  }
- const h=ground(x,z),gx=(ground(x+.32,z)-ground(x-.32,z))/.64,gz=(ground(x,z+.32)-ground(x,z-.32))/.64
- const rise=gx*dx+gz*dz,grade=Math.hypot(gx,gz)
- const plant=down('Space'),moving=f||s,hard=rise>1.16
- const pace=(plant?1.26:1.95)*(1-.2*z/end)*(.64+.36*energy/100)/Math.sqrt(1+rise*rise)
- const tired=energy<4
- let target=moving&&!tired&&(!hard||plant)?pace:0
- if(plant&&moving&&target){
-  stroke+=dt*4.9
-  target*=.92+.42*Math.sin(stroke)
-  if(Math.sin(stroke)>0&&Math.sin(stroke-dt*4.9)<=0)step(true)
+ const using=down('Space')&&s.motion>.1
+ const prev=stroke
+ if(using)stroke+=5*dt
+ if(using&&Math.sin(stroke)>0&&Math.sin(prev)<=0){
+  step(true)
+  const x=p.x+Math.sin(yaw)*.76+.16,z=p.z+Math.cos(yaw)*.76
+  if(!r.gap(z)){fx.print(x,z,yaw,true);sim.scatter(new V(x,r.ground(x,z),z))}
  }
- energy=clamp(energy+dt*(moving?-(1.21+Math.max(0,rise)*1.34+.58*plant+storm)*(1+.45*z/end):8.6-2*z/end),0,100)
- const lean=wind*.0018*Math.sin(.7*clock)
- vx+=((dx*target+lean*!!moving)-vx)*(1-Math.exp(-dt*8))
- vz+=(dz*target-vz)*(1-Math.exp(-dt*8))
- // Project gravity onto the local slope when crampon friction gives way.
- const friction=plant&&!tired?5.5:(tired?.5:1.95-.25*storm)
- const downhill=9.81*Math.max(0,grade-friction)/(1+grade*grade)
- if(downhill&&!(!moving&&clip)){vx-=gx*downhill*dt;vz-=gz*downhill*dt}
- x+=vx*dt;z=clamp(z+vz*dt,0,end+1)
- if(clip){
-  belay=Math.max(belay,z)
-  if(belay-z>1.8&&f>=0){z=belay-1.8;vz=0;if(notice<=0)tell('Rope caught · Hold Space to regain grip')}
-  if(f<0)belay=z
-  const offset=x-line(z)
-  if(Math.abs(offset)>1.85){
-   x=line(z)+Math.sign(offset)*1.85;vx=0
-  }
- }else if(Math.abs(x-line(z))>5.2){
-  slip+=dt;vz-=3*dt
-  if(slip>.8||Math.abs(x-line(z))>7){reset(checkpoint);tell('Lost footing · Returned to the last marker');return}
- }else slip=0
- if(z>=checkpoint+40&&z<615){checkpoint=Math.floor(z/40)*40;tell('Anchor secured　·　'+Math.round(8400+ground(line(checkpoint),checkpoint))+' m')}
- const last=gait;gait+=Math.hypot(vx,vz)*dt*8
- if(Math.floor(last/Math.PI)!==Math.floor(gait/Math.PI))step(false)
- eyeY+=(ground(x,z)+1.61-eyeY)*(1-Math.exp(-dt*13))
- cam.position.set(x,eyeY+.045*Math.sin(gait*2)+.018*Math.sin(clock*3),z)
- cam.rotation.set(pitch,yaw,.009*Math.sin(gait)+.009*storm*Math.sin(clock*4))
- const pull=plant&&moving?Math.sin(stroke):0
- axe.position.set(.363+.011*Math.sin(gait),-.30+.021*Math.cos(gait)+pull*.088,.49+.06*pull)
- axe.rotation.set(.25+.48*pull,-.15,.22+.14*pull)
- $('hint').innerHTML=(tired?'Stop to catch your breath':hard&&!plant?'Hold SPACE + W　·　Plant ice axe':slip?'Return to the ridge!':!clip?'E　·　Clip to rope':clock<10?'WASD　Move　 /　 Hold SPACE on steep ice　 /　 E　Unclip':'').replace(/(.+)/,'<span>$1</span>')
- if(z>=619.6&&!won){won=true;yaw=Math.PI+.32;pitch=.23;cam.rotation.set(pitch,yaw,0);pause()}
-}
-function hud(){
- $('zone').textContent=z>613?'Summit':z>520?'Summit ridge':z>480?'Hillary Step':z>380?'South Summit':z>120?'Southeast ridge':'The Balcony'
- $('alt').textContent=Math.min(8849,Math.round(8400+ground(line(z),z))).toLocaleString('en-US')+' m'
- $('route').value=z;$('bar').value=energy;$('clip').textContent=clip?'● Clipped in':'○ Free climbing'
- $('weather').textContent=(storm>.51?'Blowing snow':storm>.18?'Flurries':'Clear')+'　−'+Math.round(21+z*.009+storm*7)+'°C'
- $('wind').textContent=Math.round(wind)+' km/h'
- $('notice').hidden=notice<=0
-}
-async function init(){
- axe=gear(scene,cam);shade=await world(scene)
- const flakes=new B.ParticleSystem('spindrift',3600,scene)
- const dot=new B.DynamicTexture('snow',32,scene),ctx=dot.getContext()
- ctx.fillStyle='white';ctx.beginPath();ctx.arc(16,16,12,0,7);ctx.fill();dot.update()
- flakes.particleTexture=dot;flakes.emitter=cam.position;flakes.minEmitBox=new V(-16,1,-10);flakes.maxEmitBox=new V(4,8,13)
- flakes.minLifeTime=.65;flakes.maxLifeTime=2;flakes.minSize=.014;flakes.maxSize=.052;flakes.updateSpeed=.016
- flakes.direction1=new V(4,-4,1);flakes.direction2=new V(11,-2,-2);flakes.start()
- cam.position.set(-6,ground(-6,0)+4,-8);cam.rotation.set(-.18,-.20,0)
- axe.setEnabled(false);weather();shade(cam.position,storm)
- await scene.whenReadyAsync()
- let painted=false;window.addEventListener("resize",()=>painted=false)
- engine.runRenderLoop(()=>{
-  if(!active&&painted)return
-  painted=!active
-  const dt=Math.min(.15,engine.getDeltaTime()/1000)
-  if(active){
-   for(let t=0;t<dt&&active;t+=1/90)advance(Math.min(1/90,dt-t))
-   hud()
-  }
-  axe.setEnabled(active);shade(cam.position,storm);sound(wind)
-  flakes.emitRate=55+storm*1850;sun.intensity=1.12-storm*.88
-  scene.render()
-  if(!ready){ready=true;$('go').disabled=false;$('go').innerHTML='Begin ascent <span>→</span>'}
+ const last=gait;gait+=Math.min(s.motion,3)*dt*5.7
+ if(Math.floor(last/Math.PI)!==Math.floor(gait/Math.PI)){
+  step(false)
+  const side=Math.cos(gait)>.0?.125:-.125
+  fx.print(p.x+Math.cos(yaw)*side,p.z-Math.sin(yaw)*side,yaw,false)
+ }
+ eyeY+=(p.y+.715-eyeY)*(1-Math.exp(-dt*15))
+ cam.position.set(p.x,eyeY+.026*Math.sin(gait*2)+.017*Math.sin(clock*3),p.z)
+ cam.rotation.set(pitch,yaw,.008*Math.sin(gait)+.012*storm*Math.sin(clock*4))
+ const pull=using?Math.sin(stroke):0
+ kit.axe.position.set(.333+.011*Math.sin(gait)-.1*pull,-.272+.023*Math.cos(gait)+pull*.125,.505+.127*pull)
+ kit.axe.rotation.set(.28+.78*pull,-.15,.2+.11*pull)
+ kit.left.position.set(-.34,-.322-.032*Math.cos(gait)-.06*pull,.56-.077*pull)
+ kit.left.rotation.set(.4-.34*pull,.17,-.25)
+ kit.boots.forEach((boot,i)=>{
+  const d=i?1:-1,a=.12*d,b=.15+.14*d*Math.sin(gait)
+  const x=p.x+a*Math.cos(yaw)+b*Math.sin(yaw),z=p.z-a*Math.sin(yaw)+b*Math.cos(yaw)
+  boot.position.set(x,(r.gap(z)?r.height(z)+.17:r.ground(x,z))+.08*Math.max(0,d*Math.cos(gait)),z)
+  boot.rotation.set(-Math.atan2(r.height(z+.2)-r.height(z-.2),.4),yaw,0)
  })
 }
-init().catch(e=>{console.error(e);$('desc').textContent='The mountain could not load. Reload with WebGL enabled.'})
+function hud(){
+ const {state:s,p}=sim
+ $('zone').textContent=(r.id+1)+' / 8　'+r.name
+ $('alt').textContent=Math.round(r.altitude(p.z)).toLocaleString('en-US')+' m'
+ $('route').max=r.end-1;$('route').value=p.z;$('bar').value=s.energy
+ $('clip').textContent=s.taut?'● Rope holding':s.clip?'● Clipped in':'○ Free climbing'
+ $('weather').textContent=(storm>.6?'Blizzard':storm>.21?'Flurries':'Clear')+'　−'+Math.round(6+(r.altitude(p.z)-5364)*.006+storm*8)+'°C'
+ $('wind').textContent=Math.round(wind)+' km/h'
+ $('notice').hidden=notice<=0
+ const hint=s.energy<4?'Stop to catch your breath':s.taut?'Rope caught · R to reset':s.hard&&!down('Space')?'Hold SPACE + W · Plant ice axe':!s.clip?'E · Clip to rope':s.ladder?'Ladder · Keep to the center':p.z<6?'WASD　Move　 /　 Space　Ice axe　 /　 E　Unclip':''
+ $('hint').innerHTML=hint?'<span>'+hint+'</span>':''
+}
+async function init(){
+ engine=await renderer()
+ $('engine').textContent=engine.isWebGPU?'WebGPU':'WebGL 2'
+ resize();window.onresize=resize
+ await load(saved.id,saved.z)
+ select.hidden=false
+ if(saved.id||saved.z)$('desc').textContent='Resume at '+r.name+' or choose a different stage.'
+ $('go').disabled=false;button()
+ engine.runRenderLoop(()=>{
+  if(busy||(!active&&!paint))return
+  paint=false
+  if(active){
+   carry+=Math.min(.12,engine.getDeltaTime()/1000)
+   while(active&&carry>=1/60){carry-=1/60;advance(1/60)}
+   hud()
+  }
+  for(const item of [kit.axe,kit.left,...kit.boots])item.setEnabled(active)
+  gfx.update(cam.position,clock,storm);sound(wind);scene.render()
+ })
+}
+init().catch(failure)
