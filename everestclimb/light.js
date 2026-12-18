@@ -29,6 +29,14 @@ void main(){
 const vertexSource=`precision highp float;
 attribute vec3 position;
 attribute vec3 normal;
+#ifdef CHASM
+attribute float iceDepth;
+#endif
+varying float depthIce;
+#ifdef RELIEF
+attribute float sunlit;
+#endif
+varying float visibility;
 uniform mat4 world;
 uniform mat4 worldViewProjection;
 uniform sampler2D snowHR;
@@ -39,6 +47,14 @@ uniform float ice;
 varying vec3 p;
 varying vec3 n;
 void main(){
+ depthIce=0.;
+#ifdef CHASM
+ depthIce=iceDepth;
+#endif
+ visibility=1.;
+#ifdef RELIEF
+ visibility=sunlit;
+#endif
  vec3 q=position;
  n=normalize(mat3(world)*normal);
  if(mode<.5){
@@ -63,6 +79,9 @@ uniform sampler2D iceHR;
 uniform sampler2D rockHR;
 uniform sampler2D cloudNoise;
 uniform sampler2D ambientMap;
+uniform sampler2D contactMap;
+varying float depthIce;
+varying float visibility;
 uniform vec3 eye;
 uniform vec3 nearCenter;
 uniform vec3 wideCenter;
@@ -126,50 +145,96 @@ vec3 clouds(vec3 col,vec3 v,float dist){
  return col*(1.-acc.a)+acc.rgb;
 }
 vec3 film(vec3 c){
+ // Preserve snow detail through the highlight shoulder.
  c=max(c,vec3(.0))*exposure;
- return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),.0,1.);
+ vec3 mapped=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
+ return clamp(mapped*1.02-.012,.0,1.);
 }
+// Use a different projection on each face of the mountain. The weights
+// come from the geometric normal so the texture does not swim with the eye.
 void main(){
  float dist=length(p-eye);vec3 v=(p-eye)/dist;
  vec2 st=vec2(.5+atan(v.x,v.z)/6.283185,max(.504,.5+asin(v.y)/3.14159));
- vec3 air=textureLod(sky,st,0.).rgb*vec3(.59,.84,1.06);
+ vec3 skyTex=textureLod(sky,st,0.).rgb;
+ float zenith=smoothstep(-.10,.48,v.y);
+ vec3 atmosphere=mix(vec3(.56,.76,.98),vec3(.036,.119,.258),zenith);
+ float vapor=smoothstep(.44,.85,skyTex.r);
+ vec3 air=mix(atmosphere,skyTex*vec3(1.13,1.15,1.23),vapor*.36);
  float facing=max(0.,dot(v,sun));
- air+=vec3(1.,.71,.41)*(.54*pow(facing,21.)+6.*pow(facing,1400.));
- air=mix(air,vec3(.66,.77,.87),.86*storm);
+ air+=vec3(1.,.77,.51)*(.54*pow(facing,21.)+6.*pow(facing,1400.));
+ air=mix(air,vec3(.55,.68,.81),.93*storm);
  vec3 c=air;
  if(mode<1.5||mode>2.5){
-  vec3 N=normalize(n);if(N.y<0.)N=-N;
+  vec3 G=normalize(n);if(G.y<0.)G=-G;
   bool farfield=mode>.5&&mode<1.5;
-  float sz=farfield?.022:1.;
-  vec2 uv=(p.xz+vec2(.23,.39)*p.y)*sz;
-  vec2 wall=vec2(p.x+.43*p.z,p.y-.24*p.z)*sz;
-  vec3 a=texture2D(snow,uv*.21).rgb;
-  vec3 b=texture2D(rock,wall*.16).rgb;
-  vec3 h=texture2D(snowHR,uv*.21).rgb;
-  vec3 r=texture2D(rockHR,wall*.16).rgb;
-  float field=texture2D(rockHR,uv*.024).r;
-  float cov=smoothstep(.46,.71,N.y+.32*(field-.5)+.26*(b.b-.5)+.14*(h.r-.5)-(farfield?.115:.0));
-  float frost=farfield?0.:clamp(ice*(1.28-.66*field),0.,1.);
-  if(mode>2.5)frost=1.;
-  vec2 iu=mix(wall,uv,smoothstep(.43,.74,N.y))*.14;
-  vec3 ii=texture2D(glacier,iu).rgb,ih=texture2D(iceHR,iu).rgb;
-  vec3 detail=mix(mix(b,a,cov),ii,frost);
-  vec3 hr=mix(mix(r,h,cov),ih,frost);
-  vec2 bump=(detail.rg-.5)*mix(1.12,.63,cov);
-  N=normalize(N+vec3(bump.x,.1*bump.y,bump.y));
-  vec3 albedo=mix(vec3(.075,.086,.104)+vec3(.34,.30,.27)*b.b,vec3(.76,.86,1.)*(.70+.38*a.b),cov);
-  albedo=mix(albedo,mix(vec3(.12,.41,.55),vec3(.89,.97,1.),ii.b),frost);
-  float ao=(.66+.24*hr.r+.1*field)*texture2D(ambientMap,vec2(.5+p.x/64.,(p.z+8.)/256.)).r;
-  float shadow=farfield?0.:occlusion(N);
-  float direct=max(0.,dot(N,sun))*(1.-shadow*.91)*(1.-storm*.89);
+  vec3 w=pow(abs(G),vec3(5.));
+  w/=max(.001,dot(w,vec3(1.)));
+  vec3 q=p*(farfield?.013:1.);
+  vec2 uv=(q.xz+vec2(.23,.39)*q.y)*.21;
+  vec2 atlas=vec2(.5+p.x/64.,(p.z+8.)/256.);
+  vec2 local=texture2D(ambientMap,atlas).rg;
+  float contact=texture2D(contactMap,atlas).r;
+  float closeUp=1.-smoothstep(3.,23.,dist);
+  float field=texture2D(rockHR,uv*.102).r;
+  float drift=texture2D(snowHR,uv*.27+vec2(.33,.48)).r;
+  float track=local.g*(1.-smoothstep(30.,46.,abs(p.x)));
+  // A shallow height offset on compacted snow adds grazing-angle relief.
+  float top=texture2D(snowHR,uv).r;
+  uv-=(top-.51)*v.xz*.008*closeUp/max(.42,abs(dot(G,v)));
+  vec3 snowD=texture2D(snow,uv).rgb;
+  vec3 snowH=texture2D(snowHR,uv).rgb;
+  vec3 grains=texture2D(snow,mat2(3.13,2.79,-2.79,3.13)*uv).rgb;
+  vec3 stone=texture2D(rock,q.zy*.155).rgb*w.x+
+   texture2D(rock,q.xz*.155).rgb*w.y+
+   texture2D(rock,q.xy*.155).rgb*w.z;
+  vec3 stoneHR=texture2D(rockHR,q.zy*.155).rgb*w.x+
+   texture2D(rockHR,q.xz*.155).rgb*w.y+
+   texture2D(rockHR,q.xy*.155).rgb*w.z;
+  vec3 slab=texture2D(glacier,q.zy*.112).rgb*w.x+
+   texture2D(glacier,q.xz*.112).rgb*w.y+
+   texture2D(glacier,q.xy*.112).rgb*w.z;
+  vec3 slabHR=texture2D(iceHR,q.zy*.112).rgb*w.x+
+   texture2D(iceHR,q.xz*.112).rgb*w.y+
+   texture2D(iceHR,q.xy*.112).rgb*w.z;
+  float bank=.29*(field-.5)+.17*(drift-.5)+.20*(stone.b-.5)+.10*(top-.5);
+  float cov=smoothstep(.445,.705,G.y+bank-(farfield?.123:0.));
+  float frost=farfield?0.:smoothstep(.13,.86,ice+.51*(field-.5)+.43*(drift-.5)-.17*G.y);
+  if(mode>2.5)frost=1.-.8*smoothstep(.49,.92,G.y+bank);
+  vec2 grainN=(snowD.rg-.5)*.69+(grains.rg-.5)*.28*closeUp;
+  vec2 bump=mix(mix((stone.rg-.5)*1.03,grainN,cov),(slab.rg-.5)*.77,frost);
+  vec3 T=normalize(cross(G,abs(G.z)>.97?vec3(1.,0.,0.):vec3(0.,0.,1.)));
+  vec3 N=normalize(G+T*bump.x+cross(T,G)*bump.y);
+  float slopeShade=mix(.84,1.,smoothstep(.0,.68,G.y));
+  float trail=1.-track*(.035+.077*(1.-snowH.r));
+  float snowTone=(.83+.29*snowD.b+.12*(drift-.5)+.095*(grains.b-.5)*closeUp)*trail;
+  vec3 albedo=mix(vec3(.099,.103,.119)+vec3(.31,.28,.255)*pow(stone.b,1.35),vec3(.92,.957,1.)*snowTone,cov);
+  vec3 iceColor=mix(vec3(.181,.415,.54),vec3(.68,.9,.96),smoothstep(.035,.86,slab.b*.78+.23*field));
+  iceColor+=vec3(.17,.19,.21)*smoothstep(.42,.88,drift);
+  albedo=mix(albedo,iceColor,frost);
+  vec3 hr=mix(mix(stoneHR,snowH,cov),slabHR,frost);
+  float ao=(.64+.28*hr.r+.08*field)*(farfield?1.:local.r*(1.-contact*.71));
+  float shadow=farfield?1.-visibility:occlusion(G);
+  float light=(1.-shadow*.96)*(1.-storm*.91);
+  float direct=max(0.,dot(N,sun))*light;
   vec3 halfV=normalize(sun-v);
-  float rough=clamp(hr.g,.14,.94);
-  float spec=pow(max(0.,dot(N,halfV)),mix(132.,9.,rough))*(.09+.69*frost+.2*(1.-rough));
-  float fresnel=pow(1.-abs(dot(v,N)),4.);
-  c=albedo*(vec3(.37,.51,.72)*ao+vec3(1.33,1.07,.83)*direct)+direct*spec+fresnel*frost*.17;
-  c*=.72+.37*hr.b;
-  float haze=1.-exp(-dist*(.000067+.009*storm*storm));
-  c=mix(c,mix(vec3(.57,.72,.92),air,.49),haze);
+  float rough=clamp(hr.g,.16,.94);
+  float fresnel=pow(1.-clamp(abs(dot(v,N)),.0,1.),4.);
+  float spec=pow(max(0.,dot(N,halfV)),mix(170.,10.,rough))*(.074+.93*frost+.22*(1.-rough));
+  float glitter=smoothstep(.84,.98,grains.b)*pow(max(0.,dot(halfV,N)),13.)*cov*closeUp;
+  vec3 indirect=vec3(.327,.454,.657)*ao*slopeShade;
+  vec3 warmth=vec3(1.63,1.31,1.03);
+  c=frost*vec3(.048,.091,.098)+albedo*(indirect+warmth*direct)+direct*(spec+glitter*.64)+fresnel*frost*vec3(.11,.18,.235);
+  c*=.77+.34*hr.b;
+#ifdef CHASM
+  // Deep blue absorption and bands of refrozen meltwater below a snowy lip.
+  float strata=sin(9.5*q.y+q.x*1.6+field*13.+slab.b*5.);
+  float rim=1.-smoothstep(.05,.53+.62*drift,depthIce);
+  vec3 transmission=exp(-depthIce*vec3(.53,.31,.22));
+  c=mix(vec3(.021,.069,.11),c+vec3(.024,.035,.042)*strata,transmission);
+  c=mix(c,vec3(.55,.69,.85)*(.52+snowD.b*.56),rim*.92);
+#endif
+  float haze=1.-exp(-dist*(.000052+.007*storm*storm));
+  c=mix(c,mix(vec3(.48,.653,.90),air,.31),haze);
  }
  c=clouds(c,v,dist);
  gl_FragColor=vec4(film(c),1.);
@@ -191,8 +256,8 @@ export function lighting(scene,route,assets){
  }
  const near=cascade(48,local),wide=cascade(445,center)
  const maps={...assets,localDepth:near.rt,wideDepth:wide.rt}
- const mats=[0,1,2,3].map(mode=>{
-  const m=new B.ShaderMaterial('mountain'+mode,scene,{vertexSource,fragmentSource},{attributes:['position','normal'],uniforms:['world','worldViewProjection','sun','axisX','axisY','nearCenter','wideCenter','eye','storm','mode','ice','time','cloudLevel','exposure'],samplers:Object.keys(maps)})
+ const mats=[0,1,2,3,4].map(mode=>{
+  const m=new B.ShaderMaterial('mountain'+mode,scene,{vertexSource,fragmentSource},{attributes:mode===1?['position','normal','sunlit']:mode===4?['position','normal','iceDepth']:['position','normal'],defines:mode===1?['#define RELIEF']:mode===4?['#define CHASM']:[],uniforms:['world','worldViewProjection','sun','axisX','axisY','nearCenter','wideCenter','eye','storm','mode','ice','time','cloudLevel','exposure'],samplers:[...Object.keys(maps),"contactMap"]})
   for(const [name,map] of Object.entries(maps))m.setTexture(name,map)
   m.setFloat('mode',mode).setFloat('ice',[.04,.55,.22,.72,.09,.16,.03,.06][stage])
   m.setVector3('wideCenter',center).setVector3('nearCenter',local)
@@ -219,7 +284,7 @@ export function lighting(scene,route,assets){
    for(const m of mats)m.setVector3('nearCenter',local)
    near.rt.resetRefreshCounter()
   }
-  for(const m of mats)m.setVector3('eye',eye).setFloat('time',time).setFloat('storm',storm).setFloat('exposure',1.18-.11*storm)
+  for(const m of mats)m.setVector3('eye',eye).setFloat('time',time).setFloat('storm',storm).setFloat('exposure',1.12-.07*storm)
  }
  return {mats,update,setup,sun}
 }

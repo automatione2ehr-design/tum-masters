@@ -1,6 +1,6 @@
 import {route,legs,clamp} from './route.js'
-import {build} from './world.js?v=2'
-import {gear} from './gear.js?v=2'
+import {build} from './world.js?v=4'
+import {gear} from './gear.js?v=4'
 import {physics,havok} from './physics.js?v=3'
 import {effects} from './effects.js'
 import {start,toggle,sound} from './audio.js?v=3'
@@ -51,7 +51,8 @@ async function load(id,z=0){
  sun.diffuse=new B.Color3(1,.87,.73)
  const world=await build(scene,r)
  gfx=world.gfx
- kit=gear(scene,cam,r,world.casters)
+ kit=gear(scene,cam,r,world.casters,world.contact)
+ world.finish()
  gfx.setup(world.casters)
  sim=physics(scene,r,world,await havok)
  fx=effects(scene,cam,r)

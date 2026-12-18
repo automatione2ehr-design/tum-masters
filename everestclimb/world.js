@@ -1,4 +1,4 @@
-import {lighting} from './light.js'
+import {lighting} from './light.js?v=4'
 import {clamp} from './route.js'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder,{sin,cos,abs,min,max}=Math
 const cache=new Map()
@@ -12,8 +12,10 @@ async function relief(){
  const g=c.getContext('2d');g.drawImage(im,0,0)
  const d=g.getImageData(0,0,1024,1024).data
  return (e,n)=>{
-  const p=4*(clamp(Math.round(529-n/33.75),0,1023)*1024+clamp(Math.round(516+e/33.75),0,1023))
-  return 256*d[p]+d[p+1]
+  const x=clamp(516+e/33.75,0,1022.99),y=clamp(529-n/33.75,0,1022.99)
+  const i=4*((y|0)*1024+(x|0)),tx=x%1,ty=y%1
+  const h=p=>256*d[p]+d[p+1]
+  return (1-ty)*((1-tx)*h(i)+tx*h(i+4))+ty*((1-tx)*h(i+4096)+tx*h(i+4100))
  }
 }
 function mesh(scene,name,positions,indices,material){
@@ -53,6 +55,9 @@ function ambient(scene,r){
    }
   }
   buf[i*4]=255*clamp(1-ao*.135,.48,1);buf[i*4+3]=255
+  // Compacted trail, in world space, independent of mesh UV seams.
+  const dist=abs((i%w-128)*.25-r.line((i>>8)*.25-8)+.47)
+  buf[i*4+1]=255*clamp((1.12-dist)/.79)
  }
  const atlas=B.RawTexture.CreateRGBATexture(buf,w,h,scene,true,false,B.Texture.TRILINEAR_SAMPLINGMODE)
  atlas.wrapU=atlas.wrapV=B.Texture.CLAMP_ADDRESSMODE
@@ -73,21 +78,35 @@ function textures(scene,r){
 }
 export async function build(scene,r){
  const {line,ground,height,gap,spans,id,end}=r
- const gfx=lighting(scene,r,textures(scene,r))
- const [dem,rock,wall]=await Promise.all([relief(),data('stone.bin'),data('cliff.bin')])
- const [snow,far,sky,ice]=gfx.mats
+ const maps=textures(scene,r),gfx=lighting(scene,r,maps)
+ const [dem,rock,wall,small]=await Promise.all([relief(),data('stone.bin'),data('cliff.bin'),data('shale.bin')])
+ const [snow,far,sky,ice,blue]=gfx.mats
  const dome=M.CreateSphere('sky',{diameter:62000,segments:28},scene)
  dome.material=sky;dome.infiniteDistance=true
  // Rotate the DEM into each chapter's walking direction. Carve out the
  // low-resolution centre where the traversable glacier takes its place.
  const co=cos(r.bearing),si=sin(r.bearing)
  const coord=k=>{const a=abs(k);return Math.sign(k)*33.75*(a+max(0,a-100)**2*.025)}
+ // The distant landscape is outside the two live shadow cascades. Trace
+ // the DEM toward the sun to recover the relief of distant spurs and bowls.
+ const reliefLight=new Float32Array(405*405)
+ const sunDir=new V(-.73,.43+.17*sin(id*.32),.26).normalize()
+ const eastDir=sunDir.x*co+sunDir.z*si,northDir=sunDir.z*co-sunDir.x*si
  const land=grid(scene,'Himalaya',404,404,(i,j)=>{
   const x=coord(i-202),z=coord(j-202),d=Math.hypot(x,z-end*.5)
-  const elevation=dem(r.east+x*co+z*si,r.north+z*co-x*si)-r.alt
+  const e=r.east+x*co+z*si,north=r.north+z*co-x*si
+  const elevation=dem(e,north)-r.alt
+  let horizon=0
+  for(let t=56;t<4400;t*=1.46){
+   const obstruction=dem(e+t*eastDir,north+t*northDir)-r.alt-elevation-t*sunDir.y
+   horizon=max(horizon,obstruction/(t*.12+12))
+   if(horizon>=1)break
+  }
+  reliefLight[i+405*j]=1-clamp(horizon)
   const blend=clamp((d-168)/610)
   return [x,min(elevation,-105+height(clamp(z,0,end)))* (1-blend)+elevation*blend-160*(1-blend),z]
  },far)
+ land.setVerticesData("sunlit",reliefLight,false,1)
  const casters=[],floor=[]
  let seed=id*110+53
  function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -110,7 +129,19 @@ export async function build(scene,r){
    return [x,height(dir<0?0:end)-210-j*15-abs(x)*.26,z]
   },snow)
  }
+ // Bake short-range occlusion below props without darkening their tops.
+ const contacts=new Uint8Array(512*1024*4)
+ function contact(x,z,rx,rz,strength){
+  const cx=256+x*8,cz=(z+8)*4
+  const w=rx*10,h=rz*5
+  for(let y=max(0,Math.floor(cz-h));y<=min(1023,cz+h);y++)
+   for(let i=max(0,Math.floor(cx-w));i<=min(511,cx+w);i++){
+    const k=4*(y*512+i),q=((i-cx)/w)**2+((y-cz)/h)**2
+    contacts[k]=max(contacts[k],strength*255*clamp(1-q)**1.4)
+   }
+ }
  const stone=scan(scene,rock,'boulder',snow),cliff=scan(scene,wall,'outcrop',snow)
+ const chip=scan(scene,small,'scree',snow)
  const batches=new Map()
  function place(template,x,y,z,sx,sy,sz,yaw,mat,tilt=0){
   const m=template.clone('scan')
@@ -122,7 +153,19 @@ export async function build(scene,r){
   const z=rand()*(end+16)-6,d=(rand()<.5?-1:1)*(3.85+rand()**2*37)
   if(gap(z)||(id===0&&z<26))continue
   const x=line(z)+d,s=.27+rand()**3*(id===2?1.05:3.8)
+  contact(x,z,s*.87,s*.72,.9)
   place(stone,x,ground(x,z)-s*.08,z,s*1.35,s*.85,s,rand()*6,id===1||id===3?ice:snow)
+ }
+ // Broken talus clusters along the edge of the route.
+ for(let i=0;i<50;i++){
+  const z0=rand()*end,x0=(rand()<.5?-1:1)*(1.55+rand()*7)
+  for(let j=0;j<5;j++){
+   const z=z0+rand()*1.6,x=line(z)+x0+rand()-.5,s=.055+.31*rand()**2
+   if(gap(z)||abs(x-line(z))<1.24)continue
+   const y=ground(x,z)
+   place(chip,x,y-.045*s,z,s*1.6,s*.68,s,rand()*6,id===1||id===3?ice:snow)
+   contact(x,z,s,s*.8,.84)
+  }
  }
  for(let i=0;i<32;i++){
   const z=rand()*end,side=i%2?-1:1
@@ -132,10 +175,17 @@ export async function build(scene,r){
  }
  for(const [a,b] of spans){
   for(const z of [a,b]){
-   const edge=grid(scene,'crevasse',70,16,(i,j)=>{
-    const x=line(z)+(i-35)*.9
-    return [x,ground(x,z)-j*1.65,z+min(1,j*.28)*(.7*sin(i*.44+j*.2)+.2*sin(i*6+j))]
-   },ice)
+   const depths=[]
+   const edge=grid(scene,'crevasse',180,36,(i,j)=>{
+    const x=line(z)+(i-90)*.36,t=j/36
+    const depth=26*t**1.72
+    const offset=.36*sin(x*2.2+depth*.24)+.14*sin(x*4.8-depth*.61)+.06*sin(x*14+depth)
+    const notch=.5+.5*sin(x*1.8-depth*.6+sin(x*3.4))
+    const lip=min(1,depth*3.6)
+    depths.push(depth)
+    return [x,ground(x,z)-depth+.05*lip*sin(i*3+j),z+(a===z?1:-1)*lip*(offset+.5*notch-.28)]
+   },blue)
+   edge.setVerticesData('iceDepth',new Float32Array(depths),false,1)
    casters.push(edge)
   }
   const chasm=M.CreateBox('blue depths',{width:100,height:1,depth:b-a+5},scene)
@@ -145,6 +195,11 @@ export async function build(scene,r){
  for(const list of batches.values()){
   while(list.length)casters.push(B.Mesh.MergeMeshes(list.splice(0,24),true,true))
  }
- stone.dispose();cliff.dispose()
- return {gfx,casters,floor,land}
+ stone.dispose();cliff.dispose();chip.dispose()
+ function finish(){
+  const contactMap=B.RawTexture.CreateRGBATexture(contacts,512,1024,scene,true,false,B.Texture.TRILINEAR_SAMPLINGMODE)
+  contactMap.wrapU=contactMap.wrapV=B.Texture.CLAMP_ADDRESSMODE
+  for(const m of gfx.mats)m.setTexture('contactMap',contactMap)
+ }
+ return {gfx,casters,floor,land,contact,finish}
 }

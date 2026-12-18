@@ -1,23 +1,52 @@
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder
-export function gear(scene,cam,r,casters){
+export function gear(scene,cam,r,casters,contact){
  const {line,ground,height,gap,spans,id,end}=r
+ const {PI,sin,cos,pow}=Math
  const mats={},groups={}
- // Small-scale weave and brushed hardware break up broad specular highlights.
- const fabric=new B.DynamicTexture('ripstop',256,scene,true)
- const ctx=fabric.getContext('2d'),pix=ctx.createImageData(256,256)
- for(let i=0;i<65536;i++){
-  const x=i%256,y=i>>8
-  const tone=213+Math.random()*39+((x+y)%2?0:-18)-(x%24<2||y%24<2?19:0)
-  pix.data.set([tone,tone,tone,255],i*4)
+ // Weave, abrasion and machining marks use independent UV scales.
+ function pattern(name,size,make,us,vs,bump=false){
+  const t=new B.DynamicTexture(name,size,scene,true)
+  const ctx=t.getContext(),p=ctx.createImageData(size,size)
+  let seed=257
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+   const i=(x+size*y)*4,v=make(x,y,random)
+   if(bump){
+    p.data[i]=128+(v-204)*.47;p.data[i+1]=128+(random()-.5)*27;p.data[i+2]=252
+   }else p.data[i]=p.data[i+1]=p.data[i+2]=v
+   p.data[i+3]=255
+  }
+  ctx.putImageData(p,0,0);t.update()
+  t.wrapU=t.wrapV=B.Texture.WRAP_ADDRESSMODE;t.uScale=us;t.vScale=vs;t.anisotropicFilteringLevel=4
+  return t
  }
- ctx.putImageData(pix,0,0);fabric.update();fabric.uScale=3;fabric.vScale=2
- fabric.wrapU=fabric.wrapV=B.Texture.WRAP_ADDRESSMODE
+ const weave=(x,y,r)=>215+r()*31-((x+y)%2)*18-(x%32<2||y%32<2?13:0)+7*Math.sin(.09817*(x+y))
+ const fabric=pattern('ripstop',256,weave,1,2)
+ const twill=pattern('twill',256,weave,1,1,true)
+ const scuff=(x,y,r)=>202+31*r()+12*Math.sin(x*1.92)+9*Math.sin(x*.12+y*.04)-(r()<.005?55:0)
+ const steel=pattern('brushed alloy',256,scuff,1,1)
+ const knurl=pattern('dry grip',256,(x,y,r)=>180+r()*45+31*sin((x+y)*.78)*sin((x-y)*.78),1,1,true)
+ const rope=pattern('braided sheath',128,(x,y,r)=>{
+  const a=(x+y)%32,b=(x-y+128)%32
+  return 176+r()*30+35*cos(.39*(a<16?b:a))+(b<4?45:0)
+ },1,5)
+ const stamp=pattern('block printed cotton',256,(x,y,r)=>{
+  const edge=Math.min(x,y,255-x,255-y),u=x-128,v=y-128,d=Math.hypot(u,v)
+  const ring=d<65&&Math.cos(d*.43+4*Math.sin(Math.atan2(v,u)*8))>.27
+  const ink=edge===18||edge===12||ring||((y%9)<3&&x%12>3&&d>68&&edge>25)
+  return (ink?95:196)+r()*47
+ },1,1)
+ const banners=['2e5197','e6dfc7','b93224','298766','e6af28']
  function mat(hex){
   if(!mats[hex]){
    const m=mats[hex]=new B.StandardMaterial(hex,scene)
    m.diffuseColor=B.Color3.FromHexString('#'+hex)
    const metal=['929fa9','b0bbc6','b1bcbe','c7cbd2','98a6af','8797a8'].includes(hex)
-   if(!metal)m.diffuseTexture=fabric
+   const glove=['18212c','1a2028','303844','303845','3a3d40'].includes(hex)
+   m.diffuseTexture=metal?steel:banners.includes(hex)?stamp:hex==='ff4813'?rope:fabric
+   if(glove)m.bumpTexture=knurl
+   if(['ba491c','ee941c','d89e1d','cc4c16','d94e12','28303a'].includes(hex))m.bumpTexture=twill
+   if(metal)m.diffuseColor.scaleInPlace(.89)
    m.specularColor=metal?new B.Color3(.77,.81,.85):new B.Color3(.086,.086,.086)
    m.specularPower=metal?72:18
   }return mats[hex]
@@ -37,11 +66,15 @@ export function gear(scene,cam,r,casters){
   const o=M.CreateSphere('form',{segments:8},scene);o.scaling.set(x,y,z)
   return attach(o,p,col,parent)
  }
- const point=z=>new V(line(z)+(gap(z)?.36:0),[-1,-.5,0,.5,1].reduce((sum,t)=>sum+ground(line(z+t),z+t),0)/5+.65,z)
+ const point=z=>{
+  const offset=spans.reduce((o,[a,b])=>Math.max(o,.36*Math.max(0,Math.min(1,z-a+1.5,b-z+1.5))),0)
+  const y=[-1,-.5,0,.5,1].reduce((sum,t)=>sum+ground(line(z+t),z+t),0)/5
+  return new V(line(z)+offset,y+.65,z)
+ }
  let prev=point(0)
  for(let z=0;z<=end;z+=.5){
   const p=point(z);p.y-=.17*Math.sin(Math.PI*(z%10)/10)
-  if(z)rod(prev,p,.023,'ff4813')
+  if(z)rod(prev,p,.016,'ff4813')
   prev=p
   if(z%10===0&&!gap(z)){
    rod(p.add(new V(0,-.86,0)),p.add(new V(0,.32,0)),.041,'303a4a')
@@ -66,49 +99,109 @@ export function gear(scene,cam,r,casters){
    for(let j=0;j<=4;j++){
     const p=V.Lerp(A,D,j/4).add(off)
     rod(p,p.add(new V(0,.76,0)),.017,'566371')
+    rod(p,p.add(new V(0,.075,0)),.042,'202732')
+    for(let turn=0;turn<3;turn++)ball(p.add(new V(0,.71+.021*turn,0)),.074,.028,.076,'d18a31')
    }
    rod(A.add(off).add(new V(0,.76,0)),D.add(off).add(new V(0,.76,0)),.015,'ff9228')
+  }
+  // Extend each rail onto the snow bank, with a pair of crossbars and
+  // buried pickets so even uneven lips have a visible bearing point.
+  for(const [edge,dir] of [[A,-1],[D,1]]){
+   const z=edge.z+dir*.85,tip=new V(line(z),ground(line(z),z)+.06,z)
+   for(const sign of [-1,1]){
+    const offset=side.scale(.36*sign)
+    const seat=tip.add(offset)
+    rod(edge.add(offset),seat,.038,'b0bbc6')
+    rod(seat.add(new V(0,-.49,0)),seat.add(new V(0,.16,0)),.034,'303a4a')
+    rod(seat.add(new V(0,.10,0)),seat.add(new V(0,.17,0)),.042,'ff9524')
+   }
+   for(let j=1;j<=3;j++){
+    const p=V.Lerp(edge,tip,j/3)
+    rod(p.subtract(side.scale(.36)),p.add(side.scale(.36)),.031,'b1bcbe')
+   }
   }
   const steps=Math.ceil(V.Distance(A,D)/.26)
   for(let k=0;k<=steps;k++){
    const p=V.Lerp(A,D,k/steps)
-   rod(p.subtract(side.scale(.36)),p.add(side.scale(.36)),.038,'b1bcbe')
+   rod(p.subtract(side.scale(.36)),p.add(side.scale(.36)),.029,'b1bcbe')
+   for(const edge of [-1,1]){
+    const cap=p.add(side.scale(.36*edge))
+    ball(cap,.088,.084,.091,'566371')
+    ball(cap.add(new V(0,.035,0)),.045,.027,.044,'c7cbd2')
+   }
   }
+ }
+ // Panels use curved seams and sag between tensioned poles.
+ function panel(label,n,m,point,color,reverse=false){
+  const pos=[],indices=[],uv=[],normals=[]
+  for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+   const u=i/n,v=j/m,k=j*(n+1)+i
+   pos.push(...point(u,v).asArray());uv.push(u,v)
+   if(i&&j)indices.push(k-n-2,k-n-1,k,k-n-2,k,k-1)
+  }
+  if(reverse)indices.reverse()
+  B.VertexData.ComputeNormals(pos,indices,normals)
+  const mesh=new B.Mesh(label,scene)
+  Object.assign(new B.VertexData(),{positions:pos,normals,indices,uvs:uv}).applyToMesh(mesh)
+  attach(mesh,V.Zero(),color);mesh.material.backFaceCulling=false;mesh.material.twoSidedLighting=true
+  return mesh
  }
  if([0,2,4].includes(id)){
   for(let i=0;i<(id===0?16:6);i++){
-   const z=-4+Math.floor(i/2)*4.7,x=line(z)+(i%2?1:-1)*(4.4+rnd()*3)
-   const y=ground(x,z)-.24,c=new V(x,y,z)
-   const tent=attach(M.CreateSphere('expedition tent',{slice:.5,segments:12,diameterX:4.5,diameterY:4.1,diameterZ:3.7},scene),c,i%3?'f39416':'d94716')
-   tent.material.backFaceCulling=false
-   for(const t of [-.8,.8]){
-    let last
-    for(let j=0;j<=18;j++){
-     const a=j*Math.PI/18
-     const p=c.add(new V(2.29*Math.cos(a)*Math.cos(t),2.08*Math.sin(a),1.99*Math.cos(a)*Math.sin(t)))
-     if(last)rod(last,p,.038,'383531')
-     last=p
+   const z=-4+Math.floor(i/2)*4.7+(rnd()-.5)*.65
+   const x=line(z)+(i%2?1:-1)*(4.4+rnd()*3)
+   const y=ground(x,z)-.16
+   const radius=1.7+rnd()*.53,H=1.48+rnd()*.41,rot=(i%2?PI:0)+.47*(rnd()-.5)
+   const shell=['ba491c','ee941c','d89e1d','cc4c16'][i%4]
+   contact(x,z,radius*1.36,radius*1.16,1)
+   const point=(a,t,lift=0)=>{
+    const v=t*PI*.5
+    const stress=sin(4*a+PI/2)**2
+    const fold=.012*sin(52*a+3*t)*sin(11*t+8*a)+.014*sin(24*a-2*t)
+    const rad=radius*pow(Math.max(0,cos(v)),.87)*(1-stress*.07*sin(PI*t)+fold*(1-t))+lift
+    return new V(x+rad*cos(a+rot),y+H*sin(v)-.046*stress*sin(PI*t)+.46*Math.min(0,t),z+rad*sin(a+rot))
+   }
+   for(let seg=0;seg<8;seg++){
+    const a=(seg-.5)*PI/4
+    const surface=(u,v)=>point(a+u*PI/4,v*.81+.11)
+    panel('flysheet',14,13,surface,seg===0?'28303a':shell,true)
+    panel('snow skirt',14,3,(u,v)=>point(a+u*PI/4,-.22+v*.33,.015),'293440',true)
+    for(let j=0;j<13;j++){
+     const p=point(a,j/13,.018),q=point(a,(j+1)/13,.018)
+     rod(p,q,seg%2?.012:.018,seg%2?'64442e':'202732')
+     if(j%4===1)ball(p,.048,.078,.048,'beb89e')
+    }
+    if(seg%2===0){
+     const p=point(a,.48,.035),q=point(a,.1,.74)
+     q.y=ground(q.x,q.z)
+     rod(p,q,.007,'dca43d');rod(q,q.add(new V(0,.12,.025)),.014,'34383c')
     }
    }
-   const dx=i%2?-1:1
-   ball(c.add(new V(dx*1.87,.4,0)),.87,2.36,1.49,'343539')
-   for(const side of [-1,1]){
-    rod(c.add(new V(dx*2.15,.21,side*.52)),c.add(new V(dx*2.15,1.12,side*.28)),.022,'f8be62')
-    rod(c.add(new V(dx*2.15,1.12,side*.28)),c.add(new V(dx*2,1.44,0)),.021,'f8be62')
+   for(const sign of [-1,1]){
+    let prev
+    for(let k=0;k<=14;k++){
+     const f=k/14,p=point(sign*.32*cos(f*1.57),.08+.54*f,.049)
+     if(prev)rod(prev,p,.013,'d2b88a')
+     prev=p
+    }
    }
-   for(const k of [-1,1])rod(c.add(new V(dx*.9,1.48,k*1.04)),c.add(new V(dx*2.65,-.1,k*1.64)),.013,'e8b15a')
+   panel('roof vent',48,6,(u,v)=>point(2*PI*u,.77+.23*v,.105*(1-v)).add(new V(0,.055,0)),i%3?'d6781b':'9e3719',true)
   }
  }
  // Wind-torn strings of prayer flags at the summit and staging area.
  for(const z of (id===7?[end-3]:id===0?[5]:[-2])){
   for(const x of [-3,3]){
    const p=new V(x+line(z),ground(line(z),z),z)
-   rod(p.add(new V(0,-2,0)),p.add(new V(0,2.3,0)),.035,'333843')
+   rod(p.add(new V(0,-2,0)),p.add(new V(0,2.78,0)),.035,'333843')
   }
   for(let i=0;i<20;i++){
-   const x=i*.3-3,p=new V(x+line(z),ground(line(z),z)+1.48+.065*x*x,z)
-   const f=attach(M.CreatePlane('cloth',{width:.28,height:.39},scene),p,['2054c1','ffffff','e32812','1a955a','f4ba24'][i%5])
-   f.rotation.x=.3+rnd()*.55;f.rotation.z=rnd()*.3;f.material.backFaceCulling=false
+   const x=i*.3-3,p=new V(x+line(z),ground(line(z),z)+1.93+.065*x*x,z)
+   const fold=rnd()*PI,h=.31+rnd()*.1
+   panel('prayer flag',10,8,(u,v)=>p.add(new V(
+    (u-.5)*.29+.083*v+.019*sin(u*12+v*7+fold)*v,
+    .18-h*v+.039*x*(u-.5)+.021*v*cos(u*12+fold),
+    .21*v+.026*sin(u*16+v*3+fold)*v
+   )),banners[i%5])
    rod(p.add(new V(-.15,.18,0)),p.add(new V(.15,.18+.039*x,0)),.012,'333843')
   }
  }
@@ -117,9 +210,51 @@ export function gear(scene,cam,r,casters){
  const black='18212c',metal='929fa9'
  rod(new V(0,-.33,0),new V(0,.22,0),.019,'ee6321',axe)
  rod(new V(0,-.16,0),new V(0,.04,0),.024,black,axe)
- rod(new V(-.12,.19,.05),new V(.068,.218,-.03),.017,metal,axe)
- rod(new V(-.12,.19,.05),new V(-.182,.137,.09),.011,black,axe)
- for(let i=0;i<6;i++)rod(new V(-.12+i*.013,.18,.05),new V(-.127+i*.013,.16,.05),.004,black,axe)
+ // Forged pick with a swept tip, serrated underside and a bevel on both faces.
+ const outline=[[-.191,.127],[-.169,.174],[-.117,.211],[-.05,.231],[.034,.227],[.08,.222],[.08,.208],[.02,.197],[-.05,.198]]
+ for(let j=0;j<8;j++){
+  const x=-.053-j*.012,y=.197-j*.0036
+  outline.push([x,y],[x-.011,y-.012],[x-.012,y-.003])
+ }
+ outline.push([-.174,.148])
+ const blade=new B.Mesh('pick',scene),positions=[],indices=[],normals=[],uvs=[]
+ const L=outline.length
+ for(const side of [-1,1]){
+  for(const [x,y] of outline){
+   positions.push(x,y,-x*.31+side*(.002+.007*(x+.191)/.271))
+   uvs.push((x+.191)/.271,(y-.127)/.105)
+  }
+ }
+ for(let i=0;i<L;i++){
+  const j=(i+1)%L
+  indices.push(i,j,i+L,j,j+L,i+L)
+ }
+ // Triangulate the two profiles by clipping convex ears.
+ const turn=(i,j,k)=>{
+  const a=outline[i],b=outline[j],c=outline[k]
+  return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+ }
+ const rest=outline.map((_,i)=>i)
+ while(rest.length>2){
+  const idx=rest.findIndex((b,i)=>{
+   const a=rest[(i+rest.length-1)%rest.length],c=rest[(i+1)%rest.length]
+   return turn(a,b,c)<0&&!rest.some(k=>k!==a&&k!==b&&k!==c&&turn(a,b,k)<=0&&turn(b,c,k)<=0&&turn(c,a,k)<=0)
+  })
+  if(idx<0)break
+  const a=rest[(idx+rest.length-1)%rest.length],b=rest[idx],c=rest[(idx+1)%rest.length]
+  indices.push(a,b,c,c+L,b+L,a+L);rest.splice(idx,1)
+ }
+ B.VertexData.ComputeNormals(positions,indices,normals)
+ Object.assign(new B.VertexData(),{positions,indices,normals,uvs}).applyToMesh(blade)
+ attach(blade,V.Zero(),metal,axe);blade.material.backFaceCulling=false;blade.material.twoSidedLighting=true
+ for(let i=0;i<4;i++){
+  const a=outline[i],b=outline[i+1]
+  rod(new V(a[0],a[1],-a[0]*.31),new V(b[0],b[1],-b[0]*.31),.0017,'c7cbd2',axe)
+ }
+ for(let i=0;i<3;i++){
+  const x=-.042-i*.023
+  ball(new V(x,.215-.004*i,-x*.31-.009),.011,.011,.005,'202732',axe)
+ }
  ball(new V(0,.21,0),.065,.058,.058,black,axe)
  ball(new V(.02,-.055,-.021),.126,.145,.127,black,axe)
  for(let i=0;i<4;i++)ball(new V(-.026,-i*.029,.001),.073,.039,.079,'303845',axe)
