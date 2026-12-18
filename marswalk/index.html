@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mars Rover · Six-wheel driving simulator for PC</title>
+<meta name="description" content="Drive a six-wheel rover through a Martian canyon. Survey seven outposts and return to base in this free off-road PC browser game by Arpit Karwasara.">
+<link rel="canonical" href="https://www.arpitkarwasara.in/marswalk/">
+<meta property="og:image" content="https://www.arpitkarwasara.in/marswalk/rim.webp">
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#160e0b;color:#fff7e9;font:13px monospace;letter-spacing:1.2px;user-select:none}
+canvas,main,#shade{width:100vw;height:100vh;position:absolute;inset:0}
+main{pointer-events:none;text-shadow:0 2px 6px #110806bf;background:linear-gradient(#14070461,transparent 24%,transparent 71%,#1a0a04ab);box-shadow:inset 0 0 90px #25090057}
+header,footer{position:absolute;left:3.7%;right:3.7%;display:flex;align-items:center;justify-content:space-between}
+header{top:5%}footer{bottom:6%;align-items:flex-end}
+b{color:#ffcf9d}strong{font:900 italic 24px Arial;letter-spacing:-1px}
+#compass{position:absolute;left:50%;transform:translateX(-50%);text-align:center;width:24vw}
+#compass:after{content:"";display:block;height:6px;background:repeating-linear-gradient(90deg,#ffffff99 0 1px,transparent 1px 4%);margin-top:7px}
+#dot{position:absolute;top:50%;left:50%;width:4px;height:4px;border-radius:50%;background:white;box-shadow:0 1px 3px black}
+#marker{position:absolute;text-align:center;transform:translate(-50%,-100%);font-weight:bold}
+#marker:after{content:'';display:block;width:12px;height:12px;transform:rotate(45deg);border:2px solid #ffdc9d;margin:12px auto;box-shadow:1px 1px 5px #3c1c05}
+#dest{font:600 25px Arial;letter-spacing:-.8px;display:block;margin-top:6px}
+#meter{height:5px;margin:10px 0;background:repeating-linear-gradient(to right,transparent 0 9px,#231711aa 9px 12px),linear-gradient(to right,#ffd7a6 var(--eff,100%),#fff4 0)}
+#event{position:absolute;left:50%;transform:translateX(-50%);bottom:13%;font:bold 17px Arial;text-align:center}
+#shade{background:linear-gradient(90deg,#1d0c08cf,#170a0614 79%);display:flex;align-items:center;padding:7vw}
+section{max-width:535px}h1{font:900 italic clamp(64px,7.6vw,122px)/.86 Arial;margin:23px 0;letter-spacing:-.065em}i{color:#ffb170}
+p{font:17px/1.55 Arial;letter-spacing:.15px;max-width:425px;color:#fff0e0}
+button,a{cursor:pointer;color:inherit;font:inherit;letter-spacing:inherit;text-decoration:none}
+button{border:1px solid #fff7;border-radius:32px;background:#2e1d1777;padding:12px 19px;pointer-events:auto}
+button:hover{border-color:white;background:#5c392d}
+#start{background:#ffc084;color:#21130c;border:none;font-weight:bold;padding:17px 27px;margin-right:14px}
+#start:hover{background:#ffdbb6}
+nav{display:flex;align-items:center;gap:13px;margin-top:26px}
+#tips{line-height:2;color:#fff7ed}#shade[hidden],[hidden]{display:none!important}
+@media(max-height:620px){h1{font-size:54px}#shade{padding:4vw}nav{margin-top:8px}}
+#axles{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:auto auto;gap:4px 19px;background:linear-gradient(to right,transparent 43%,#ffffff80 43% 57%,transparent 57%)}
+#axles span{width:9px;height:15px;background:#ffb063;border-radius:2px;box-shadow:0 0 4px #362520}
+#axles .free{background:transparent;border:1px solid white}
+#event{bottom:16%}
+#meter{background:repeating-linear-gradient(90deg,transparent 0 7px,#170c08aa 7px 10px),linear-gradient(90deg,#ffcc90 var(--eff),#ffffff50 0)}
+#motion{font-size:17px}
+</style></head>
+<body>
+<canvas></canvas>
+<main hidden>
+<header><strong>MARS <i>ROVER</i></strong><div id="compass"></div><div><button id="sound">♫ ON</button> <button id="pause">Ⅱ MENU</button></div></header>
+<div id="dot"></div><div id="marker"></div><div id="axles"></div><div id="event"></div>
+<footer><div><b id="motion"></b><div id="meter"></div><span id="grade"></span></div>
+<div style="text-align:right"><b id="task"></b><span id="dest"></span></div></footer>
+</main>
+<div id="shade"><section>
+<b id="eyebrow">SOL 01 &nbsp; / &nbsp; SURFACE SURVEY</b>
+<h1>MARS <i>ROVER</i></h1>
+<p id="description">Preparing the landing zone…</p>
+<div id="tips" hidden>WASD &nbsp; Drive &nbsp;·&nbsp; Mouse &nbsp; Look around<br>Space &nbsp; Brake &nbsp;·&nbsp; L &nbsp; Low range &nbsp;·&nbsp; C &nbsp; Camera<br>R &nbsp; Recover &nbsp;·&nbsp; M &nbsp; Music &nbsp;·&nbsp; Esc &nbsp; Pause<br>H &nbsp; Hide instruments &nbsp;·&nbsp; Arrows &nbsp; Drive</div>
+<nav><button id="start" hidden>START ENGINE &nbsp; →</button><button id="again" hidden>RESTART</button><a href="/">All games ↗</a></nav>
+</section></div>
+<script>
+const $=id=>document.getElementById(id);
+function fail(msg){$('shade').hidden=false;$('description').textContent=msg;$('start').hidden=true}
+if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)fail('Mars Rover requires a PC. Open this link on a desktop with a keyboard and mouse.');
+else{
+ window.addEventListener('error',e=>fail(e.message||'Refresh to reload the game.'));
+ function load(name,next){let tag=document.createElement('script');tag.src=name+'.js';tag.onload=()=>{if(next)next()};tag.onerror=()=>fail('Download interrupted. Refresh to try again.');document.body.append(tag)}
+ load('world',()=>load('scene',()=>load('rover',()=>load('game'))))
+}
+</script></body></html>
