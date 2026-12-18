@@ -1,0 +1,15 @@
+Everest Climb
+
+Babylon.js 7.54.3 (Apache 2.0), shared with /racecar/vendor/.
+Poly Haven, CC0. Color and normal channels repacked for the terrain shader.
+https://polyhaven.com/a/snow_02
+https://polyhaven.com/a/dark_rock
+https://polyhaven.com/a/kloppenheim_06_puresky
+Barlow Condensed ExtraBold, Jeremy Tribby and the Barlow Project Authors, SIL OFL (OFL.txt).
+
+Background relief adapted from Mapzen Terrain Tiles via AWS Open Data, zoom 11, tiles 1517–1519 / 857–858.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+Includes NASA SRTM elevation data. The playable foreground is an original interpretation of the southeast ridge, with compressed distances and simulated weather. Not for navigation.
+
+Original synthesized music and effects via Web Audio.
