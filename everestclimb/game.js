@@ -1,14 +1,15 @@
 import {route,legs,clamp} from './route.js'
 import {build} from './world.js?v=2'
 import {gear} from './gear.js?v=2'
-import {physics,havok} from './physics.js'
+import {physics,havok} from './physics.js?v=3'
 import {effects} from './effects.js'
-import {start,toggle,sound,step} from './audio.js'
+import {start,toggle,sound} from './audio.js?v=3'
+import {stride} from './stride.js'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const canvas=$('view'),keys=new Set(),select=$('select'),saveKey='everest-expedition-2'
 let engine,scene,cam,r,sim,kit,fx,gfx,sun,sky
 let busy=true,active=false,paused=false,done=false,paint=true,drag=false,locked=false
-let clock=0,yaw=0,pitch=0,eyeY=0,stroke=0,gait=0,notice=0,wind=0,storm=0,carry=0,elapsed=0
+let clock=0,yaw=0,pitch=0,eyeY=0,feet,notice=0,wind=0,storm=0,carry=0,elapsed=0
 let saved
 try{saved=JSON.parse(localStorage.getItem(saveKey))}catch{}
 if(!Number.isInteger(saved?.id)||!legs[saved.id])saved={id:0,z:0,time:0}
@@ -36,7 +37,7 @@ async function renderer(){
 function face(z){
  yaw=Math.atan((r.line(z+4)-r.line(z))/4)
  pitch=-Math.atan2(r.height(z+5)-r.height(z),5)*.8+.08
- eyeY=sim.p.y+.72;carry=gait=stroke=0
+ eyeY=sim.p.y+.72;carry=0;feet.reset()
 }
 async function load(id,z=0){
  busy=true;active=false;keys.clear()
@@ -54,6 +55,7 @@ async function load(id,z=0){
  gfx.setup(world.casters)
  sim=physics(scene,r,world,await havok)
  fx=effects(scene,cam,r)
+ feet=stride(r,kit,fx,sim)
  sim.reset(clamp(z,0,r.end-2));face(sim.p.z);notice=0;done=false
  cam.position.set(-6.8,r.ground(-6.8,-3)+3.7,-4.9)
  cam.rotation.set(-.22,.4,0)
@@ -78,7 +80,7 @@ function pause(){
  $('hud').hidden=true;$('menu').hidden=false;$('reset').hidden=false
  select.hidden=false;select.value=done?(r.id+1)%8:r.id
  $('title').innerHTML=done?(r.id===7?'Summit<br>reached':'Stage<br>complete'):'Climb<br>paused'
- $('desc').textContent=done?(r.id===7?'8,849 m · You made it to the summit. Total climbing time '+Math.floor(elapsed/60)+' min '+Math.floor(elapsed%60)+' sec.':legs[r.id+1][7]):'Hold Space on steep ground. Stop to recover. R returns you to the last anchor. Choose a stage to travel there.'
+ $('desc').textContent=done?(r.id===7?'8,849 m · You made it to the summit. Total climbing time '+Math.floor(elapsed/60)+' min '+Math.floor(elapsed%60)+' sec.':legs[r.id+1][7]):'Hold Shift for careful steps, Space for steep climbs. Stop to recover. R returns you to the last anchor. Choose a stage to travel there.'
  if(!done)save()
  else if(r.id<7){
   saved={id:r.id+1,z:0,time:elapsed}
@@ -151,34 +153,16 @@ function advance(dt){
   done=true;yaw=Math.PI+.4;pitch=.24
   cam.rotation.set(pitch,yaw,0);pause();return
  }
- const using=down('Space')&&s.motion>.1
- const prev=stroke
- if(using)stroke+=5*dt
- if(using&&Math.sin(stroke)>0&&Math.sin(prev)<=0){
-  step(true)
-  const x=p.x+Math.sin(yaw)*.76+.16,z=p.z+Math.cos(yaw)*.76
-  if(!r.gap(z)){fx.print(x,z,yaw,true);sim.scatter(new V(x,r.ground(x,z),z))}
- }
- const last=gait;gait+=Math.min(s.motion,3)*dt*5.7
- if(Math.floor(last/Math.PI)!==Math.floor(gait/Math.PI)){
-  step(false)
-  const side=Math.cos(gait)>.0?.125:-.125
-  fx.print(p.x+Math.cos(yaw)*side,p.z-Math.sin(yaw)*side,yaw,false)
- }
- eyeY+=(p.y+.715-eyeY)*(1-Math.exp(-dt*15))
- cam.position.set(p.x,eyeY+.026*Math.sin(gait*2)+.017*Math.sin(clock*3),p.z)
- cam.rotation.set(pitch,yaw,.008*Math.sin(gait)+.012*storm*Math.sin(clock*4))
- const pull=using?Math.sin(stroke):0
- kit.axe.position.set(.333+.011*Math.sin(gait)-.1*pull,-.272+.023*Math.cos(gait)+pull*.125,.505+.127*pull)
+ const {swing,lift,pull,weight}=feet.update(dt,yaw)
+ const breath=.006+.006*(1-s.energy/100)
+ const shift=.017*swing
+ eyeY+=(p.y+.715-eyeY)*(1-Math.exp(-dt*13))
+ cam.position.set(p.x+Math.cos(yaw)*shift,eyeY+.032*lift+breath*Math.sin(clock*2.9),p.z-Math.sin(yaw)*shift)
+ cam.rotation.set(pitch,yaw,.007*swing+.006*storm*Math.sin(clock*4))
+ kit.axe.position.set(.333+.013*swing-.10*pull,-.272+.022*weight*Math.cos(s.phase)+pull*.125,.505+.127*pull)
  kit.axe.rotation.set(.28+.78*pull,-.15,.2+.11*pull)
- kit.left.position.set(-.34,-.322-.032*Math.cos(gait)-.06*pull,.56-.077*pull)
+ kit.left.position.set(-.34,-.322-.026*weight*Math.cos(s.phase)-.06*pull,.56-.077*pull)
  kit.left.rotation.set(.4-.34*pull,.17,-.25)
- kit.boots.forEach((boot,i)=>{
-  const d=i?1:-1,a=.12*d,b=.15+.14*d*Math.sin(gait)
-  const x=p.x+a*Math.cos(yaw)+b*Math.sin(yaw),z=p.z-a*Math.sin(yaw)+b*Math.cos(yaw)
-  boot.position.set(x,(r.gap(z)?r.height(z)+.17:r.ground(x,z))+.08*Math.max(0,d*Math.cos(gait)),z)
-  boot.rotation.set(-Math.atan2(r.height(z+.2)-r.height(z-.2),.4),yaw,0)
- })
 }
 function hud(){
  const {state:s,p}=sim
@@ -189,7 +173,7 @@ function hud(){
  $('weather').textContent=(storm>.6?'Blizzard':storm>.21?'Flurries':'Clear')+'　−'+Math.round(6+(r.altitude(p.z)-5364)*.006+storm*8)+'°C'
  $('wind').textContent=Math.round(wind)+' km/h'
  $('notice').hidden=notice<=0
- const hint=s.energy<4?'Stop to catch your breath':s.taut?'Rope caught · R to reset':s.hard&&!down('Space')?'Hold SPACE + W · Plant ice axe':!s.clip?'E · Clip to rope':s.ladder?'Ladder · Keep to the center':p.z<6?'WASD　Move　 /　 Space　Ice axe　 /　 E　Unclip':''
+ const hint=s.exhausted?'Stop to catch your breath':s.taut?'Rope caught · R to reset':s.hard&&!down('Space')?'Hold SPACE + W · Plant ice axe':!s.clip?'E · Clip to rope':s.ladder?'Ladder · Hold Shift for shorter steps':s.careful?'Careful footing':p.z<6?'WASD　Move　 /　 Shift　Careful steps　 /　 Space　Ice axe':''
  $('hint').innerHTML=hint?'<span>'+hint+'</span>':''
 }
 async function init(){

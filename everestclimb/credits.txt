@@ -30,3 +30,9 @@ The weather, rope and physiology are simplified for gameplay.
 This simulation is not a navigation or training aid.
 
 Original synthesized music, sound effects and equipment models.
+
+Boot, crampon and tool sounds adapted from Kenney's Impact Sounds (CC0).
+https://kenney.nl/assets/impact-sounds
+Source mirror: https://github.com/Boyquotes/kenney-impact-sounds-for-godot
+Five mixes per surface and action, with filtered boot, snow, mining, glass
+and metal layers. Playback timing and intensity follow the climbing gait.
