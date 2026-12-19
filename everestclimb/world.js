@@ -1,5 +1,5 @@
-import {lighting} from './light.js?v=4'
-import {clamp} from './route.js'
+import {lighting} from './light.js?v=5'
+import {clamp} from './route.js?v=5'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder,{sin,cos,abs,min,max}=Math
 const cache=new Map()
 function data(url){
@@ -67,7 +67,7 @@ function textures(scene,r){
  const result={ambientMap:ambient(scene,r)}
  for(const [id,file] of Object.entries({snow:'firn',rock:'gneiss',glacier:'glacier',snowHR:'firn-hr',rockHR:'gneiss-hr',iceHR:'glacier-hr',sky:'sky'})){
   const t=new B.Texture(file+'.webp',scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE)
-  t.anisotropicFilteringLevel=4;result[id]=t
+  t.anisotropicFilteringLevel=8;result[id]=t
  }
  const bytes=new Uint8Array(256*256*4)
  for(let i=0;i<65536;i++)bytes[i*4]=Math.floor(Math.random()*256)
@@ -78,27 +78,43 @@ function textures(scene,r){
 }
 export async function build(scene,r){
  const {line,ground,height,gap,spans,id,end}=r
- const maps=textures(scene,r),gfx=lighting(scene,r,maps)
+ const maps=textures(scene,r),gfx=lighting(scene,r,{...maps,powder:maps.snowHR})
  const [dem,rock,wall,small]=await Promise.all([relief(),data('stone.bin'),data('cliff.bin'),data('shale.bin')])
  const [snow,far,sky,ice,blue]=gfx.mats
  const dome=M.CreateSphere('sky',{diameter:62000,segments:28},scene)
  dome.material=sky;dome.infiniteDistance=true
  // Rotate the DEM into each chapter's walking direction. Carve out the
  // low-resolution centre where the traversable glacier takes its place.
+ // Stream high-frequency displacement after the first visible frame.
+ if(scene.getEngine().getCaps().maxTextureSize>=8192){
+  scene.onAfterRenderObservable.addOnce(()=>{
+   const high=new B.Texture('alpine.jpg',scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE,()=>{
+    if(!scene.isDisposed)for(const m of gfx.mats)m.setTexture('powder',high).setFloat('scans',1)
+   })
+   high.anisotropicFilteringLevel=8
+  })
+ }
  const co=cos(r.bearing),si=sin(r.bearing)
  const coord=k=>{const a=abs(k);return Math.sign(k)*33.75*(a+max(0,a-100)**2*.025)}
  // The distant landscape is outside the two live shadow cascades. Trace
  // the DEM toward the sun to recover the relief of distant spurs and bowls.
+ // Preserve surveyed elevations at the large scale and break up smooth
+ // interpolated faces with smaller wind gullies on steep gradients.
  const reliefLight=new Float32Array(405*405)
  const sunDir=new V(-.73,.43+.17*sin(id*.32),.26).normalize()
  const eastDir=sunDir.x*co+sunDir.z*si,northDir=sunDir.z*co-sunDir.x*si
  const land=grid(scene,'Himalaya',404,404,(i,j)=>{
   const x=coord(i-202),z=coord(j-202),d=Math.hypot(x,z-end*.5)
   const e=r.east+x*co+z*si,north=r.north+z*co-x*si
-  const elevation=dem(e,north)-r.alt
+  const base=dem(e,north)-r.alt
+  const de=dem(e+34,north)-dem(e-34,north)
+  const dn=dem(e,north+34)-dem(e,north-34)
+  const steep=clamp(Math.hypot(de,dn)/80)
+  const folds=sin(e*.029+north*.017+1.3*sin(north*.013))+.54*sin(north*.047-e*.037)
+  const elevation=base-steep*steep*abs(folds)*14
   let horizon=0
   for(let t=56;t<4400;t*=1.46){
-   const obstruction=dem(e+t*eastDir,north+t*northDir)-r.alt-elevation-t*sunDir.y
+   const obstruction=dem(e+t*eastDir,north+t*northDir)-r.alt-base-t*sunDir.y
    horizon=max(horizon,obstruction/(t*.12+12))
    if(horizon>=1)break
   }
@@ -118,6 +134,12 @@ export async function build(scene,r){
    const y=ground(x,z)-lip**2*1.64-max(0,abs(d)-145)*1.67
    return [x,y,z]
   },snow,(i,j)=>!!gap(k+(j-.5)*.25))
+  // Keep the full contact mesh in Havok and simplify distant pitches for rendering.
+  const low=grid(scene,'distant pitch',56,20,(i,j)=>{
+   const z=k+j,q=(i-28)/28,d=q*7+q**9*392,x=line(z)+d
+   return [x,ground(x,z)-max(0,-z-6,z-end-6)**2*1.64-max(0,abs(d)-145)*1.67,z]
+  },snow,(i,j)=>!!gap(k+j-.5))
+  strip.addLODLevel(85,low)
   casters.push(strip)
   if(k<end)floor.push(strip)
  }
@@ -170,8 +192,8 @@ export async function build(scene,r){
  for(let i=0;i<32;i++){
   const z=rand()*end,side=i%2?-1:1
   const x=line(z)+side*((id===1?10:22)+rand()*44)
-  const h=(id===1?9:3)+rand()*(id===1?7:8)
-  place(cliff,x,ground(x,z)+h*(id<4?.22:-.3),z,14+rand()*28,h,9,1.24+rand()*.65,id===1||id===3?ice:snow)
+  const h=(id===1?5:3)+rand()*(id===1?4:8)
+  place(cliff,x,ground(x,z)+h*(id<4?.06:-.3),z,14+rand()*28,h,9,1.24+rand()*.65,id===1||id===3?ice:snow)
  }
  for(const [a,b] of spans){
   for(const z of [a,b]){
@@ -196,6 +218,35 @@ export async function build(scene,r){
   while(list.length)casters.push(B.Mesh.MergeMeshes(list.splice(0,24),true,true))
  }
  stone.dispose();cliff.dispose();chip.dispose()
+ // Stream wind crust and angular rubble in 12 m cells around the climber.
+ // Their physical scale stays below boot clearance. Never fill a ladder span.
+ const cells=new Map()
+ let previous=null
+ function stream(zEye){
+  const center=Math.floor(zEye/12)
+  if(center===previous)return
+  previous=center
+  for(const [key,m] of cells)if(Math.abs(key-center)>2){m.dispose();cells.delete(key)}
+  for(let key=center-2;key<=center+2;key++){
+   if(cells.has(key)||key<0||key*12>end)continue
+   let state=(id+7)*5183+key
+   const next=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
+   const pos=[],idx=[]
+   for(let j=0;j<140;j++){
+    const z=12*(key+next()),d=(next()<.5?-1:1)*(.92+next()**2*6),x=line(z)+d
+    if(gap(z)||gap(z-.2)||gap(z+.2)||z>end)continue
+    const k=pos.length/3,a=next()*6.28,size=.035+.132*next()**3
+    pos.push(x,ground(x,z)+size*.53,z)
+    for(let n=0;n<5;n++){
+     const theta=a+n*1.256637
+     const px=x+cos(theta)*size,pz=z+sin(theta)*size*.72
+     pos.push(px,ground(px,pz)-.024,pz);idx.push(k,k+1+n,k+1+(n+1)%5)
+    }
+   }
+   if(pos.length)cells.set(key,mesh(scene,'surface fragments',pos,idx,id===1||id===3?ice:snow))
+  }
+ }
+ scene.onBeforeRenderObservable.add(()=>stream(scene.activeCamera.position.z))
  function finish(){
   const contactMap=B.RawTexture.CreateRGBATexture(contacts,512,1024,scene,true,false,B.Texture.TRILINEAR_SAMPLINGMODE)
   contactMap.wrapU=contactMap.wrapV=B.Texture.CLAMP_ADDRESSMODE

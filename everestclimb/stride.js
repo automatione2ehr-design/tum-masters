@@ -1,5 +1,5 @@
-import {clamp} from './route.js'
-import {step} from './audio.js?v=3'
+import {clamp} from './route.js?v=5'
+import {step} from './audio.js?v=5'
 const {sin,cos,atan,hypot,abs,PI,floor,exp}=Math
 // The support boot stays in world space. Only the swing boot moves to
 // the next contact. The exact same contact drives sound and the imprint.
@@ -68,10 +68,12 @@ export function stride(r,kit,fx,sim){
   skid-=dt
   if(s.sliding&&s.motion>.22&&skid<=0){step('skid',0,.66);skid=.36}
   // One strike per pair of climbing steps, just before weight transfer.
-  if(s.plant&&floor((phase-1.2)/(2*PI))>floor((was-1.2)/(2*PI))){
-   const x=p.x+ux*.68+cos(yaw)*.17,z=p.z+uz*.68-sin(yaw)*.17
+  const manual=s.hand!==0
+  if(s.plant&&(manual?s.strike:floor((phase-1.2)/(2*PI))>floor((was-1.2)/(2*PI)))){
+   const side=s.hand||1
+   const x=p.x+ux*.68+cos(yaw)*.17*side,z=p.z+uz*.68-sin(yaw)*.17*side
    if(!r.gap(z)){
-    step('axe',1)
+    step('axe',side)
     fx.print(x,z,yaw,true)
     sim.scatter(new BABYLON.Vector3(x,r.ground(x,z),z))
    }

@@ -1,6 +1,6 @@
 const B=BABYLON,V=B.Vector3
 export function effects(scene,cam,r){
- const flakes=new B.ParticleSystem('spindrift',6600,scene)
+ const flakes=B.GPUParticleSystem.IsSupported?new B.GPUParticleSystem('spindrift',{capacity:14000},scene):new B.ParticleSystem('spindrift',6600,scene)
  const tex=new B.DynamicTexture('flakes',32,scene),ctx=tex.getContext()
  const grad=ctx.createRadialGradient(16,16,1,16,16,16)
  grad.addColorStop(0,'white');grad.addColorStop(1,'transparent');ctx.fillStyle=grad;ctx.fillRect(0,0,32,32);tex.update()

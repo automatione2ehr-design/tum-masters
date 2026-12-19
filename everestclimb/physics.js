@@ -1,4 +1,5 @@
 import {clamp} from './route.js'
+import {conditions,supplies} from './expedition.js?v=5'
 const B=BABYLON,V=B.Vector3,{abs,min,max,hypot,exp,cos,sin}=Math
 export const havok=HavokPhysics({locateFile:f=>new URL('../racecar/vendor/'+f,document.baseURI).href})
 export function physics(scene,r,terrain,hk){
@@ -48,9 +49,10 @@ export function physics(scene,r,terrain,hk){
   }
  }
  const p=pelvis.position
-const resting=()=>({motion:0,exhausted:false,plant:false,careful:false,grounded:true,dx:0,dz:0,rise:0,distance:0,phase:0,hard:false,ladder:false,sliding:false,taut:false,fall:0})
- const state={...resting(),clip:true,energy:100,anchor:0,checkpoint:0}
- function reset(z=0){
+const resting=()=>({tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:false,motion:0,exhausted:false,plant:false,careful:false,grounded:true,dx:0,dz:0,rise:0,distance:0,phase:0,hard:false,ladder:false,sliding:false,taut:false,fall:0})
+ const state={vitals:supplies(),output:1,...resting(),clip:true,energy:100,anchor:0,checkpoint:0}
+ function reset(z=0,fresh=false){
+  if(fresh)state.vitals=supplies()
   const x=line(z)-(gap(z)?0:.48)
   teleport(pelvis,body,new V(x,ground(x,z)+.91,z))
   Object.assign(state,{...resting(),anchor:z,checkpoint:z,energy:100,clip:true})
@@ -58,13 +60,14 @@ const resting=()=>({motion:0,exhausted:false,plant:false,careful:false,grounded:
  reset()
  function tick(dt,keys,yaw,wind,clock){
   const {x,y,z}=p
+  conditions(r,state,z,wind,dt)
   const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
   const f=axis('KeyW','KeyS'),s=axis('KeyD','KeyA'),walk=!!(s||f),careful=keys.has('ShiftLeft')||keys.has('ShiftRight')
   const off=x-line(z),on=gap(z),approach=on||gap(z+1.6)||gap(z-1.6)
   let dx=s*cos(yaw)+f*sin(yaw),dz=f*cos(yaw)-s*sin(yaw)
   const v=body.getLinearVelocity()
   // The ascender guides forward travel along the rope. Side steps are manual.
-  if(state.clip&&f&&!s&&abs(dz)>.25){
+  if(state.clip&&f&&!s&&abs(dz)>.25&&!on){
    const sign=Math.sign(dz),ahead=approach?1.05:1.65
    const aim=(line(z+sign*ahead)-x-(approach?0:.49))/ahead
    // Allow the player to steer through turns, but follow the narrow ladder rails.
@@ -79,20 +82,25 @@ const resting=()=>({motion:0,exhausted:false,plant:false,careful:false,grounded:
   const grade=hypot(gx,gz),rise=dx*gx+dz*gz
   const hard=rise>(state.hard?.94:1.12)&&!approach,thin=clamp((r.altitude(z)-5364)/3485)
   const tired=state.energy<(state.exhausted?19:2.5),miss=on&&abs(off)>.41
-  const plant=keys.has('Space')&&!approach&&!tired
-  const engaged=walk&&(!hard||plant)&&!tired
-  const power=(1-.2*thin)*(.81+.19*state.energy/100)
-  const speed=approach?.91:plant?1.23:1.87
+  const hand=keys.has('KeyQ')?-1:keys.has('KeyC')?1:0
+  state.strike=!!hand&&(state.hand!==hand||state.stroke>=.9)
+  state.stroke=state.strike||!hand?0:(state.stroke||0)+dt;state.hand=hand
+  const arrest=keys.has('KeyF')&&!on&&!tired
+  const plant=(keys.has('Space')||keys.has('KeyQ')||keys.has('KeyC')||arrest)&&!approach&&!tired
+  const engaged=walk&&!arrest&&(!hard||plant)&&!tired
+  const power=state.output*(1-.12*thin)*(.81+.19*state.energy/100)
+  const speed=approach?.91:plant?(hand?1.23+.24*cos(state.stroke*7):1.23):1.87
   const direction=f<0?.7:s?.81:1
   const downhill=1/(1+.29*max(0,-rise))
   const pace=speed*direction*power*downhill*(careful?.56:1)/hypot(1,rise)
   // Transfer weight after each axe placement instead of pulsing on a wall clock.
   const stride=engaged?pace*(plant?1-.18*cos(state.phase-.5):1):0
-  const grip=tired?.73:plant?4.2:1.54-wind*.002+(careful?.22:0)
+  const traction=(r.id===3||r.id===1?.86:r.id===6?1.07:1)*(.71+.0029*state.vitals.gear)
+  const grip=arrest?6:tired?.73:plant?4.2*traction:(1.54-wind*.002+(careful?.22:0))*traction
   const slip=grade>grip&&(!state.clip||engaged)&&!on
   const pullingBack=state.clip&&(miss||abs(off)>1.56||y<h-.17)
   const foot=!miss&&y>h-.21&&y<h+1.67
-  const support=foot||pullingBack
+  const support=foot
   let tx=dx*stride,tz=dz*stride
   if(slip){
    // Unbalanced gravity along the tangent once static grip breaks.
@@ -100,25 +108,33 @@ const resting=()=>({motion:0,exhausted:false,plant:false,careful:false,grounded:
    tx-=gx*drift;tz-=gz*drift
   }
   if(z<.1&&tz<0)tz=0
+  state.balance=on?clamp(state.balance+dt*(.7*off+.00026*wind*wind*sin(clock*2.1)+.5*s-state.balance*(careful?4:1.75)),-1,1):0
+  if(on)tx+=state.balance*.24
+  if(arrest&&foot){tx=0;tz=0}
   const push=wind*wind*.00033*sin(clock*.84)*(engaged?(careful?.28:1):0)
   // Ease into motion, brake quickly on release and limit acceleration on reversals.
-  const response=engaged?(plant?8.5:9.5):18
+  const response=arrest?32:engaged?(plant?8.5:9.5):18
   const limit=(approach?4.8:engaged?6.7:10.5)
   const gain=min(response,limit/max(.001,hypot(tx-v.x,tz-v.z)))
   let ax=support?(tx-v.x)*gain+push:push,az=support?(tz-v.z)*gain:0
   let ay=support?9.81+clamp(114*(h+.91-y)+19*(gx*v.x+gz*v.z-v.y),-18,35):0
   // Model a short elastic tether between the harness and sliding ascender.
+  state.tension=0
   if(state.clip){
    if(dz<-.1&&engaged&&!slip)state.anchor=z
-   state.anchor=max(state.anchor,z)
+   if(foot&&!slip)state.anchor=max(state.anchor,z)
    const rope=uz(state.anchor);rope.y+=.83
-   const d=rope.subtract(p),len=d.length(),rest=approach?.32:1.45
+   const d=rope.subtract(p),len=d.length(),rest=approach?.88:1.45
    if(len>rest){
     const dir=d.scale(1/len)
     const force=clamp(172*(len-rest)-17*V.Dot(v,dir),0,75)
+    state.tension=force*mass/1000
     ax+=dir.x*force;ay+=dir.y*force;az+=dir.z*force
    }
-   if(miss){ax-=off*34;ay+=max(0,h+.85-y)*17}
+   // Hang on the tether until the player pulls back up.
+   if((miss||y<h-.17)&&keys.has('Space')&&!tired){
+    ax-=off*31+v.x*8;ay+=9.81+max(0,h+.96-y)*22-v.y*8
+   }
   }
   body.applyImpulse(new V(ax,ay,az).scale(mass*dt),p)
   plugin.executeStep(dt,bodies)
@@ -131,15 +147,15 @@ const resting=()=>({motion:0,exhausted:false,plant:false,careful:false,grounded:
   const length=on?V.Distance(uz(on[0]),uz(on[1])):0
   const strideLength=on?length/Math.ceil(length/.26)*(careful?1:2):stepLength
   const drain=(.81+max(0,rise)*1.21+plant*.55+wind*.009)*(1+thin*.59)
-  const change=tired?6:engaged?-drain*(careful?.45:1):walk?0:9-2.5*thin
+  const change=(miss&&state.clip&&keys.has("Space"))?-6:tired?6:engaged?-drain*(careful?.45:1):walk?0:(9-2.5*thin)*state.output*(.4+.006*state.vitals.water)
   state.energy=clamp(state.energy+dt*change,0,100)
-  Object.assign(state,{motion,grounded,distance,plant:plant&&moving,exhausted:tired,careful,
+  Object.assign(state,{arrest,motion,grounded,distance,plant:plant&&moving,exhausted:tired,careful,
    strideLength,phase:state.phase+Math.PI*distance/strideLength,dx:(p.x-x)/dt,dz:(p.z-z)/dt,rise,
    hard,sliding:slip,taut:pullingBack||state.clip&&state.anchor-z>1.5,ladder:!!approach})
   if(!state.clip&&(miss||abs(off)>5.4||y<h-.25))state.fall+=dt
   else state.fall=0
   if(state.fall>.42||y<h-2.8||z< -2||abs(off)>8){
-   reset(state.checkpoint);return 'fall'
+   state.vitals.gear=max(0,state.vitals.gear-12);reset(state.checkpoint);return 'fall'
   }
   if(p.z>=end-1&&!state.fall)return 'finish'
   const mark=Math.floor(p.z/40)*40

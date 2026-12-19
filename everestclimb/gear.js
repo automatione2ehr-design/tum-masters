@@ -132,6 +132,7 @@ export function gear(scene,cam,r,casters,contact){
   }
  }
  // Panels use curved seams and sag between tensioned poles.
+ const flags=[]
  function panel(label,n,m,point,color,reverse=false){
   const pos=[],indices=[],uv=[],normals=[]
   for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
@@ -143,7 +144,12 @@ export function gear(scene,cam,r,casters,contact){
   B.VertexData.ComputeNormals(pos,indices,normals)
   const mesh=new B.Mesh(label,scene)
   Object.assign(new B.VertexData(),{positions:pos,normals,indices,uvs:uv}).applyToMesh(mesh)
-  attach(mesh,V.Zero(),color);mesh.material.backFaceCulling=false;mesh.material.twoSidedLighting=true
+  if(label==='prayer flag'){
+   mesh.material=mat(color)
+   mesh.setVerticesData('position',pos,true)
+   flags.push({mesh,base:pos.slice(),xyz:pos,i:flags.length})
+  }else attach(mesh,V.Zero(),color)
+  mesh.material.backFaceCulling=false;mesh.material.twoSidedLighting=true
   return mesh
  }
  if([0,2,4].includes(id)){
@@ -297,5 +303,75 @@ export function gear(scene,cam,r,casters,contact){
   }
   return foot
  })
- return {axe,left,boots}
+ const second=axe.clone('left tool',cam)
+ second.scaling.x=-1
+ const body=new B.TransformNode('expedition suit',scene)
+ function segment(color,radius){
+  const mesh=rod(V.Zero(),V.Up(),radius,color,body)
+  return (a,b)=>{
+   const d=b.subtract(a)
+   mesh.position.copyFrom(V.Center(a,b))
+   mesh.scaling.y=d.length()+radius*.63
+   B.Quaternion.FromUnitVectorsToRef(V.Up(),d.normalize(),mesh.rotationQuaternion)
+  }
+ }
+ // Two-link bend plane, with the boot locked to the contact from stride.js.
+ function limb(arm){
+  const radius=arm?.078:.103
+  const upper=segment(arm?'df5016':'17283a',radius),lower=segment(arm?'df5016':'293950',radius*.92)
+  const joint=ball(V.Zero(),radius*2,radius*2,radius*2,'192533',body)
+  return (a,b,pole)=>{
+   const d=b.subtract(a),len=d.length();d.normalize()
+   const hint=pole.subtract(d.scale(V.Dot(d,pole))).normalize()
+   const pivot=V.Center(a,b).add(hint.scale(Math.sqrt(Math.max(.0004,(arm?.139:.17)-len*len*.25))))
+   joint.position.copyFrom(pivot);upper(a,pivot);lower(pivot,b)
+  }
+ }
+ const legs=[limb(false),limb(false)],arms=[limb(true),limb(true)]
+ const belt=ball(V.Zero(),.42,.17,.26,'242b39',body)
+ const clip=ball(V.Zero(),.065,.089,.064,'feb033',body)
+ const path=Array.from({length:13},(_,i)=>new V(0,0,i/12))
+ let tether=M.CreateTube('dynamic lanyard',{path,radius:.012,tessellation:7,updatable:true},scene)
+ tether.material=mat('ff9524');tether.parent=body
+ const snowCaps=[axe,second,left].map(tool=>ball(new V(0,.012,-.014),.101,.024,.088,'e6edf4',tool))
+ function pose(p,s,yaw,amount){
+  const forward=new V(sin(yaw),0,cos(yaw)),right=new V(cos(yaw),0,-sin(yaw))
+  belt.position.copyFrom(p.subtract(forward.scale(.115)))
+  belt.rotation.y=yaw
+  const harness=p.add(forward.scale(.14))
+  clip.position.copyFrom(harness)
+  for(let i=0;i<2;i++){
+   const side=i?1:-1,tool=i?axe:second.isEnabled()?second:left
+   const ankle=boots[i].position.add(new V(0,.19,0))
+   legs[i](belt.position.add(right.scale(side*.105)),ankle,forward.add(right.scale(side*.22)))
+   const shoulder=p.add(new V(0,.47,0)).add(right.scale(side*.22)).subtract(forward.scale(.11))
+   tool.computeWorldMatrix(true)
+   const wrist=V.TransformCoordinates(new V(side*.041,-.094,-.065),tool.getWorldMatrix())
+   arms[i](shoulder,wrist,right.scale(side).add(new V(0,-1,0)))
+  }
+  for(const cap of snowCaps)cap.scaling.y=.024*amount
+  tether.isVisible=clip.isVisible=s.clip
+  if(s.clip){
+   const end=point(s.anchor)
+   end.y-=.17*sin(PI*(s.anchor%10)/10)
+   for(let i=0;i<path.length;i++){
+    const t=i/12
+    V.LerpToRef(harness,end,t,path[i])
+    path[i].y-=.23*sin(t*PI)/(1+s.tension*5)
+   }
+   M.CreateTube('dynamic lanyard',{path,instance:tether},scene)
+  }
+ }
+ function flutter(t,wind){
+  for(const {mesh,base,xyz,i} of flags){
+   for(let k=0;k<xyz.length;k+=3){
+    const v=Math.floor(k/33)/8,wave=sin(t*6+i+k*.075)+.42*cos(t*11+i+v*4)
+    xyz[k+2]=base[k+2]+v*wave*wind*.0012
+    xyz[k+1]=base[k+1]+v*wind*(.0017+.00085*wave)
+   }
+   mesh.updateVerticesData('position',xyz)
+  }
+ }
+ return {axe,left,boots,second,body,pose,flutter}
+
 }

@@ -1,10 +1,13 @@
-import {route,legs,clamp} from './route.js'
-import {build} from './world.js?v=4'
-import {gear} from './gear.js?v=4'
-import {physics,havok} from './physics.js?v=3'
-import {effects} from './effects.js'
-import {start,toggle,sound} from './audio.js?v=3'
-import {stride} from './stride.js'
+import {use,climate} from './expedition.js?v=5'
+import {expedition} from './team.js?v=5'
+let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=[]
+import {route,legs,clamp} from './route.js?v=5'
+import {build} from './world.js?v=5'
+import {gear} from './gear.js?v=5'
+import {physics,havok} from './physics.js?v=5'
+import {effects} from './effects.js?v=5'
+import {start,toggle,sound} from './audio.js?v=5'
+import {stride} from './stride.js?v=5'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const canvas=$('view'),keys=new Set(),select=$('select'),saveKey='everest-expedition-2'
 let engine,scene,cam,r,sim,kit,fx,gfx,sun,sky
@@ -14,7 +17,7 @@ let saved
 try{saved=JSON.parse(localStorage.getItem(saveKey))}catch{}
 if(!Number.isInteger(saved?.id)||!legs[saved.id])saved={id:0,z:0,time:0}
 function save(){
- saved={id:r.id,z:sim.state.checkpoint,time:elapsed}
+ saved={id:r.id,z:sim.state.checkpoint,time:elapsed,vitals:sim.state.vitals,clock,cover}
  try{localStorage.setItem(saveKey,JSON.stringify(saved))}catch{}
 }
 legs.forEach(([name,alt],i)=>select.add(new Option((i+1)+' / 8  ·  '+name+'   ·   '+alt.toLocaleString('en-US')+' m',i)))
@@ -55,24 +58,50 @@ async function load(id,z=0){
  world.finish()
  gfx.setup(world.casters)
  sim=physics(scene,r,world,await havok)
+ team=expedition(scene,r)
+ beam=new B.SpotLight('head torch',V.Zero(),V.Forward(),1.06,4,scene)
+ beam.parent=cam;beam.range=14
+ quality=[]
+ if($('quality').checked)cinema()
  fx=effects(scene,cam,r)
  feet=stride(r,kit,fx,sim)
  sim.reset(clamp(z,0,r.end-2));face(sim.p.z);notice=0;done=false
  cam.position.set(-6.8,r.ground(-6.8,-3)+3.7,-4.9)
  cam.rotation.set(-.22,.4,0)
  if(id===0){cam.position.set(-2.5,2.45,-3.2);cam.rotation.set(-.12,.32,0)}
- for(const item of [kit.axe,kit.left,...kit.boots])item.setEnabled(false)
- weather();gfx.update(cam.position,clock,storm)
+ for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(false)
+ weather();lighting()
  await scene.whenReadyAsync()
  // The engine submits the first frame inside its render loop.
  busy=false;paint=true;$('load').hidden=true
 }
+function cinema(){
+ const caps=engine.getCaps()
+ if(!caps.texelFetch||!caps.drawBuffersExtension||!caps.textureHalfFloatRender){
+  $('quality').checked=false;$('quality').disabled=true;return
+ }
+ const ao=new B.SSAO2RenderingPipeline('ambient',scene,{ssaoRatio:.5,blurRatio:1},[cam],true)
+ ao.radius=.72;ao.totalStrength=.68;ao.samples=12;ao.maxZ=44
+ const taa=new B.TAARenderingPipeline('temporal',scene,[cam])
+ taa.samples=8;taa.factor=.16
+ quality=[ao,taa]
+}
+$('quality').onchange=()=>{
+ if(!scene||busy)return
+ if($('quality').checked)cinema()
+ else {for(const pipeline of quality)pipeline.dispose();quality=[]}
+ paint=true
+}
+function lighting(){
+ const power=lamp?1-day:0
+ beam.intensity=power*4;sky.intensity=.14+.74*day
+ gfx.update(cam.position,clock,storm,day,angle,cover,power,cam.getForwardRay().direction)
+ kit.flutter(clock,wind)
+}
 function weather(){
- const t=clock+12*r.id
- storm=clamp(.09+.48*Math.sin(t*.037-1.4)+.28*Math.sin(t*.083)+(r.id===4?.25:0))
- wind=13+storm*54+5*Math.sin(t*.73)+3*Math.cos(t*1.8)+r.id*1.6
+ ;({storm,wind,day,angle,hour}=climate(clock,r.id))
  sun.direction.copyFrom(gfx.sun).scaleInPlace(-1)
- sun.intensity=1.08-.83*storm
+ sun.intensity=day*(1.08-.83*storm)
  fx.update(storm,wind)
 }
 function pause(){
@@ -81,10 +110,11 @@ function pause(){
  $('hud').hidden=true;$('menu').hidden=false;$('reset').hidden=false
  select.hidden=false;select.value=done?(r.id+1)%8:r.id
  $('title').innerHTML=done?(r.id===7?'Summit<br>reached':'Stage<br>complete'):'Climb<br>paused'
- $('desc').textContent=done?(r.id===7?'8,849 m · You made it to the summit. Total climbing time '+Math.floor(elapsed/60)+' min '+Math.floor(elapsed%60)+' sec.':legs[r.id+1][7]):'Hold Shift for careful steps, Space for steep climbs. Stop to recover. R returns you to the last anchor. Choose a stage to travel there.'
+ $('desc').textContent=done?(r.id===7?'8,849 m · You made it to the summit. Total climbing time '+Math.floor(elapsed/60)+' min '+Math.floor(elapsed%60)+' sec.':legs[r.id+1][7]):'Q / C left and right axes · Space assisted climb · F arrest · E clip · R reset · H drink · B oxygen · K repair · L headlamp · T resupply at camp.'
+ canvas.style.filter=''
  if(!done)save()
  else if(r.id<7){
-  saved={id:r.id+1,z:0,time:elapsed}
+  saved={id:r.id+1,z:0,time:elapsed,vitals:sim.state.vitals,clock,cover}
   try{localStorage.setItem(saveKey,JSON.stringify(saved))}catch{}
  }
  button()
@@ -103,9 +133,14 @@ async function play(restart){
  if(!resume){
   if(!paused)elapsed=fromSave?saved.time:0
   if(done&&r.id===7&&id===0)elapsed=0
+  const next=done&&id===r.id+1
   const z=fromSave?saved.z:0
   if(id!==r.id)await load(id,z)
-  else {sim.reset(z);face(z)}
+  else {sim.reset(z,true);face(z)}
+  if(fromSave||next){
+   if(saved.vitals)Object.assign(sim.state.vitals,saved.vitals)
+   clock=saved.clock||0;cover=saved.cover||0
+  }else if(restart||id===0){clock=0;cover=0}
   save()
  }
  done=paused=false;active=true
@@ -133,6 +168,13 @@ window.onkeydown=e=>{
  keys.add(e.code)
  if(e.code==='KeyP'||e.code==='Escape')pause()
  const s=sim.state
+ if(e.code==='KeyL'){lamp=!lamp;tell(lamp?'Headlamp auto':'Headlamp off')}
+ const message=use(s.vitals,e.code)
+ if(message)tell(message)
+ if(e.code==='KeyT'&&team.camp(sim.p)){
+  Object.assign(s.vitals,{gear:100,oxygen:100,water:100,warmth:100,drinks:3,spare:1,repairs:2,sickness:0,damage:0})
+  s.energy=100;tell('Camp · Warmed up and resupplied')
+ }
  if(e.code==='KeyR'){sim.reset(s.checkpoint);face(s.checkpoint);tell('Back at the last marker')}
  if(e.code==='KeyE'){
   if(s.clip)s.clip=false
@@ -147,6 +189,7 @@ function advance(dt){
  clock+=dt;elapsed+=dt;notice-=dt;weather()
  yaw+=(down('ArrowRight')-down('ArrowLeft'))*dt*1.7
  pitch=clamp(pitch+(down('ArrowDown')-down('ArrowUp'))*dt*1.25,-1.46,1.54)
+ cover=clamp(cover+dt*(storm*.009-.0016*day))
  const event=sim.tick(dt,keys,yaw,wind,clock)
  if(event==='anchor'){save();tell('Anchor secured　·　'+Math.round(r.altitude(p.z))+' m')}
  if(event==='fall'){face(p.z);tell('Lost footing · Returned to anchor')}
@@ -154,27 +197,42 @@ function advance(dt){
   done=true;yaw=Math.PI+.4;pitch=.24
   cam.rotation.set(pitch,yaw,0);pause();return
  }
+ team.update(p,clock,storm,dt,sim)
  const {swing,lift,pull,weight}=feet.update(dt,yaw)
  const breath=.006+.006*(1-s.energy/100)
  const shift=.017*swing
  eyeY+=(p.y+.715-eyeY)*(1-Math.exp(-dt*13))
  cam.position.set(p.x+Math.cos(yaw)*shift,eyeY+.032*lift+breath*Math.sin(clock*2.9),p.z-Math.sin(yaw)*shift)
- cam.rotation.set(pitch,yaw,.007*swing+.006*storm*Math.sin(clock*4))
- kit.axe.position.set(.333+.013*swing-.10*pull,-.272+.022*weight*Math.cos(s.phase)+pull*.125,.505+.127*pull)
- kit.axe.rotation.set(.28+.78*pull,-.15,.2+.11*pull)
+ cam.rotation.set(pitch,yaw,.007*swing+.006*storm*Math.sin(clock*4)+s.balance*.095+s.vitals.sickness*.0006*Math.sin(clock))
+ const right=s.hand===1?Math.cos(s.stroke*7):s.hand?0:pull
+ const left=s.hand===-1?Math.cos(s.stroke*7):0
+ kit.second.setEnabled(s.hand===-1);kit.left.setEnabled(s.hand!==-1)
+ kit.second.position.set(-.333+.1*left,-.272+.125*left,.505+.127*left)
+ kit.second.rotation.set(.28+.78*left,.15,-.2-.11*left)
+ kit.axe.position.set(.333+.013*swing-.10*right,-.272+.022*weight*Math.cos(s.phase)+right*.125,.505+.127*right)
+ kit.axe.rotation.set(.28+.78*right,-.15,.2+.11*right)
  kit.left.position.set(-.34,-.322-.026*weight*Math.cos(s.phase)-.06*pull,.56-.077*pull)
  kit.left.rotation.set(.4-.34*pull,.17,-.25)
+ cam.getViewMatrix(true)
+ kit.pose(p,s,yaw,cover)
 }
 function hud(){
  const {state:s,p}=sim
  $('zone').textContent=(r.id+1)+' / 8　'+r.name
  $('alt').textContent=Math.round(r.altitude(p.z)).toLocaleString('en-US')+' m'
  $('route').max=r.end-1;$('route').value=p.z;$('bar').value=s.energy
- $('clip').textContent=s.taut?'● Rope holding':s.clip?'● Clipped in':'○ Free climbing'
+ $('clip').textContent=s.taut?'● Tether '+s.tension.toFixed(1)+' kN':s.clip?'● Clipped in':'○ Free climbing'
  $('weather').textContent=(storm>.6?'Blizzard':storm>.21?'Flurries':'Clear')+'　−'+Math.round(6+(r.altitude(p.z)-5364)*.006+storm*8)+'°C'
  $('wind').textContent=Math.round(wind)+' km/h'
  $('notice').hidden=notice<=0
- const hint=s.exhausted?'Stop to catch your breath':s.taut?'Rope caught · R to reset':s.hard&&!down('Space')?'Hold SPACE + W · Plant ice axe':!s.clip?'E · Clip to rope':s.ladder?'Ladder · Hold Shift for shorter steps':s.careful?'Careful footing':p.z<6?'WASD　Move　 /　 Shift　Careful steps　 /　 Space　Ice axe':''
+ const v=s.vitals
+ $('balance').hidden=!s.ladder
+ $('balance').value=clamp(.5+(p.x-r.line(p.z))/.82)
+ $('stats').textContent='O₂ '+Math.round(v.oxygen)+'%  ·  Water '+Math.round(v.water)+'%  ·  Heat '+Math.round(v.warmth)+'%  ·  Gear '+Math.round(v.gear)+'%'
+ $('time').textContent=String(Math.floor(hour)).padStart(2,'0')+' : '+String(Math.floor(hour%1*60)).padStart(2,'0')+(day<.5&&lamp?' · Lamp':'')
+ $('frost').style.opacity=clamp(cover*.54+(100-v.warmth)*.008+v.damage*.005)
+ canvas.style.filter=v.sickness>25?'blur('+((v.sickness-25)*.045)+'px)':''
+ const hint=s.taut?'Tether loaded · Hold Space to recover or R to reset':s.sliding?'F · Arrest slide':s.arrest?'Bracing':v.warmth<12?'Frostbite · Reach camp':v.sickness>25?'Altitude sickness · Stop and rest':v.water<25&&v.drinks?'H · Drink':v.oxygen<20&&v.spare?'B · Change oxygen':v.gear<60&&v.repairs?'K · Repair':team.camp(p)?'T · Rest and resupply':s.exhausted?'Stop to catch your breath':s.hard&&!s.plant?'Hold SPACE + W · Plant ice axe':!s.clip?'E · Clip to rope':s.ladder?'Ladder · Steer A / D · Shift for balance':s.careful?'Careful footing':p.z<6?'WASD　Move　 /　 Shift　Careful steps　 /　 Space　Ice axe':''
  $('hint').innerHTML=hint?'<span>'+hint+'</span>':''
 }
 async function init(){
@@ -193,8 +251,8 @@ async function init(){
    while(active&&carry>=1/60){carry-=1/60;advance(1/60)}
    hud()
   }
-  for(const item of [kit.axe,kit.left,...kit.boots])item.setEnabled(active)
-  gfx.update(cam.position,clock,storm);sound(wind);scene.render()
+  for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(active&&(item===kit.second?sim.state.hand===-1:item!==kit.left||sim.state.hand!==-1))
+  lighting();sound(wind,yaw,sim.state,active,r.id,clock);scene.render()
  })
 }
 init().catch(failure)

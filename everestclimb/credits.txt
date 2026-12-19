@@ -36,3 +36,11 @@ https://kenney.nl/assets/impact-sounds
 Source mirror: https://github.com/Boyquotes/kenney-impact-sounds-for-godot
 Five mixes per surface and action, with filtered boot, snow, mining, glass
 and metal layers. Playback timing and intensity follow the climbing gait.
+
+Expedition update
+alpine.jpg combines the 8K Poly Haven snow_03 and rock_face_03 height
+maps with the 4K ambientCG Ice003 height map, resampled into blue (CC0).
+crunch.mp3 is cut from “Steps in the snow #3”, Joseph Sardin,
+BigSoundBank, CC0. https://bigsoundbank.com/pas-dans-la-neige-3-s3363.html
+Wind, breathing, avalanche sound and the adaptive score are synthesized.
+The team, aircraft, equipment and avalanche are stylized game models.

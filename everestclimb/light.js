@@ -72,6 +72,12 @@ uniform sampler2D snow;
 uniform sampler2D rock;
 uniform sampler2D glacier;
 uniform sampler2D sky;
+uniform sampler2D powder;
+uniform vec3 gaze;
+uniform float day;
+uniform float lamp;
+uniform float cover;
+uniform float scans;
 uniform sampler2D localDepth;
 uniform sampler2D wideDepth;
 uniform sampler2D snowHR;
@@ -163,6 +169,8 @@ void main(){
  float facing=max(0.,dot(v,sun));
  air+=vec3(1.,.77,.51)*(.54*pow(facing,21.)+6.*pow(facing,1400.));
  air=mix(air,vec3(.55,.68,.81),.93*storm);
+ float dusk=1.-smoothstep(.05,.36,sun.y);
+ air=mix(air,vec3(1.18,.44,.18),dusk*(1.-zenith)*.62*(1.-storm));
  vec3 c=air;
  if(mode<1.5||mode>2.5){
   vec3 G=normalize(n);if(G.y<0.)G=-G;
@@ -179,7 +187,7 @@ void main(){
   float drift=texture2D(snowHR,uv*.27+vec2(.33,.48)).r;
   float track=local.g*(1.-smoothstep(30.,46.,abs(p.x)));
   // A shallow height offset on compacted snow adds grazing-angle relief.
-  float top=texture2D(snowHR,uv).r;
+  float top=texture2D(powder,uv).r;
   uv-=(top-.51)*v.xz*.008*closeUp/max(.42,abs(dot(G,v)));
   vec3 snowD=texture2D(snow,uv).rgb;
   vec3 snowH=texture2D(snowHR,uv).rgb;
@@ -196,8 +204,19 @@ void main(){
   vec3 slabHR=texture2D(iceHR,q.zy*.112).rgb*w.x+
    texture2D(iceHR,q.xz*.112).rgb*w.y+
    texture2D(iceHR,q.xy*.112).rgb*w.z;
+  if(scans>.5 && dist<30.){
+   // The green and blue channels use each material's own projection.
+   vec2 face=w.x>w.y&&w.x>w.z?q.zy:(w.y>w.z?q.xz:q.xy);
+   float stoneHeight=textureLod(powder,face*.155,clamp(log2(max(1.,dist*.65)),0.,5.)).g;
+   float glaze=textureLod(powder,face*.112,clamp(log2(max(2.,dist*.5)),1.,5.)).b;
+   stoneHR.r=mix(stoneHR.r,stoneHeight,closeUp);
+   slabHR.r=mix(slabHR.r,glaze,closeUp);
+   snowH.r=mix(snowH.r,top,closeUp);
+   stone.b*=1.+.43*(stoneHeight-.5)*closeUp;
+   slab.b*=1.+.35*(glaze-.5)*closeUp;
+  }
   float bank=.29*(field-.5)+.17*(drift-.5)+.20*(stone.b-.5)+.10*(top-.5);
-  float cov=smoothstep(.445,.705,G.y+bank-(farfield?.123:0.));
+  float cov=smoothstep(.445,.705,G.y+bank+cover*.15-(farfield?.123:0.));
   float frost=farfield?0.:smoothstep(.13,.86,ice+.51*(field-.5)+.43*(drift-.5)-.17*G.y);
   if(mode>2.5)frost=1.-.8*smoothstep(.49,.92,G.y+bank);
   vec2 grainN=(snowD.rg-.5)*.69+(grains.rg-.5)*.28*closeUp;
@@ -221,9 +240,15 @@ void main(){
   float fresnel=pow(1.-clamp(abs(dot(v,N)),.0,1.),4.);
   float spec=pow(max(0.,dot(N,halfV)),mix(170.,10.,rough))*(.074+.93*frost+.22*(1.-rough));
   float glitter=smoothstep(.84,.98,grains.b)*pow(max(0.,dot(halfV,N)),13.)*cov*closeUp;
+  // Backscatter through exposed ice, with a grazing sky reflection.
+  vec3 reflected=reflect(v,N);
+  float skyLight=smoothstep(-.3,.55,reflected.y);
+  vec3 scatter=vec3(.036,.145,.19)*pow(max(0.,dot(v,sun)),3.)*light;
   vec3 indirect=vec3(.327,.454,.657)*ao*slopeShade;
   vec3 warmth=vec3(1.63,1.31,1.03);
   c=frost*vec3(.048,.091,.098)+albedo*(indirect+warmth*direct)+direct*(spec+glitter*.64)+fresnel*frost*vec3(.11,.18,.235);
+  c+=frost*(scatter+skyLight*fresnel*air*.31);
+  c+=cov*vec3(.09,.12,.15)*fresnel*skyLight*(1.-rough);
   c*=.77+.34*hr.b;
 #ifdef CHASM
   // Deep blue absorption and bands of refrozen meltwater below a snowy lip.
@@ -237,6 +262,9 @@ void main(){
   c=mix(c,mix(vec3(.48,.653,.90),air,.31),haze);
  }
  c=clouds(c,v,dist);
+ c*=mix(vec3(.021,.041,.092),vec3(1.,.96,.91),day);
+ float cone=smoothstep(.78,.982,dot(gaze,v))*lamp;
+ c+=vec3(.96,.91,.79)*cone/(1.+.047*dist*dist);
  gl_FragColor=vec4(film(c),1.);
 }`
 export function lighting(scene,route,assets){
@@ -257,9 +285,9 @@ export function lighting(scene,route,assets){
  const near=cascade(48,local),wide=cascade(445,center)
  const maps={...assets,localDepth:near.rt,wideDepth:wide.rt}
  const mats=[0,1,2,3,4].map(mode=>{
-  const m=new B.ShaderMaterial('mountain'+mode,scene,{vertexSource,fragmentSource},{attributes:mode===1?['position','normal','sunlit']:mode===4?['position','normal','iceDepth']:['position','normal'],defines:mode===1?['#define RELIEF']:mode===4?['#define CHASM']:[],uniforms:['world','worldViewProjection','sun','axisX','axisY','nearCenter','wideCenter','eye','storm','mode','ice','time','cloudLevel','exposure'],samplers:[...Object.keys(maps),"contactMap"]})
+  const m=new B.ShaderMaterial('mountain'+mode,scene,{vertexSource,fragmentSource},{attributes:mode===1?['position','normal','sunlit']:mode===4?['position','normal','iceDepth']:['position','normal'],defines:mode===1?['#define RELIEF']:mode===4?['#define CHASM']:[],uniforms:['world','worldViewProjection','sun','axisX','axisY','nearCenter','wideCenter','eye','scans','gaze','day','lamp','cover','storm','mode','ice','time','cloudLevel','exposure'],samplers:[...Object.keys(maps),"contactMap"]})
   for(const [name,map] of Object.entries(maps))m.setTexture(name,map)
-  m.setFloat('mode',mode).setFloat('ice',[.04,.55,.22,.72,.09,.16,.03,.06][stage])
+  m.setFloat('scans',0).setFloat('mode',mode).setFloat('ice',[.04,.55,.22,.72,.09,.16,.03,.06][stage])
   m.setVector3('wideCenter',center).setVector3('nearCenter',local)
   m.setFloat('cloudLevel',stage<3?-445:-640)
   m.backFaceCulling=false;nodes.push(m);return m
@@ -271,10 +299,10 @@ export function lighting(scene,route,assets){
   }
  }
  let interval=-1
- function update(eye,time,storm){
-  const tick=Math.floor(time/12)
+ function update(eye,time,storm,day,angle,cover,lamp,gaze){
+  const tick=Math.floor(time/3)
   if(interval!==tick){
-   interval=tick;sun.set(-.73,.43+.17*Math.sin(tick*.09+stage*.32),.26+.14*Math.sin(.06*tick)).normalize()
+   interval=tick;sun.set(-Math.cos(angle),Math.max(.04,Math.abs(Math.sin(angle))),.32).normalize()
    axisX.copyFrom(V.Cross(V.Up(),sun)).normalize();axisY.copyFrom(V.Cross(sun,axisX))
    for(const m of nodes)m.setVector3('sun',sun).setVector3('axisX',axisX).setVector3('axisY',axisY)
    near.rt.resetRefreshCounter();wide.rt.resetRefreshCounter()
@@ -284,7 +312,7 @@ export function lighting(scene,route,assets){
    for(const m of mats)m.setVector3('nearCenter',local)
    near.rt.resetRefreshCounter()
   }
-  for(const m of mats)m.setVector3('eye',eye).setFloat('time',time).setFloat('storm',storm).setFloat('exposure',1.12-.07*storm)
+  for(const m of mats)m.setVector3('eye',eye).setFloat('day',day).setFloat('cover',cover).setFloat('lamp',lamp).setVector3('gaze',gaze).setFloat('time',time).setFloat('storm',storm).setFloat('exposure',1.12-.07*storm)
  }
  return {mats,update,setup,sun}
 }
