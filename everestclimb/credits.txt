@@ -43,4 +43,4 @@ maps with the 4K ambientCG Ice003 height map, resampled into blue (CC0).
 crunch.mp3 is cut from “Steps in the snow #3”, Joseph Sardin,
 BigSoundBank, CC0. https://bigsoundbank.com/pas-dans-la-neige-3-s3363.html
 Wind, breathing, avalanche sound and the adaptive score are synthesized.
-The team, aircraft, equipment and avalanche are stylized game models.
+The aircraft, equipment and avalanche are stylized game models.

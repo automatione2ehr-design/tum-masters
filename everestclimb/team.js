@@ -1,5 +1,5 @@
 import {rumble} from './audio.js?v=5'
-const B=BABYLON,V=B.Vector3,M=B.MeshBuilder,{sin,cos,PI}=Math
+const B=BABYLON,V=B.Vector3,M=B.MeshBuilder,{sin,cos}=Math
 export function expedition(scene,r){
  const materials={}
  function piece(parent,x,y,z,w,h,d,color,box=false){
@@ -13,31 +13,6 @@ export function expedition(scene,r){
  }
  const black='162231',red='dc3c11',gold='f8ad21'
  const group=name=>new B.TransformNode(name,scene)
- const crew=[0,1,2].map(i=>{
-  const root=group(i?'summit team':'route guide'),suit=[gold,red,'166fa1'][i]
-  for(let k=0;k<5;k++)piece(root,0,.94+k*.112,.04*k,.47,.237,.37,suit)
-  piece(root,0,1.58,.23,.33,.345,.34,black)
-  piece(root,0,1.67,.22,.357,.24,.37,suit)
-  piece(root,0,1.57,.36,.329,.1,.12,'36485d')
-  piece(root,0,1.2,-.17,.407,.68,.3,black).rotation.x=.25
-  piece(root,0,1.19,-.286,.31,.52,.16,'546473').rotation.x=.25
-  const joints=[]
-  for(const s of [-1,1]){
-   const leg=group('leg'),arm=group('arm')
-   leg.parent=arm.parent=root
-   leg.position.set(s*.118,.94,0);arm.position.set(s*.24,1.4,.13)
-   piece(leg,0,-.23,.036,.215,.59,.25,suit)
-   piece(leg,0,-.642,0,.19,.48,.2,black)
-   piece(leg,0,-.85,.052,.2,.18,.32,'272830',true)
-   piece(arm,0,-.2,0,.175,.51,.18,suit)
-   piece(arm,0,-.44,.12,.149,.174,.37,suit)
-   piece(arm,0,-.44,.32,.14,.16,.14,black)
-   piece(arm,0,-.64,.33,.022,.94,.022,'67717c',true)
-   piece(root,s*.176,1.2,-.258,.087,.52,.092,'b1b9bb').rotation.x=.26
-   joints.push({leg,arm,s})
-  }
-  return {root,joints}
- })
  for(const z of [12,43,r.end-18]){
   const x=r.line(z)+1.3
   const tank=group('discarded cylinder')
@@ -67,16 +42,6 @@ export function expedition(scene,r){
  }
  let slide=null,last=-1
  function update(p,t,storm,dt,sim){
-  for(const [i,{root,joints}] of crew.entries()){
-   const z=15+i*6+t*(r.id>2?.28:.49),x=r.line(z)+(r.gap(z)?0:.83)
-   root.setEnabled(z<r.end-4&&Math.abs(z-p.z)<85)
-   if(!root.isEnabled())continue
-   root.position.set(x,r.gap(z)?r.height(z)+.15:r.ground(x,z),z)
-   root.rotation.y=Math.atan(r.line(z+.5)-r.line(z-.5))
-   for(const {leg,arm,s} of joints){
-    leg.rotation.x=.34*s*sin(5*t+i);arm.rotation.x=-leg.rotation.x-.36
-   }
-  }
   const flight=(t+8)%162
   heli.setEnabled(r.id<3&&flight<28)
   heli.position.set((flight-14)*14,54+sin(t)*2,119+flight*2)

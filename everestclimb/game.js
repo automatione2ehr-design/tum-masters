@@ -1,5 +1,5 @@
 import {use,climate} from './expedition.js?v=5'
-import {expedition} from './team.js?v=5'
+import {expedition} from './team.js?v=6'
 let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=[]
 import {route,legs,clamp} from './route.js?v=5'
 import {build} from './world.js?v=5'
