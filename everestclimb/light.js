@@ -78,6 +78,7 @@ uniform float day;
 uniform float lamp;
 uniform float cover;
 uniform float scans;
+uniform float cinematic;
 uniform sampler2D localDepth;
 uniform sampler2D wideDepth;
 uniform sampler2D snowHR;
@@ -175,12 +176,43 @@ void main(){
  float dusk=1.-smoothstep(.05,.36,sun.y);
  air=mix(air,vec3(1.18,.44,.18),dusk*(1.-zenith)*.62*(1.-storm));
  vec3 c=air;
+#ifdef RELIEF
+ // Distant DEM ridges have no boot tracks, contact atlas or ice tool marks.
+ // Project a coarse rock layer and wind streaks down their steepest faces.
+ vec3 G=normalize(n);
+ if(G.y<0.)G=-G;
+ vec3 w=G*G;w*=w;
+ w/=max(.001,dot(w,vec3(1.)));
+ vec3 q=p*.0021;
+ vec3 rockFace=texture2D(rock,q.zy).rgb*w.x+
+               texture2D(rock,q.xz).rgb*w.y+
+               texture2D(rock,q.xy).rgb*w.z;
+ vec2 ridgeUV=(p.xz+vec2(.33,.19)*p.y)*.0027;
+ vec3 windSnow=texture2D(snow,ridgeUV).rgb;
+ float drift=texture2D(snowHR,ridgeUV*.27).r;
+ float ledges=texture2D(rockHR,ridgeUV*.11).r;
+ float coverLine=G.y+.19*(ledges-.5)+.24*(drift-.5)+.33*(rockFace.b-.5);
+ float snowLine=smoothstep(.54,.82,coverLine);
+ vec3 rockTint=vec3(.10,.11,.13)+vec3(.29,.26,.23)*pow(rockFace.b,1.35);
+ vec3 powderTint=vec3(.91,.95,1.)*(.80+.32*windSnow.b+.18*(drift-.5));
+ vec2 relief=mix(rockFace.rg,windSnow.rg,snowLine)-.5;
+ vec3 N=normalize(G+vec3(relief.x,0.,relief.y)*.78);
+ // The horizon atlas was built in morning light. Let the slope normals
+ // take over as the sun travels to the opposite side of the mountain.
+ float horizon=mix(1.,visibility,smoothstep(-.15,.72,-sun.x));
+ float direct=max(0.,dot(N,sun))*(.13+.87*horizon)*(1.-storm*.92);
+ vec3 diffuse=mix(vec3(.20,.28,.41),vec3(.55,.65,.79),snowLine*day);
+ vec3 beam=mix(vec3(1.51,1.38,1.2),vec3(1.93,1.16,.77),dusk*day);
+ c=mix(rockTint,powderTint,snowLine)*(diffuse*(.76+.24*ledges)+beam*direct);
+ float haze=1.-exp(-dist*(.000055+.007*storm*storm));
+ c=mix(c,mix(vec3(.48,.653,.90),air,.31),haze);
+#else
  if(mode<1.5||mode>2.5){
   vec3 G=normalize(n);if(G.y<0.)G=-G;
-  bool farfield=mode>.5&&mode<1.5;
-  vec3 w=pow(abs(G),vec3(5.));
+
+  vec3 w=G*G;w=w*w*abs(G);
   w/=max(.001,dot(w,vec3(1.)));
-  vec3 q=p*(farfield?.013:1.);
+  vec3 q=p;
   vec2 uv=(q.xz+vec2(.23,.39)*q.y)*.21;
   vec2 atlas=vec2(.5+p.x/64.,(p.z+8.)/256.);
   vec2 local=texture2D(ambientMap,atlas).rg;
@@ -201,17 +233,24 @@ void main(){
   vec3 stoneHR=texture2D(rockHR,q.zy*.155).rgb*w.x+
    texture2D(rockHR,q.xz*.155).rgb*w.y+
    texture2D(rockHR,q.xy*.155).rgb*w.z;
-  vec3 slab=texture2D(glacier,q.zy*.112).rgb*w.x+
-   texture2D(glacier,q.xz*.112).rgb*w.y+
-   texture2D(glacier,q.xy*.112).rgb*w.z;
-  vec3 slabHR=texture2D(iceHR,q.zy*.112).rgb*w.x+
-   texture2D(iceHR,q.xz*.112).rgb*w.y+
-   texture2D(iceHR,q.xy*.112).rgb*w.z;
+  // Compute coverage before sampling ice. Explicit gradients keep mip levels
+  // stable across neighbouring pixels when only some need a projection.
+  float frost=smoothstep(.13,.86,ice+.51*(field-.5)+.43*(drift-.5)-.17*G.y);
+  vec3 slab=vec3(.5),slabHR=vec3(.5);
+  vec3 iceUV=q*.112,dx=dFdx(iceUV),dy=dFdy(iceUV);
+  if(frost>.001||mode>2.5){
+   slab=textureGrad(glacier,iceUV.zy,dx.zy,dy.zy).rgb*w.x+
+        textureGrad(glacier,iceUV.xz,dx.xz,dy.xz).rgb*w.y+
+        textureGrad(glacier,iceUV.xy,dx.xy,dy.xy).rgb*w.z;
+   slabHR=textureGrad(iceHR,iceUV.zy,dx.zy,dy.zy).rgb*w.x+
+          textureGrad(iceHR,iceUV.xz,dx.xz,dy.xz).rgb*w.y+
+          textureGrad(iceHR,iceUV.xy,dx.xy,dy.xy).rgb*w.z;
+  }
   if(scans>.5 && dist<30.){
    // The green and blue channels use each material's own projection.
    vec2 face=w.x>w.y&&w.x>w.z?q.zy:(w.y>w.z?q.xz:q.xy);
    float stoneHeight=textureLod(powder,face*.155,clamp(log2(max(1.,dist*.65)),0.,5.)).g;
-   float glaze=textureLod(powder,face*.112,clamp(log2(max(2.,dist*.5)),1.,5.)).b;
+   float glaze=(frost>.001||mode>2.5)?textureLod(powder,face*.112,clamp(log2(max(2.,dist*.5)),1.,5.)).b:.5;
    stoneHR.r=mix(stoneHR.r,stoneHeight,closeUp);
    slabHR.r=mix(slabHR.r,glaze,closeUp);
    snowH.r=mix(snowH.r,top,closeUp);
@@ -219,8 +258,7 @@ void main(){
    slab.b*=1.+.35*(glaze-.5)*closeUp;
   }
   float bank=.29*(field-.5)+.17*(drift-.5)+.20*(stone.b-.5)+.10*(top-.5);
-  float cov=smoothstep(.445,.705,G.y+bank+cover*.15-(farfield?.123:0.));
-  float frost=farfield?0.:smoothstep(.13,.86,ice+.51*(field-.5)+.43*(drift-.5)-.17*G.y);
+  float cov=smoothstep(.445,.705,G.y+bank+cover*.15);
   if(mode>2.5)frost=1.-.8*smoothstep(.49,.92,G.y+bank);
   vec2 grainN=(snowD.rg-.5)*.69+(grains.rg-.5)*.28*closeUp;
   vec2 bump=mix(mix((stone.rg-.5)*1.03,grainN,cov),(slab.rg-.5)*.77,frost);
@@ -234,12 +272,20 @@ void main(){
   iceColor+=vec3(.17,.19,.21)*smoothstep(.42,.88,drift);
   albedo=mix(albedo,iceColor,frost);
   vec3 hr=mix(mix(stoneHR,snowH,cov),slabHR,frost);
-  float ao=(.64+.28*hr.r+.08*field)*(farfield?1.:local.r*(1.-contact*.71));
-  float shadow=farfield?1.-visibility:occlusion(G);
+  float ao=(.64+.28*hr.r+.08*field)*(local.r*(1.-contact*.71));
+  float shadow=occlusion(G);
   // Separate diffuse snow bounce from direct sun. Preserve deep ice and rock shadows.
   float snowMask=cov*(1.-frost);
   float fill=snowMask*day;
   float light=(1.-shadow*mix(.96,.81,fill))*(1.-storm*.91);
+  // Broad, slowly moving patches of cloud shade span rock, snow and ice.
+  vec2 windUV=(p.xz+vec2(time*1.7,time*.42))*.000052;
+  float shade=smoothstep(.28,.75,textureLod(cloudNoise,windUV,0.).r);
+  light*=1.-day*(.09+.18*storm)*shade;
+  // Cavity darkening follows the scanned height, at the surface itself.
+  // It remains aligned during turns and needs no extra geometry pass.
+  float cavity=1.-smoothstep(.15,.62,hr.r);
+  ao*=1.-cavity*closeUp*cinematic*.19;
   ao=mix(ao,sqrt(ao),.62*fill);
   float direct=max(0.,dot(N,sun))*light;
   vec3 halfV=normalize(sun-v);
@@ -265,6 +311,11 @@ void main(){
   c=frost*vec3(.048,.091,.098)+albedo*(indirect+warmth*direct)+direct*(spec+glitter*.64)+fresnel*frost*vec3(.11,.18,.235);
   c+=vec3(.84,.95,1.)*transmissionGlow;
   c+=frost*(scatter+skyLight*fresnel*air*.31);
+  // On polished ice reflect the sky gradient in the perturbed normal.
+  float sheen=(1.-rough)*closeUp*cinematic*day;
+  vec3 horizon=mix(vec3(.66,.79,.93),vec3(.085,.23,.47),smoothstep(.04,.68,reflected.y));
+  c+=horizon*skyLight*fresnel*sheen*frost*.58;
+  c*=1.+cinematic*closeUp*cov*.105*(snowH.r-.5);
   c+=cov*vec3(.09,.12,.15)*fresnel*skyLight*(1.-rough);
   c*=.77+.34*hr.b;
   // Lift the white point of diffuse powder without flattening the fine relief.
@@ -280,6 +331,7 @@ void main(){
   float haze=1.-exp(-dist*(.000052+.007*storm*storm));
   c=mix(c,mix(vec3(.48,.653,.90),air,.31),haze);
  }
+#endif
  c=clouds(c,v,dist);
  c*=mix(vec3(.021,.041,.092),vec3(1.,.96,.91),day);
  float cone=smoothstep(.78,.982,dot(gaze,v))*lamp;
@@ -304,7 +356,7 @@ export function lighting(scene,route,assets){
  const near=cascade(48,local),wide=cascade(445,center)
  const maps={...assets,localDepth:near.rt,wideDepth:wide.rt}
  const mats=[0,1,2,3,4].map(mode=>{
-  const m=new B.ShaderMaterial('mountain'+mode,scene,{vertexSource,fragmentSource},{attributes:mode===1?['position','normal','sunlit']:mode===4?['position','normal','iceDepth']:['position','normal'],defines:mode===1?['#define RELIEF']:mode===4?['#define CHASM']:[],uniforms:['world','worldViewProjection','sun','axisX','axisY','nearCenter','wideCenter','eye','scans','gaze','day','lamp','cover','storm','mode','ice','time','cloudLevel','exposure'],samplers:[...Object.keys(maps),"contactMap"]})
+  const m=new B.ShaderMaterial('mountain'+mode,scene,{vertexSource,fragmentSource},{attributes:mode===1?['position','normal','sunlit']:mode===4?['position','normal','iceDepth']:['position','normal'],defines:mode===1?['#define RELIEF']:mode===4?['#define CHASM']:[],uniforms:['world','worldViewProjection','sun','axisX','axisY','nearCenter','wideCenter','eye','cinematic','scans','gaze','day','lamp','cover','storm','mode','ice','time','cloudLevel','exposure'],samplers:[...Object.keys(maps),"contactMap"]})
   for(const [name,map] of Object.entries(maps))m.setTexture(name,map)
   m.setFloat('scans',0).setFloat('mode',mode).setFloat('ice',[.04,.55,.22,.72,.09,.16,.03,.06][stage])
   m.setVector3('wideCenter',center).setVector3('nearCenter',local)
@@ -312,13 +364,14 @@ export function lighting(scene,route,assets){
   m.backFaceCulling=false;nodes.push(m);return m
  })
  function setup(casters){
+  nearList=casters.map(mesh=>({mesh,bounds:mesh.getBoundingInfo().boundingBox}))
   for(const {rt,m} of [near,wide]){
    rt.renderList=casters
    for(const mesh of casters)rt.setMaterialForRendering(mesh,m)
   }
  }
- let interval=-1
- function update(eye,time,storm,day,angle,cover,lamp,gaze){
+ let nearList=[],interval=-1
+ function update(eye,time,storm,day,angle,cover,lamp,gaze,cinematic=false){
   const tick=Math.floor(time/3)
   if(interval!==tick){
    interval=tick;sun.set(-Math.cos(angle),Math.max(.04,Math.abs(Math.sin(angle))),.32).normalize()
@@ -328,10 +381,13 @@ export function lighting(scene,route,assets){
   }
   if(V.Distance(eye,local)>6){
    local.copyFrom(eye);near.m.setVector3('center',local)
+   // Cull only geometry outside the entire near light volume.
+   const margin=new V(86,86,86),lo=local.subtract(margin),hi=local.add(margin)
+   near.rt.renderList=nearList.filter(({bounds})=>bounds.intersectsMinMax(lo,hi)).map(o=>o.mesh)
    for(const m of mats)m.setVector3('nearCenter',local)
    near.rt.resetRefreshCounter()
   }
-  for(const m of mats)m.setVector3('eye',eye).setFloat('day',day).setFloat('cover',cover).setFloat('lamp',lamp).setVector3('gaze',gaze).setFloat('time',time).setFloat('storm',storm).setFloat('exposure',1.12-.07*storm+day*(.15*storm+.06*(1-Math.abs(Math.sin(angle)))))
+  for(const m of mats)m.setFloat('cinematic',cinematic?1:0).setVector3('eye',eye).setFloat('day',day).setFloat('cover',cover).setFloat('lamp',lamp).setVector3('gaze',gaze).setFloat('time',time).setFloat('storm',storm).setFloat('exposure',1.12-.07*storm+day*(.15*storm+.06*(1-Math.abs(Math.sin(angle)))))
  }
  return {mats,update,setup,sun}
 }

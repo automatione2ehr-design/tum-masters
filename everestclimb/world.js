@@ -1,4 +1,4 @@
-import {lighting} from './light.js?v=7'
+import {lighting} from './light.js?v=8'
 import {clamp} from './route.js?v=5'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder,{sin,cos,abs,min,max}=Math
 const cache=new Map()
@@ -6,12 +6,14 @@ function data(url){
  if(!cache.has(url))cache.set(url,fetch(url).then(r=>{if(!r.ok)throw Error(url);return r.arrayBuffer()}))
  return cache.get(url)
 }
+let cachedDEM
 async function relief(){
+ if(cachedDEM)return cachedDEM
  const im=new Image();im.src='relief.png';await im.decode()
  const c=document.createElement('canvas');c.width=c.height=1024
  const g=c.getContext('2d');g.drawImage(im,0,0)
  const d=g.getImageData(0,0,1024,1024).data
- return (e,n)=>{
+ return cachedDEM=(e,n)=>{
   const x=clamp(516+e/33.75,0,1022.99),y=clamp(529-n/33.75,0,1022.99)
   const i=4*((y|0)*1024+(x|0)),tx=x%1,ty=y%1
   const h=p=>256*d[p]+d[p+1]
@@ -67,7 +69,7 @@ function textures(scene,r){
  const result={ambientMap:ambient(scene,r)}
  for(const [id,file] of Object.entries({snow:'firn',rock:'gneiss',glacier:'glacier',snowHR:'firn-hr',rockHR:'gneiss-hr',iceHR:'glacier-hr',sky:'sky'})){
   const t=new B.Texture(file+'.webp',scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE)
-  t.anisotropicFilteringLevel=8;result[id]=t
+  t.anisotropicFilteringLevel=id.endsWith("HR")?4:8;result[id]=t
  }
  const bytes=new Uint8Array(256*256*4)
  for(let i=0;i<65536;i++)bytes[i*4]=Math.floor(Math.random()*256)
@@ -82,7 +84,7 @@ export async function build(scene,r){
  const [dem,rock,wall,small]=await Promise.all([relief(),data('stone.bin'),data('cliff.bin'),data('shale.bin')])
  const [snow,far,sky,ice,blue]=gfx.mats
  const dome=M.CreateSphere('sky',{diameter:62000,segments:28},scene)
- dome.material=sky;dome.infiniteDistance=true
+ dome.metadata={layer:3};dome.material=sky;dome.infiniteDistance=true
  // Rotate the DEM into each chapter's walking direction. Carve out the
  // low-resolution centre where the traversable glacier takes its place.
  // Stream high-frequency displacement after the first visible frame.
@@ -122,6 +124,7 @@ export async function build(scene,r){
   const blend=clamp((d-168)/610)
   return [x,min(elevation,-105+height(clamp(z,0,end)))* (1-blend)+elevation*blend-160*(1-blend),z]
  },far)
+ land.metadata={layer:2}
  land.setVerticesData("sunlit",reliefLight,false,1)
  const casters=[],floor=[]
  let seed=id*110+53
@@ -139,6 +142,7 @@ export async function build(scene,r){
    const z=k+j,q=(i-28)/28,d=q*7+q**9*392,x=line(z)+d
    return [x,ground(x,z)-max(0,-z-6,z-end-6)**2*1.64-max(0,abs(d)-145)*1.67,z]
   },snow,(i,j)=>!!gap(k+j-.5))
+  strip.metadata=low.metadata={layer:1}
   strip.addLODLevel(85,low)
   casters.push(strip)
   if(k<end)floor.push(strip)
@@ -215,6 +219,7 @@ export async function build(scene,r){
   const dark=new B.StandardMaterial('blue',scene);dark.diffuseColor=B.Color3.FromHexString('#092037');chasm.material=dark
  }
  for(const list of batches.values()){
+  list.sort((a,b)=>a.position.z-b.position.z)
   while(list.length)casters.push(B.Mesh.MergeMeshes(list.splice(0,24),true,true))
  }
  stone.dispose();cliff.dispose();chip.dispose()
@@ -251,6 +256,8 @@ export async function build(scene,r){
   const contactMap=B.RawTexture.CreateRGBATexture(contacts,512,1024,scene,true,false,B.Texture.TRILINEAR_SAMPLINGMODE)
   contactMap.wrapU=contactMap.wrapV=B.Texture.CLAMP_ADDRESSMODE
   for(const m of gfx.mats)m.setTexture('contactMap',contactMap)
+  for(const m of casters)m.freezeWorldMatrix()
+  land.freezeWorldMatrix()
  }
  return {gfx,casters,floor,land,contact,finish}
 }

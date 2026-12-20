@@ -25,18 +25,18 @@ h1{font-size:clamp(58px,min(12vw,15vh),161px)}
 #engine{font-size:10px;opacity:.93;margin-left:14px}
 @media(max-height:690px){footer{display:none}main{top:55%}h1{font-size:13vh;margin:1.6vh 0}#select{padding:8px 10px;margin-bottom:10px}button{padding:12px}main>small{display:none}}
 @media(max-width:740px) and (pointer:coarse){#select{display:none!important}}
-#balance{position:absolute;width:18%;left:41%;bottom:17%}#balance:not([hidden]){display:block}#frost{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse,transparent 48%,#c6e7ff66 82%,#f4ffff),url(glacier.webp) center/cover;mask-image:radial-gradient(ellipse,transparent 52%,black 110%)}#stats{position:absolute;top:6%;left:50%;transform:translateX(-50%);background:#081b2fc9;padding:10px;border-radius:5px;white-space:nowrap;font-size:11px}#time{display:block;text-align:right}label{display:block;margin:14px 0;font:12px monospace}@media(max-width:1100px){#stats{top:19%}}
+#balance{position:absolute;width:18%;left:41%;bottom:17%}#balance:not([hidden]){display:block}#strain{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse,transparent 40%,#0a172d 105%)}#frost{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse,transparent 48%,#c6e7ff66 82%,#f4ffff),url(glacier.webp) center/cover;mask-image:radial-gradient(ellipse,transparent 52%,black 110%)}#stats{position:absolute;top:6%;left:50%;transform:translateX(-50%);background:#081b2fc9;padding:10px;border-radius:5px;white-space:nowrap;font-size:11px}#time{display:block;text-align:right}label{display:block;margin:14px 0;font:12px monospace}@media(max-width:1100px){#stats{top:19%}}
 </style>
 <canvas id="view"></canvas><div id="menu"><div id="shade"></div>
 <header><a href="/"><svg width="45" height="30" viewBox="0 0 45 30" fill="none" stroke="currentColor" stroke-width="3"><path d="M2 27 17 4 32 27H2M22 12 28 4 43 27H32M11 14 17 17 21 12"/></svg>All games</a><button id="sound">♫ &nbsp; Music on</button></header>
 <main><small><b>NEPAL &nbsp; / &nbsp; 27°59′ N &nbsp; 86°55′ E</b></small>
 <h1 id="title">Everest<br>Climb</h1><p id="desc">Climb from Base Camp to the summit. Cross the Khumbu Icefall, scale the Lhotse Face and follow the ridge to 8,849 m.</p>
-<label><input type=checkbox id=quality> Cinematic graphics · SSAO + TAA</label><select aria-label="Choose expedition stage" id="select" hidden></select><button id="go" disabled>Loading expedition…</button><button id="reset" hidden>Restart</button><p id="phone">Open on a PC with a keyboard and mouse to climb.</p></main>
+<label><input type=checkbox id=quality> Cinematic graphics · Sharp detail</label><select aria-label="Choose expedition stage" id="select" hidden></select><button id="go" disabled>Loading expedition…</button><button id="reset" hidden>Restart</button><p id="phone">Open on a PC with a keyboard and mouse to climb.</p></main>
 <footer><div>South Col route <span id="engine"></span></div><div>Mouse or arrows &nbsp; Look　 /　 WASD &nbsp; Move　 /　 Shift &nbsp; Careful steps　 /　 Q / C &nbsp; Axes　 /　 Space &nbsp; Assist　 /　 E &nbsp; Clip in</div></footer></div>
-<div id="hud" hidden><div id="frost"></div><small id="stats"></small><div id="top"><div><small id="zone"></small><strong id="alt"></strong><progress id="route" max="620"></progress></div><div style="text-align:right"><small id="weather"></small><strong id="wind"></strong><small id=time></small></div></div>
+<div id="hud" hidden><div id="strain"></div><div id="frost"></div><small id="stats"></small><div id="top"><div><small id="zone"></small><strong id="alt"></strong><progress id="route" max="620"></progress></div><div style="text-align:right"><small id="weather"></small><strong id="wind"></strong><small id=time></small></div></div>
 <div id="bottom"><div><small id="energy">Stamina</small><progress id="bar" max="100"></progress><small id="clip"></small></div><small> M　Music　 /　 P　Controls</small></div>
 <meter id=balance hidden min=0 max=1 low=.22 high=.78 optimum=.5></meter><div id="hint"></div><div id="notice"></div></div>
 <div id="load" hidden></div>
 <script src="../racecar/vendor/babylon.js"></script>
 <script src="../racecar/vendor/HavokPhysics_umd.js"></script>
-<script type=module src="./game.js?v=7"></script></html>
+<script type=module src="./game.js?v=8"></script></html>

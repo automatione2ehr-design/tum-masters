@@ -1,9 +1,9 @@
 import {use,climate} from './expedition.js?v=5'
 import {expedition} from './team.js?v=6'
-let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=[]
+let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=false
 import {route,legs,clamp} from './route.js?v=5'
-import {build} from './world.js?v=7'
-import {gear} from './gear.js?v=5'
+import {build} from './world.js?v=8'
+import {gear} from './gear.js?v=8'
 import {physics,havok} from './physics.js?v=5'
 import {effects} from './effects.js?v=5'
 import {start,toggle,sound} from './audio.js?v=5'
@@ -24,18 +24,18 @@ legs.forEach(([name,alt],i)=>select.add(new Option((i+1)+' / 8  ·  '+name+'   �
 select.value=saved.id
 function tell(message){notice=2.7;$('notice').innerHTML='<span>'+message+'</span>'}
 function resize(){
- engine.setHardwareScalingLevel(Math.max(1,innerWidth/2560,innerHeight/1440))
+ engine.setHardwareScalingLevel(Math.max(1/Math.min(devicePixelRatio||1,quality?1.5:1),innerWidth/2560,innerHeight/1440))
  engine.resize();paint=true
 }
 async function renderer(){
  if(navigator.gpu&&await B.WebGPUEngine.IsSupportedAsync.catch(()=>false)){
-  const gpu=new B.WebGPUEngine(canvas,{antialias:true})
+  const gpu=new B.WebGPUEngine(canvas,{antialias:false})
   try{
    await gpu.initAsync()
    return gpu
   }catch(error){console.warn('WebGPU initialization failed',error);gpu.dispose()}
  }
- return new B.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true})
+ return new B.Engine(canvas,false,{preserveDrawingBuffer:false,stencil:false})
 }
 function face(z){
  yaw=Math.atan((r.line(z+4)-r.line(z))/4)
@@ -47,6 +47,8 @@ async function load(id,z=0){
  $('load').hidden=false;$('load').textContent='PREPARING  /  '+legs[id][0].toUpperCase()
  await new Promise(f=>requestAnimationFrame(f))
  scene?.dispose();scene=new B.Scene(engine);r=route(id)
+ // Opaque objects hide expensive distant pixels. Draw the sky last.
+ scene.setRenderingOrder(0,(a,b)=>(a.getMesh().metadata?.layer||0)-(b.getMesh().metadata?.layer||0))
  cam=new B.FreeCamera('eyes',new V(0,0,0),scene)
  cam.minZ=.048;cam.maxZ=40000;cam.fov=1.2
  sky=new B.HemisphericLight('sky light',V.Up(),scene);sky.intensity=.88;sky.groundColor=new B.Color3(.46,.54,.68)
@@ -61,8 +63,9 @@ async function load(id,z=0){
  team=expedition(scene,r)
  beam=new B.SpotLight('head torch',V.Zero(),V.Forward(),1.06,4,scene)
  beam.parent=cam;beam.range=14
- quality=[]
- if($('quality').checked)cinema()
+ quality=$('quality').checked
+ installResolve()
+ resize()
  fx=effects(scene,cam,r)
  feet=stride(r,kit,fx,sim)
  sim.reset(clamp(z,0,r.end-2));face(sim.p.z);notice=0;done=false
@@ -76,27 +79,52 @@ async function load(id,z=0){
  // The engine submits the first frame inside its render loop.
  busy=false;paint=true;$('load').hidden=true
 }
-function cinema(){
- const caps=engine.getCaps()
- if(!caps.texelFetch||!caps.drawBuffersExtension||!caps.textureHalfFloatRender){
-  $('quality').checked=false;$('quality').disabled=true;return
+// Spatial resolve only. The centre is always from the current frame, including
+// during mouse turns, camera bob, tool swings and checkpoint teleports.
+B.Effect.ShadersStore.everestResolveFragmentShader=`
+precision highp float;
+varying vec2 vUV;
+uniform sampler2D textureSampler;
+uniform vec2 pixel;
+uniform float strength;
+float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+void main(){
+ vec2 x=vec2(pixel.x,0.),y=vec2(0.,pixel.y);
+ vec3 c=texture2D(textureSampler,vUV).rgb;
+ vec3 a=texture2D(textureSampler,vUV-x).rgb;
+ vec3 b=texture2D(textureSampler,vUV+x).rgb;
+ vec3 d=texture2D(textureSampler,vUV-y).rgb;
+ vec3 e=texture2D(textureSampler,vUV+y).rgb;
+ vec3 lo=min(c,min(min(a,b),min(d,e))),hi=max(c,max(max(a,b),max(d,e)));
+ float contrast=luma(hi-lo);
+ // Limit sharpening to the local colour range to avoid ringing against the sky.
+ vec3 detail=clamp(c+strength*(c-.25*(a+b+d+e)),lo,hi);
+ vec2 gradient=vec2(luma(b-a),luma(e-d));
+ vec2 tangent=vec2(-gradient.y,gradient.x)/max(.001,length(gradient));
+ vec2 offset=pixel*tangent*.74;
+ vec3 edge=.5*(texture2D(textureSampler,vUV+offset).rgb+texture2D(textureSampler,vUV-offset).rgb);
+ // Blend across high-contrast stair steps without smearing flat textures.
+ vec3 resolve=mix(edge,.25*(a+b+d+e),.22);
+ gl_FragColor=vec4(mix(detail,resolve,smoothstep(.14,.42,contrast)*.72),1.);
+}`
+function installResolve(){
+ // One full-resolution pass for both modes. Switching quality never destroys
+ // or rebuilds a camera pipeline, and the scene owns its lifetime.
+ const resolve=new B.PostProcess('Screen detail','everestResolve',['pixel','strength'],null,1,cam,B.Texture.BILINEAR_SAMPLINGMODE,engine)
+ resolve.onApply=effect=>{
+  effect.setFloat2('pixel',1/resolve.width,1/resolve.height)
+  effect.setFloat('strength',quality ? .32 : .11)
  }
- const ao=new B.SSAO2RenderingPipeline('ambient',scene,{ssaoRatio:.5,blurRatio:1},[cam],true)
- ao.radius=.72;ao.totalStrength=.44;ao.samples=12;ao.maxZ=44
- const taa=new B.TAARenderingPipeline('temporal',scene,[cam])
- taa.samples=8;taa.factor=.16
- quality=[ao,taa]
 }
 $('quality').onchange=()=>{
  if(!scene||busy)return
- if($('quality').checked)cinema()
- else {for(const pipeline of quality)pipeline.dispose();quality=[]}
- paint=true
+ quality=$('quality').checked
+ resize()
 }
 function lighting(){
  const power=lamp?1-day:0
  beam.intensity=power*4;sky.intensity=.14+(.81+.14*storm)*day
- gfx.update(cam.position,clock,storm,day,angle,cover,power,cam.getForwardRay().direction)
+ gfx.update(cam.position,clock,storm,day,angle,cover,power,cam.getForwardRay().direction,quality)
  sun.direction.copyFrom(gfx.sun).scaleInPlace(-1)
  kit.flutter(clock,wind)
 }
@@ -112,7 +140,7 @@ function pause(){
  select.hidden=false;select.value=done?(r.id+1)%8:r.id
  $('title').innerHTML=done?(r.id===7?'Summit<br>reached':'Stage<br>complete'):'Climb<br>paused'
  $('desc').textContent=done?(r.id===7?'8,849 m · You made it to the summit. Total climbing time '+Math.floor(elapsed/60)+' min '+Math.floor(elapsed%60)+' sec.':legs[r.id+1][7]):'Mouse or arrows to look · Q / C left and right axes · Space assisted climb · F arrest · E clip · R reset · H drink · B oxygen · K repair · L headlamp · T resupply at camp.'
- canvas.style.filter=''
+ $('strain').style.opacity=0
  if(!done)save()
  else if(r.id<7){
   saved={id:r.id+1,z:0,time:elapsed,vitals:sim.state.vitals,clock,cover}
@@ -144,7 +172,7 @@ async function play(restart){
   }else if(restart||id===0){clock=0;cover=0}
   save()
  }
- done=paused=false;active=true
+ done=paused=false;active=true;hudAt=-1
  $('menu').hidden=true;$('hud').hidden=false
  canvas.focus()
  requestLook()
@@ -231,8 +259,7 @@ function advance(dt){
  kit.axe.rotation.set(.28+.78*right,-.15,.2+.11*right)
  kit.left.position.set(-.34,-.322-.026*weight*Math.cos(s.phase)-.06*pull,.56-.077*pull)
  kit.left.rotation.set(.4-.34*pull,.17,-.25)
- cam.getViewMatrix(true)
- kit.pose(p,s,yaw,cover)
+
 }
 function hud(){
  const {state:s,p}=sim
@@ -249,10 +276,11 @@ function hud(){
  $('stats').textContent='O₂ '+Math.round(v.oxygen)+'%  ·  Water '+Math.round(v.water)+'%  ·  Heat '+Math.round(v.warmth)+'%  ·  Gear '+Math.round(v.gear)+'%'
  $('time').textContent=String(Math.floor(hour)).padStart(2,'0')+' : '+String(Math.floor(hour%1*60)).padStart(2,'0')+(day<.5&&lamp?' · Lamp':'')
  $('frost').style.opacity=clamp(cover*.54+(100-v.warmth)*.008+v.damage*.005)
- canvas.style.filter=v.sickness>25?'blur('+((v.sickness-25)*.045)+'px)':''
+ $('strain').style.opacity=clamp((v.sickness-25)*.009)
  const hint=s.taut?'Tether loaded · Hold Space to recover or R to reset':s.sliding?'F · Arrest slide':s.arrest?'Bracing':v.warmth<12?'Frostbite · Reach camp':v.sickness>25?'Altitude sickness · Stop and rest':v.water<25&&v.drinks?'H · Drink':v.oxygen<20&&v.spare?'B · Change oxygen':v.gear<60&&v.repairs?'K · Repair':team.camp(p)?'T · Rest and resupply':s.exhausted?'Stop to catch your breath':s.hard&&!s.plant?'Hold SPACE + W · Plant ice axe':!s.clip?'E · Clip to rope':s.ladder?'Ladder · Steer A / D · Shift for balance':s.careful?'Careful footing':p.z<6?'WASD　Move　 /　 Shift　Careful steps　 /　 Space　Ice axe':''
- $('hint').innerHTML=hint?'<span>'+hint+'</span>':''
+ if($('hint').textContent!==hint)$('hint').innerHTML=hint?'<span>'+hint+'</span>':''
 }
+let hudAt=-1
 async function init(){
  engine=await renderer()
  $('engine').textContent=engine.isWebGPU?'WebGPU':'WebGL 2'
@@ -267,7 +295,11 @@ async function init(){
   if(active){
    carry+=Math.min(.12,engine.getDeltaTime()/1000)
    while(active&&carry>=1/60){carry-=1/60;advance(1/60)}
-   hud()
+   // Apply mouse input even on display frames between two physics ticks.
+   cam.rotation.x=pitch;cam.rotation.y=yaw
+   cam.getViewMatrix(true)
+   kit.pose(sim.p,sim.state,yaw,cover)
+   if(clock>=hudAt||clock<hudAt-.09){hud();hudAt=clock+.08}
   }
   for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(active&&(item===kit.second?sim.state.hand===-1:item!==kit.left||sim.state.hand!==-1))
   lighting();sound(wind,yaw,sim.state,active,r.id,clock);scene.render()

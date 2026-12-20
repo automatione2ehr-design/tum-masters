@@ -303,6 +303,21 @@ export function gear(scene,cam,r,casters,contact){
   }
   return foot
  })
+ // Batch rigid pieces in joint-local space. Crampon, glove and axe motion
+ // remain independent, without a separate draw for every tooth and stitch.
+ for(const joint of [axe,left,...boots]){
+  const batches=new Map()
+  for(const part of joint.getChildMeshes(true)){
+   if(!batches.has(part.material))batches.set(part.material,[])
+   batches.get(part.material).push(part)
+  }
+  for(const list of batches.values()){
+   if(list.length<2)continue
+   for(const part of list)part.parent=null
+   const merged=B.Mesh.MergeMeshes(list,true,true)
+   merged.parent=joint
+  }
+ }
  const second=axe.clone('left tool',cam)
  second.scaling.x=-1
  const body=new B.TransformNode('expedition suit',scene)
@@ -362,7 +377,11 @@ export function gear(scene,cam,r,casters,contact){
    M.CreateTube('dynamic lanyard',{path,instance:tether},scene)
   }
  }
+ let lastWave=-1
  function flutter(t,wind){
+  if(Math.abs(t-lastWave)<1/30)return
+  lastWave=t
+  if(Math.abs(cam.position.z-(id===7?end-3:id===0?5:-2))>55)return
   for(const {mesh,base,xyz,i} of flags){
    for(let k=0;k<xyz.length;k+=3){
     const v=Math.floor(k/33)/8,wave=sin(t*6+i+k*.075)+.42*cos(t*11+i+v*4)
