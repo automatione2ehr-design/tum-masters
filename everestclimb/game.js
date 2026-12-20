@@ -2,7 +2,7 @@ import {use,climate} from './expedition.js?v=5'
 import {expedition} from './team.js?v=6'
 let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=[]
 import {route,legs,clamp} from './route.js?v=5'
-import {build} from './world.js?v=5'
+import {build} from './world.js?v=7'
 import {gear} from './gear.js?v=5'
 import {physics,havok} from './physics.js?v=5'
 import {effects} from './effects.js?v=5'
@@ -70,6 +70,7 @@ async function load(id,z=0){
  cam.rotation.set(-.22,.4,0)
  if(id===0){cam.position.set(-2.5,2.45,-3.2);cam.rotation.set(-.12,.32,0)}
  for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(false)
+ team.update(sim.p,0,0,0,sim)
  weather();lighting()
  await scene.whenReadyAsync()
  // The engine submits the first frame inside its render loop.
@@ -81,7 +82,7 @@ function cinema(){
   $('quality').checked=false;$('quality').disabled=true;return
  }
  const ao=new B.SSAO2RenderingPipeline('ambient',scene,{ssaoRatio:.5,blurRatio:1},[cam],true)
- ao.radius=.72;ao.totalStrength=.68;ao.samples=12;ao.maxZ=44
+ ao.radius=.72;ao.totalStrength=.44;ao.samples=12;ao.maxZ=44
  const taa=new B.TAARenderingPipeline('temporal',scene,[cam])
  taa.samples=8;taa.factor=.16
  quality=[ao,taa]
@@ -94,13 +95,13 @@ $('quality').onchange=()=>{
 }
 function lighting(){
  const power=lamp?1-day:0
- beam.intensity=power*4;sky.intensity=.14+.74*day
+ beam.intensity=power*4;sky.intensity=.14+(.81+.14*storm)*day
  gfx.update(cam.position,clock,storm,day,angle,cover,power,cam.getForwardRay().direction)
+ sun.direction.copyFrom(gfx.sun).scaleInPlace(-1)
  kit.flutter(clock,wind)
 }
 function weather(){
  ;({storm,wind,day,angle,hour}=climate(clock,r.id))
- sun.direction.copyFrom(gfx.sun).scaleInPlace(-1)
  sun.intensity=day*(1.08-.83*storm)
  fx.update(storm,wind)
 }
@@ -110,7 +111,7 @@ function pause(){
  $('hud').hidden=true;$('menu').hidden=false;$('reset').hidden=false
  select.hidden=false;select.value=done?(r.id+1)%8:r.id
  $('title').innerHTML=done?(r.id===7?'Summit<br>reached':'Stage<br>complete'):'Climb<br>paused'
- $('desc').textContent=done?(r.id===7?'8,849 m · You made it to the summit. Total climbing time '+Math.floor(elapsed/60)+' min '+Math.floor(elapsed%60)+' sec.':legs[r.id+1][7]):'Q / C left and right axes · Space assisted climb · F arrest · E clip · R reset · H drink · B oxygen · K repair · L headlamp · T resupply at camp.'
+ $('desc').textContent=done?(r.id===7?'8,849 m · You made it to the summit. Total climbing time '+Math.floor(elapsed/60)+' min '+Math.floor(elapsed%60)+' sec.':legs[r.id+1][7]):'Mouse or arrows to look · Q / C left and right axes · Space assisted climb · F arrest · E clip · R reset · H drink · B oxygen · K repair · L headlamp · T resupply at camp.'
  canvas.style.filter=''
  if(!done)save()
  else if(r.id<7){
@@ -146,7 +147,7 @@ async function play(restart){
  done=paused=false;active=true
  $('menu').hidden=true;$('hud').hidden=false
  canvas.focus()
- try{await canvas.requestPointerLock?.()}catch{tell('Drag or use arrow keys to look around')}
+ requestLook()
 }
 function failure(e){
  console.error(e);active=false;busy=true;$('menu').hidden=false;$('load').hidden=true
@@ -156,12 +157,29 @@ function failure(e){
 $('go').onclick=()=>play(false).catch(failure)
 $('reset').onclick=()=>play(true).catch(failure)
 $('sound').onclick=()=>{$('sound').textContent='♫　Music '+(toggle()?'on':'off')}
-document.onpointerlockchange=()=>{if(locked&&!document.pointerLockElement)pause();locked=!!document.pointerLockElement}
-canvas.onmousedown=()=>{drag=true;if(active&&!locked)canvas.requestPointerLock?.()?.catch(()=>{})}
+function requestLook(){
+ // Free mouse movement still works when browser policy blocks pointer lock.
+ try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+}
+document.onpointerlockchange=()=>{
+ const wasLocked=locked
+ locked=document.pointerLockElement===canvas
+ if(wasLocked&&!locked)pause()
+}
+canvas.onmousedown=e=>{
+ if(!active||e.button!==0)return
+ drag=true
+ if(!locked)requestLook()
+}
 window.onmouseup=()=>drag=false
-document.onmousemove=e=>{if(active&&(locked||drag)){yaw+=e.movementX*.002;pitch=clamp(pitch+e.movementY*.002,-1.46,1.54)}}
+document.onmousemove=e=>{
+ if(!active||(!locked&&!drag&&e.target!==canvas))return
+ yaw+=e.movementX*.002
+ pitch=clamp(pitch+e.movementY*.002,-1.46,1.54)
+}
 window.onblur=()=>pause()
 window.onkeydown=e=>{
+ if(active&&e.code.startsWith('Arrow'))e.preventDefault()
  if(e.repeat)return
  if(e.code==='KeyM')$('sound').click()
  if(!active)return

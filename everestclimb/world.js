@@ -1,4 +1,4 @@
-import {lighting} from './light.js?v=5'
+import {lighting} from './light.js?v=7'
 import {clamp} from './route.js?v=5'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder,{sin,cos,abs,min,max}=Math
 const cache=new Map()

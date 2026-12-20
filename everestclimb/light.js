@@ -104,8 +104,11 @@ float localTap(vec3 s,float bias){
 }
 float localShadow(vec3 s,float bias){
  if(max(abs(s.x-.5),abs(s.y-.5))>.499)return 0.;
- vec3 off=vec3(.00031,.00031,0.);
- return .25*(localTap(s+off,bias)+localTap(s-off,bias)+localTap(s+vec3(off.x,-off.y,0.),bias)+localTap(s+vec3(-off.x,off.y,0.),bias));
+ vec3 off=vec3(.00048,.00048,0.);
+ vec3 x=vec3(off.x,0.,0.),y=vec3(0.,off.y,0.);
+ return (.25*localTap(s,bias)
+  +.125*(localTap(s+x,bias)+localTap(s-x,bias)+localTap(s+y,bias)+localTap(s-y,bias))
+  +.0625*(localTap(s+off,bias)+localTap(s-off,bias)+localTap(s+x-y,bias)+localTap(s-x+y,bias)));
 }
 float wideTap(vec3 s,float bias){
  vec2 depth=textureLod(wideDepth,s.xy,0.).rg;
@@ -233,23 +236,39 @@ void main(){
   vec3 hr=mix(mix(stoneHR,snowH,cov),slabHR,frost);
   float ao=(.64+.28*hr.r+.08*field)*(farfield?1.:local.r*(1.-contact*.71));
   float shadow=farfield?1.-visibility:occlusion(G);
-  float light=(1.-shadow*.96)*(1.-storm*.91);
+  // Separate diffuse snow bounce from direct sun. Preserve deep ice and rock shadows.
+  float snowMask=cov*(1.-frost);
+  float fill=snowMask*day;
+  float light=(1.-shadow*mix(.96,.81,fill))*(1.-storm*.91);
+  ao=mix(ao,sqrt(ao),.62*fill);
   float direct=max(0.,dot(N,sun))*light;
   vec3 halfV=normalize(sun-v);
   float rough=clamp(hr.g,.16,.94);
   float fresnel=pow(1.-clamp(abs(dot(v,N)),.0,1.),4.);
   float spec=pow(max(0.,dot(N,halfV)),mix(170.,10.,rough))*(.074+.93*frost+.22*(1.-rough));
-  float glitter=smoothstep(.84,.98,grains.b)*pow(max(0.,dot(halfV,N)),13.)*cov*closeUp;
+  // Fixed crystal sites with view-dependent highlights. Fade before subpixel aliasing.
+  float alignment=max(0.,dot(halfV,N));
+  float facets=smoothstep(.135,.26,length(grains.rg-.5));
+  float glitter=facets*pow(alignment,26.)*snowMask*closeUp*(1.-storm)*day;
   // Backscatter through exposed ice, with a grazing sky reflection.
   vec3 reflected=reflect(v,N);
   float skyLight=smoothstep(-.3,.55,reflected.y);
   vec3 scatter=vec3(.036,.145,.19)*pow(max(0.,dot(v,sun)),3.)*light;
   vec3 indirect=vec3(.327,.454,.657)*ao*slopeShade;
-  vec3 warmth=vec3(1.63,1.31,1.03);
+  // Diffuse overcast sky replaces lost direct light. Low sun warms only lit facets.
+  vec3 bounce=vec3(.66,.746,.845)+vec3(.20,.19,.16)*storm;
+  indirect=mix(indirect,bounce*ao*slopeShade,fill);
+  vec3 warmth=mix(vec3(1.63,1.31,1.03),vec3(1.54,1.42,1.28),fill);
+  warmth*=mix(vec3(1.),vec3(1.19,.88,.66),dusk*day*(1.-storm));
+  float wrap=max(0.,(dot(N,sun)+.36)/1.36);
+  float transmissionGlow=fill*wrap*light*(.08+.14*pow(facing,4.));
   c=frost*vec3(.048,.091,.098)+albedo*(indirect+warmth*direct)+direct*(spec+glitter*.64)+fresnel*frost*vec3(.11,.18,.235);
+  c+=vec3(.84,.95,1.)*transmissionGlow;
   c+=frost*(scatter+skyLight*fresnel*air*.31);
   c+=cov*vec3(.09,.12,.15)*fresnel*skyLight*(1.-rough);
   c*=.77+.34*hr.b;
+  // Lift the white point of diffuse powder without flattening the fine relief.
+  c*=1.+fill*(.15+.22*(snowH.r-.5)+.09*(grains.b-.5)*closeUp);
 #ifdef CHASM
   // Deep blue absorption and bands of refrozen meltwater below a snowy lip.
   float strata=sin(9.5*q.y+q.x*1.6+field*13.+slab.b*5.);
@@ -312,7 +331,7 @@ export function lighting(scene,route,assets){
    for(const m of mats)m.setVector3('nearCenter',local)
    near.rt.resetRefreshCounter()
   }
-  for(const m of mats)m.setVector3('eye',eye).setFloat('day',day).setFloat('cover',cover).setFloat('lamp',lamp).setVector3('gaze',gaze).setFloat('time',time).setFloat('storm',storm).setFloat('exposure',1.12-.07*storm)
+  for(const m of mats)m.setVector3('eye',eye).setFloat('day',day).setFloat('cover',cover).setFloat('lamp',lamp).setVector3('gaze',gaze).setFloat('time',time).setFloat('storm',storm).setFloat('exposure',1.12-.07*storm+day*(.15*storm+.06*(1-Math.abs(Math.sin(angle)))))
  }
  return {mats,update,setup,sun}
 }
