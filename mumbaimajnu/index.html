@@ -1,6 +1,19 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
+<!-- Google Tag Manager -->
+<script>
+(function(w,d,s,l,i){
+  w[l]=w[l]||[];
+  w[l].push({'gtm.start':Date.now(),event:'gtm.js'});
+  var f=d.getElementsByTagName(s)[0],j=d.createElement(s);
+  j.async=true;
+  j.src='https://www.googletagmanager.com/gtm.js?id='+i;
+  f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-WTM58VP7');
+</script>
+<!-- End Google Tag Manager -->
+
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#221733">
 <title>Mumbai Majnu • City & Beaches</title>
@@ -3356,15 +3369,6 @@ function prepareViewport(){
  if(canvas.width!==width||canvas.height!==height)bEngine.setSize(width,height);
  bEngine.setViewport(bCamera.viewport,width,height);
 }
-let analyticsQueued=false;
-function loadAnalytics(){
- window.dataLayer=window.dataLayer||[];
- window.gtag=function(){window.dataLayer.push(arguments)};
- window.gtag('js',new Date());
- const tag=document.createElement('script');
- tag.async=true;tag.src='https://www.googletagmanager.com/gtm.js?id=GTM-WTM58VP7';
- document.head.appendChild(tag);
-}
 let statsAt=-1;
  function frame(){
  pollController();
@@ -3379,7 +3383,6 @@ let statsAt=-1;
  }
  if(state==='drive'&&(clock<lastHUD||clock-lastHUD>=.05||dirty)){hud();lastHUD=clock}dirty=false;
  $('startup').hidden=true;
- if(!analyticsQueued){analyticsQueued=true;requestAnimationFrame(loadAnalytics)}
  }catch(e){failed(e);return}
  }
  requestAnimationFrame(frame);
