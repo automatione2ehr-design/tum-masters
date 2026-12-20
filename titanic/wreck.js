@@ -263,24 +263,7 @@ export function build(scene,mat){
  const mesh=new B.Mesh('Atlantic',scene)
  data.applyToMesh(mesh);mesh.material=mat;mesh.isPickable=false;mesh.freezeWorldMatrix()
  const closest=V.Zero()
- // Traverse the same solid triangles for weapon and sight occlusion.
- function trace(origin,direction,range){
-  const ray=new B.Ray(origin,direction,range)
-  let prev,nearest=range
-  for(let d=0;d<=nearest+.25;d+=.25){
-   const q=origin.add(direction.scale(d))
-   const key=Math.floor(q.x)*100000+Math.floor(q.y)*1000+Math.floor(q.z)
-   if(key===prev)continue
-   prev=key
-   const list=cells.get(key)
-   if(list)for(const t of list){
-    const hit=ray.intersectsTriangle(...t)
-    if(hit&&hit.distance>0&&hit.distance<nearest)nearest=hit.distance
-   }
-  }
-  return nearest
- }
- return Object.assign((pos,velocity)=>{
+ return (pos,velocity)=>{
   const list=cells.get(Math.floor(pos.x)*100000+Math.floor(pos.y)*1000+Math.floor(pos.z))
   if(!list)return
   for(const [a,b,c] of list){
@@ -291,5 +274,5 @@ export function build(scene,mat){
     velocity.subtractInPlace(normal.scale(Math.min(0,V.Dot(normal,velocity))))
    }
   }
- },{trace})
+ }
 }

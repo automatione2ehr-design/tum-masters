@@ -38,34 +38,19 @@ footer{left:auto;right:4%;text-align:right}
 #guide{position:fixed;top:7%;left:50%;transform:translateX(-50%);color:#dcf6f7;font:13px monospace;letter-spacing:.09em;text-shadow:0 1px 5px black}
 [hidden]{display:none!important}
 @media(max-height:580px){main{padding:3vw}a{right:4%}h1{font-size:42px}p,h2{margin:4px 0}}
-#combat{position:fixed;inset:0;pointer-events:none;z-index:1;font:600 13px monospace;letter-spacing:.13em;text-shadow:0 1px 4px black}
-#count,#health,#gun{position:absolute;top:6%;right:4%;color:#ffab92}
-#health{left:4%;right:auto;color:#baf5ee}
-#gun{top:auto;bottom:calc(5% + 57px);width:140px;text-align:right}
-#gun div{background:#28444d;height:4px;margin-top:8px}
-#heat{display:block;height:100%}
-#reticle,#marker{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
-#reticle{border:1px solid #cefbfa;border-radius:50%;width:19px;height:19px;box-shadow:0 0 4px #0008}
-#reticle:after{content:"";position:absolute;top:7px;left:7px;background:white;width:3px;height:3px}
-#reticle.hit{border-color:#ff6548;transform:translate(-50%,-50%) scale(1.4)}
-#marker{margin-top:38px;color:#ffac90}
-#wounds{position:fixed;inset:0;background:radial-gradient(ellipse,transparent 43%,#a90000);pointer-events:none;opacity:0}
-#explore{margin-left:14px;background:#08212d;color:#b9edeb;border:1px solid #60989f}
-#note{margin:4px 0}#controls{margin:3px 0}
-@media(max-height:700px){h1{font-size:52px;margin-top:6px}h2{margin-bottom:8px}main{padding:4vw}a{top:4%;right:4%}}
 </style></head><body>
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-WTM58VP7" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <canvas id="view" tabindex="0"></canvas>
-<div id="hud" hidden><div id="combat" hidden><div id="wounds"></div><div id="count"></div><div id="health"></div><div id="reticle"></div><div id="marker"></div><div id="gun"><div style="background:none;height:auto" id="weapon"></div><div><i id="heat"></i></div></div></div><aside id="status"></aside><footer id="info"></footer><div id="guide"></div></div>
+<div id="hud" hidden><aside id="status"></aside><footer id="info"></footer><div id="guide"></div></div>
 <main id="menu">
 <a href="/">← Games</a>
 <small>North Atlantic &nbsp; / &nbsp; 3,800 m</small>
 <h1>TITANIC</h1><h2>Into the Deep</h2>
-<p id="controls"><b>Left click</b> fire &nbsp; · &nbsp; <b>Right click</b> aim &nbsp; · &nbsp; <b>Hold</b> for rapid fire<br><b>WASD</b> swim &nbsp; · &nbsp; <b>Mouse</b> look &nbsp; · &nbsp; <b>Shift</b> fin harder<br>
+<p id="controls"><b>WASD</b> swim &nbsp; · &nbsp; <b>Mouse</b> look &nbsp; · &nbsp; <b>Shift</b> fin harder<br>
 <b>Space</b> ascend &nbsp; · &nbsp; <b>Q / C</b> descend &nbsp; · &nbsp; <b>F</b> lamp<br>
 <b>G</b> guide &nbsp; · &nbsp; <b>H</b> HUD &nbsp; · &nbsp; <b>R</b> return to bow &nbsp; · &nbsp; <b>Esc</b> pause</p>
-<div><button id="start" disabled>Preparing dive…</button><button id="explore" disabled>Free dive</button></div>
-<p id="note">Hunt 12 infected passengers and crew inside the wreck.<br>Contains blood and gore. Choose Free dive for peaceful exploration.</p>
+<button id="start" disabled>Preparing dive…</button>
+<p id="note">A fictional dive through a reconstruction of the bow section.</p>
 </main>
 <script src="../racecar/vendor/babylon.js"></script>
-<script type="module" src="./dive.js?v=2"></script></body></html>
+<script type="module" src="./dive.js"></script></body></html>
