@@ -1,9 +1,10 @@
-import {build,width} from './wreck.js'
+import {hunt} from './hunt.js'
+import {build,width} from './wreck.js?v=2'
 import {water} from './water.js'
 const $=id=>document.getElementById(id),canvas=$('view'),button=$('start'),B=BABYLON,V=B.Vector3
 if(matchMedia('(pointer:coarse)').matches&&innerWidth<1200){
  $('controls').textContent='Use a PC with a keyboard and mouse to dive.'
- button.hidden=true
+ button.hidden=$('explore').hidden=true
 }else{
  try{init()}catch(e){console.error(e);button.textContent='Enable WebGL and reload'}
 }
@@ -16,6 +17,8 @@ function init(){
  const mat=water(scene,cam),collide=build(scene,mat)
  const pos=cam.position,velocity=V.Zero(),keys=new Set()
  let yaw,pitch,time=0,phase=0,active=false,guide=true,hud=true,lamp=true,audio,drag=false
+ const game=hunt(scene,cam,collide,()=>audio),input={fire:false,aim:false,click:false}
+ let started=false
  function reset(){
   pos.set(18,10,-22);velocity.setAll(0);yaw=-.64;pitch=-.103
  }
@@ -35,20 +38,39 @@ function init(){
  }
  function pause(){
   if(!active)return
-  active=false;drag=false;keys.clear();audio?.suspend();$('menu').hidden=false;$('hud').hidden=true
+  active=false;drag=input.fire=input.aim=input.click=false;keys.clear();audio?.suspend();$('menu').hidden=false;$('hud').hidden=true
   button.textContent='Resume dive   →';document.exitPointerLock?.()
  }
- button.onclick=()=>{
+ function begin(combat){
+  if(!started||game.ended||combat!==game.enabled){
+   reset();game.reset(combat);cam.fov=.97;hud=guide=lamp=true;started=true
+   $('note').textContent=combat?'Eliminate the infected. Aim for the head and let the rifle cool between bursts.':'Free dive · The wreck is quiet.'
+  }
+  $('explore').textContent=combat?'Free dive':'Start hunt'
+  $('menu').querySelector('h2').textContent='Into the Deep'
   active=true;$('menu').hidden=true;$('hud').hidden=!hud;canvas.focus()
   canvas.requestPointerLock?.()?.catch(()=>{$('note').textContent='Drag the mouse to look around.'})
   if(window.AudioContext){audio??=sound();audio.resume()}
  }
+ button.onclick=()=>begin(!started||game.ended||game.enabled)
+ $('explore').onclick=()=>begin(started&&!game.ended?!game.enabled:false)
  document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)pause()})
  addEventListener('blur',pause)
- canvas.onmousedown=()=>drag=true;addEventListener('mouseup',()=>drag=false)
+ canvas.oncontextmenu=e=>e.preventDefault()
+ canvas.onmousedown=e=>{
+  if(!active)return
+  drag=true
+  if(e.button===0)input.fire=input.click=true
+  if(e.button===2)input.aim=true
+ }
+ addEventListener('mouseup',e=>{
+  drag=false
+  if(e.button===0)input.fire=false
+  if(e.button===2)input.aim=false
+ })
  addEventListener('mousemove',e=>{
   if(active&&(drag||document.pointerLockElement)){
-   yaw+=e.movementX*.002;pitch=B.Scalar.Clamp(pitch+e.movementY*.002,-1.545,1.545)
+   yaw+=e.movementX*(input.aim?.0012:.002);pitch=B.Scalar.Clamp(pitch+e.movementY*(input.aim?.0012:.002),-1.545,1.545)
   }
  })
  addEventListener('keydown',e=>{
@@ -86,20 +108,34 @@ function init(){
   let [name,X,Y,Z]=inside?(y<12&&z<40?['Cabin passage',0,9,44]:z>=40&&y<12?['Stairwell',0,10,68]:y<15&&z<40?['Cargo hatch',1,14,31]:['Stairwell',0,23,68]):y>18&&z>42?['Stairwell',0,28,68]:y>17?['Cargo hatch',1,19,31]:['Hull opening',side*width(31),9.6,31]
   if(inside&&z>=64&&z<=72&&Math.abs(x)<2&&y<16)[name,X,Y,Z]=['Dining room',0,16.5,68]
   if(!inside&&z<27&&y<17)[name,X,Y,Z]=['Hull opening',side*13,9.6,31]
+  if(game.enabled&&inside){
+   const next=game.target()
+   if(next)[name,X,Y,Z]=next
+  }
   const delta=new V(X-x,Y-y,Z-z),angle=Math.atan2(delta.x,delta.z)-yaw
   const arrow=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/Math.PI)%8+8)%8]
   $('guide').textContent=guide?arrow+'  '+name+'  ·  '+Math.round(delta.length())+' m'+(Math.abs(delta.y)>2?(delta.y>0?'  / ascend':'  / descend'):''):''
  }
- scene.executeWhenReady(()=>{button.disabled=false;button.textContent='Begin dive   →'})
+ scene.executeWhenReady(()=>{button.disabled=false;$('explore').disabled=false;button.textContent='Start hunt   →'})
  engine.runRenderLoop(()=>{
   const dt=Math.min(.1,engine.getDeltaTime()*.001)
   time+=dt
   const forward=new V(Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
+  cam.rotation.set(pitch+.003*Math.sin(time*1.23)-game.recoil*.29,yaw,.005*Math.cos(time*.78)+.009*velocity.length()*Math.sin(phase*.5))
   if(active){
    for(let t=dt;t>0;t-=.016)swim(Math.min(.016,t),forward)
+   cam.getViewMatrix(true)
+   const result=game.tick(dt,cam.getForwardRay().direction,{aim:input.aim,fire:input.fire||input.click},lamp,velocity.length())
+   input.click=false
    if(hud)instruments()
+   if(result){
+    pause()
+    $('menu').querySelector('h2').textContent=result.win?'Wreck secured':'Diver lost'
+    $('note').textContent=(result.total-result.left)+' eliminated · '+result.left+' zombies remaining'
+    button.textContent='Restart hunt   →'
+   }
   }
-  cam.rotation.set(pitch+.003*Math.sin(time*1.23),yaw,.005*Math.cos(time*.78)+.009*velocity.length()*Math.sin(phase*.5))
+
   mat.setVector3('eye',pos).setVector3('look',forward).setFloat('lamp',lamp?1:0)
   scene.render()
  })
