@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WTM58VP7"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
+
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>Infinite Downhill • No Brakes | Arpit Karwasara</title>
+<meta name="description" content="A free 3D downhill survival game for PC. Dodge rockfalls and collapsing bridges on an endless Himalayan road with no brakes.">
+<link rel="canonical" href="https://www.arpitkarwasara.in/nobrakes/">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#131923;color:white;font: bold 15px Arial,sans-serif;overflow:hidden}
+canvas,main,aside{position:fixed;inset:0;width:100%;height:100%}
+main{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:7vw;background:linear-gradient(90deg,#081020ed, #08142291 33%,transparent 66%)}
+[hidden]{display:none!important}
+a,button{color:inherit;text-decoration:none;font:inherit;cursor:pointer}
+nav,footer{position:fixed;left:4%;right:4%;display:flex;justify-content:space-between;align-items:center;text-shadow:0 1px 6px #10203088}
+nav{top:5%}footer{bottom:5%}small,nav,footer,label{font:800 clamp(11px,1vw,15px) Arial;letter-spacing:.15em;text-transform:uppercase}
+b,small,em{color:#ffbc43}
+h1{font:italic 1000 min(8.4vw,15vh)/.83 Arial;letter-spacing:-.045em;text-transform:uppercase;margin:3vh 0;transform:scaleX(.88);transform-origin:left}
+p{font:500 clamp(15px,1.3vw,21px)/1.55 Arial;margin:0 0 4vh}
+button{border:none;background:transparent;padding:8px}
+#go{background:#ffb932;color:#171820;padding:18px 28px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;transform:skew(-8deg);border-radius:5px}
+#go:hover{background:#ffdc86}
+aside{pointer-events:none;text-align:center;background:linear-gradient(#10162888,transparent 22%,transparent 75%,#10162888);padding-top:4vh;text-shadow:0 2px 7px #15193088}
+strong{font:italic 900 clamp(32px,4vw,66px)/1 Arial;letter-spacing:-.05em}
+#speedbox{position:absolute;bottom:10%;right:5%}
+#alert{position:absolute;top:18%;left:50%;transform:translateX(-50%) skew(-6deg);background:#151821dd;color:#ffc342;padding:10px 20px;font-weight:900;letter-spacing:.1em}
+#alert:empty{display:none}
+#garage{margin-top:2vh;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:white;padding-left:0}
+</style>
+<canvas></canvas>
+<aside hidden><strong id="meters"></strong> <label>M</label><div id="speedbox"><strong id="speed"></strong> <label>km/h</label></div><div id="alert"></div></aside>
+<main>
+<small id="tag">Himalayan pass &nbsp; / &nbsp; No brakes</small>
+<h1>Infinite<br><em>Downhill</em></h1>
+<p>The brakes are gone. The road keeps falling.<br>Steer with <b>A / D</b> or <b>← / →</b> to stay alive.</p>
+<button id="go">Start descent &nbsp; ▶</button>
+<button id="garage">01 / Rally • Next unlock at 300 m</button>
+</main>
+<nav><a href="/">← &nbsp; Games</a><button id="audio">Sound on</button></nav>
+<footer><span id="hint">Enter to start</span><span>Best &nbsp; <b id="best">0 m</b></span></footer>
+<script src="game.js"></script>
