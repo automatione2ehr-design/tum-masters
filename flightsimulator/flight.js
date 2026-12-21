@@ -7,12 +7,18 @@ import {jet} from './jet.js?v=4'
 import {aircraft,rad} from './aircraft.js?v=3'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const button=$('start'),menu=$('menu'),canvas=$('view'),route=$('route')
+const selected=()=>Number(route.querySelector(':checked').value)
+const describe=()=>{
+ const name=route.querySelector(':checked').parentElement.textContent.trim()
+ $('tag').textContent=name+' · '+(selected()===3?'Assisted rotation':selected()===4?'Assisted approach':'Free flight')
+}
+route.onchange=describe
 if(location.search.includes('gpu=1')){
  $('gpu').href='./';$('gpu').textContent='Use WebGL 2'
 }else if(!navigator.gpu)$('gpu').hidden=true
 if(matchMedia('(pointer:coarse)').matches&&innerWidth<1200){
- $('help').textContent='Use a PC with a keyboard to fly.';route.hidden=button.hidden=true
-}else start().catch(err=>{console.error(err);button.textContent='Reload to retry';$('help').textContent='Terrain could not load. Use a current desktop browser with WebGL 2.'})
+ $('tag').textContent='Use a PC with a keyboard to fly.';route.disabled=button.hidden=true
+}else start().catch(err=>{console.error(err);button.textContent='Reload to retry';$('tag').textContent='Terrain could not load. Use a current desktop browser with WebGL 2.'})
 async function start(){
  const engine=await renderer(canvas),scene=new B.Scene(engine),cam=new B.FreeCamera('flight',V.Zero(),scene)
  if(location.search.includes('gpu=1')&&!engine.isWebGPU)$('gpu').textContent='Using WebGL 2'
@@ -34,7 +40,7 @@ async function start(){
   return {el,p:new V(x,h,z)}
  })
  function reset(){
-  const launch=[[],[8630,-22700,51,8430],[-29800,-2450,32,8260],[0,0,0,0,'departure'],[0,0,0,0,'arrival'],[-15250,-27640,323,5080],[-5920,-5030,29,6070],[-22152,-9620,28,5920],[4540,-15170,305,6680]][route.selectedIndex]
+  const launch=[[],[8630,-22700,51,8430],[-29800,-2450,32,8260],[0,0,0,0,'departure'],[0,0,0,0,'arrival'],[-15250,-27640,323,5080],[-5920,-5030,29,6070],[-22152,-9620,28,5920],[4540,-15170,305,6680]][selected()]
   sim.reset(...launch);pan=tilt=0;resume=false;keys.clear()
  }
  function visibility(){
@@ -50,9 +56,10 @@ async function start(){
  }
  route.onchange=()=>{
   reset();redraw=5;button.textContent='Start flight'
-  $('tag').textContent=route.selectedIndex===3?'Assisted takeoff · automatic rotation':route.selectedIndex===4?'Assisted landing · steer to take control':'Flight simulator / Everest region'
+  describe()
  }
  button.onclick=()=>{
+  menu.querySelector('details').open=false
   if(!resume)reset()
   running=true;menu.hidden=true;canvas.focus();visibility()
   if(window.AudioContext)audio??=sound()
@@ -128,6 +135,7 @@ async function start(){
   if(running&&hud)instruments(s)
   scene.render()
  }
+ if(selected())reset()
  render(0)
  scene.executeWhenReady(()=>{redraw=5;button.disabled=false;button.textContent='Start flight'})
  engine.runRenderLoop(()=>{
