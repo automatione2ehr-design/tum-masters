@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Google Tag Manager -->
+<script>
+(function(w,d,s,l,i){
+  w[l]=w[l]||[];
+  w[l].push({'gtm.start':Date.now(),event:'gtm.js'});
+  var f=d.getElementsByTagName(s)[0],j=d.createElement(s);
+  j.async=true;
+  j.src='https://www.googletagmanager.com/gtm.js?id='+i;
+  f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-WTM58VP7');
+</script>
+<!-- End Google Tag Manager -->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Himalaya Flight • Everest from above</title>
+<meta name="description" content="Pilot a jet over real satellite terrain around Everest, Lhotse and Makalu in a 3D Himalayan flight simulator for PC.">
+<link rel="canonical" href="https://www.arpitkarwasara.in/himalaya/">
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#10273c;color:white;font:15px/1.65 Arial,sans-serif}
+canvas,main,#labels,#hud{position:fixed;inset:0;width:100%;height:100%}
+canvas{outline:none} #hud,#labels{pointer-events:none;text-shadow:0 1px 5px #061120}
+main{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:5vw 7vw;background:linear-gradient(90deg,#071826eb,#0d253a99 37%,transparent 79%)}
+small,button,a,select,#hud,#labels{font:600 12px monospace;letter-spacing:.12em;text-transform:uppercase}
+small{color:#ffcf85}h1{font:italic 500 clamp(62px,9vw,158px)/1 Georgia;letter-spacing:-.055em;margin:16px 0}
+a{color:#fff;text-decoration:none;position:absolute;top:6%;left:7%}a:last-child{left:auto;right:5%;top:auto;bottom:5%;font-size:10px;background:#0e203199;padding:7px}
+p{color:#def0ff;margin:13px 0 24px}b{color:white}
+button,select{cursor:pointer;padding:16px 22px;border:0;color:#152937;background:#ffc46a;border-radius:4px}
+button:disabled{opacity:.65}button:hover{background:#ffdfaa}select{background:#102234cc;color:white;margin-left:6px}
+#hud{background:linear-gradient(#0b1d3340,transparent 21%,transparent 76%,#0b1d3380)}
+#tape,#warning{position:absolute;top:5%;left:50%;transform:translateX(-50%);background:#0e203182;border-radius:6px;padding:10px 18px}
+#warning{top:15%;color:#ffde92;background:#401c0ed9}
+#warning:empty{display:none}
+#readings{position:absolute;bottom:5%;width:100%;display:flex;justify-content:space-between;padding:0 4%}
+#readings div{border-left:2px solid #ffcd79;background:#0e203177;padding:5px 13px;line-height:1.55}
+strong{display:block;font-size:23px}
+#labels div{position:absolute;transform:translate(-50%,-100%);text-align:center;background:#0b1b2dc9;border-radius:4px;padding:6px 10px;white-space:nowrap;font-size:11px}
+#labels span{color:#ffda98}
+#labels div:after{content:'';position:absolute;left:50%;top:100%;height:24px;border-left:1px solid white}
+[hidden]{display:none!important}
+@media(max-height:540px){main{padding:3vw}a{left:auto;right:4%}h1{font-size:55px;margin:8px 0}p{margin:8px 0}}
+</style></head><body>
+<canvas id="view" tabindex="0"></canvas>
+<div id="labels" hidden></div><div id="hud" hidden><div id="tape"></div><div id="warning"></div><div id="readings"><div id="speed"></div><div id="alt"></div></div></div>
+<main id="menu">
+<a href="/">← Games</a>
+<small id="tag">Flight simulator &nbsp; / &nbsp; Everest region</small>
+<h1>Himalaya</h1>
+<p id="help"><b>W / S</b> climb and descend &nbsp; · &nbsp; <b>A / D</b> bank to turn<br>
+<b>Shift / Space</b> power up and down &nbsp; · &nbsp; <b>C</b> change view<br>
+<b>Drag</b> look around &nbsp; · &nbsp; <b>P</b> peaks &nbsp; · &nbsp; <b>H</b> HUD<br>
+<b>R</b> restart &nbsp; · &nbsp; <b>Esc</b> pause &nbsp; · &nbsp; <b>M</b> sound</p>
+<div><button id="start" disabled>Mapping terrain…</button><select id="route" aria-label="Starting approach"><option>Everest</option><option>Makalu</option><option>Cho Oyu</option></select></div>
+<a href="credits.txt" target="_blank">Satellite data & credits ↗</a></main>
+<script src="../racecar/vendor/babylon.js"></script><script type="module" src="flight.js"></script></body></html>
