@@ -34,6 +34,8 @@ header{margin:2.3vh 0;align-items:baseline}
 h1{font:italic 500 clamp(38px,6.7vh,88px)/1 Georgia;letter-spacing:-.05em;margin:0}
 small,#tag{color:#ffd394}
 #route{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,1.6vh,20px);border:none;margin:0;padding:0}
+#route label:first-child{grid-column:1/-1}
+#route label:first-child img{object-position:50% 38%}
 label{position:relative;isolation:isolate;display:flex;align-items:end;overflow:hidden;height:clamp(112px,20vh,232px);padding:clamp(10px,1.3vw,22px);background:#254056;border-radius:10px;cursor:pointer;font:bold clamp(15px,1.5vw,24px) Arial;letter-spacing:-.025em}
 label img,label:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .35s}
 label:before{content:'';z-index:-1;background:linear-gradient(transparent 23%,#05152230 44%,#051522f5)}
@@ -71,12 +73,10 @@ strong{display:block;font-size:23px}
 <label><input type="radio" name="location" value="0" checked><img src="views/0.jpg" alt="">Everest</label>
 <label><input type="radio" name="location" value="1"><img src="views/1.jpg" alt="">Makalu</label>
 <label><input type="radio" name="location" value="2"><img src="views/2.jpg" alt="">Cho Oyu</label>
-<label><input type="radio" name="location" value="3"><img src="views/3.jpg" alt="">Lukla · Takeoff</label>
-<label><input type="radio" name="location" value="4"><img src="views/4.jpg" alt="">Lukla · Landing</label>
-<label><input type="radio" name="location" value="5"><img src="views/5.jpg" alt="">Namche Valley</label>
-<label><input type="radio" name="location" value="6"><img src="views/6.jpg" alt="">Base Camp</label>
-<label><input type="radio" name="location" value="7"><img src="views/7.jpg" alt="">Gokyo Lakes</label>
-<label><input type="radio" name="location" value="8"><img src="views/8.jpg" alt="">Imja Lake</label>
+<label><input type="radio" name="location" value="3"><img src="views/5.jpg" alt="">Namche Valley</label>
+<label><input type="radio" name="location" value="4"><img src="views/6.jpg" alt="">Base Camp</label>
+<label><input type="radio" name="location" value="5"><img src="views/7.jpg" alt="">Gokyo Lakes</label>
+<label><input type="radio" name="location" value="6"><img src="views/8.jpg" alt="">Imja Lake</label>
 </fieldset>
 <div class="actions"><span id="tag" role="status">Everest · Free flight</span><button id="start" disabled>Mapping terrain…</button></div>
 <footer><details><summary>Flight controls</summary><p id="help"><b>W / S</b> climb and descend &nbsp; · &nbsp; <b>A / D</b> bank to turn<br>
@@ -85,4 +85,4 @@ strong{display:block;font-size:23px}
 <b>R</b> restart &nbsp; · &nbsp; <b>Esc</b> pause &nbsp; · &nbsp; <b>M</b> sound</p>
 </details><a href="credits.txt" target="_blank">Satellite data & credits ↗</a></footer>
 </div></main>
-<script src="../racecar/vendor/babylon.js"></script><script type="module" src="flight.js?v=4"></script></body></html>
+<script src="../racecar/vendor/babylon.js"></script><script type="module" src="flight.js?v=6"></script></body></html>
