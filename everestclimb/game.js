@@ -1,16 +1,16 @@
 import {use,climate} from './expedition.js?v=5'
-import {expedition} from './team.js?v=6'
+import {expedition} from './team.js?v=9'
 let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=false
 import {route,legs,clamp} from './route.js?v=5'
-import {build} from './world.js?v=8'
-import {gear} from './gear.js?v=8'
+import {build} from './world.js?v=9'
+import {gear} from './gear.js?v=9'
 import {physics,havok} from './physics.js?v=5'
-import {effects} from './effects.js?v=5'
-import {start,toggle,sound} from './audio.js?v=5'
-import {stride} from './stride.js?v=5'
+import {effects} from './effects.js?v=9'
+import {start,toggle,sound} from './audio.js?v=9'
+import {stride} from './stride.js?v=9'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const canvas=$('view'),keys=new Set(),select=$('select'),saveKey='everest-expedition-2'
-let engine,scene,cam,r,sim,kit,fx,gfx,sun,sky
+let depth,engine,scene,cam,r,sim,kit,fx,gfx,sun,sky
 let busy=true,active=false,paused=false,done=false,paint=true,drag=false,locked=false
 let clock=0,yaw=0,pitch=0,eyeY=0,feet,notice=0,wind=0,storm=0,carry=0,elapsed=0
 let saved
@@ -24,7 +24,7 @@ legs.forEach(([name,alt],i)=>select.add(new Option((i+1)+' / 8  Â·  '+name+'   Â
 select.value=saved.id
 function tell(message){notice=2.7;$('notice').innerHTML='<span>'+message+'</span>'}
 function resize(){
- engine.setHardwareScalingLevel(Math.max(1/Math.min(devicePixelRatio||1,quality?1.5:1),innerWidth/2560,innerHeight/1440))
+ engine.setHardwareScalingLevel(Math.max(1/Math.min(devicePixelRatio||1,quality?1.5:1),innerWidth/(quality?3840:2560),innerHeight/(quality?2160:1440)))
  engine.resize();paint=true
 }
 async function renderer(){
@@ -46,7 +46,7 @@ async function load(id,z=0){
  busy=true;active=false;keys.clear()
  $('load').hidden=false;$('load').textContent='PREPARING  /  '+legs[id][0].toUpperCase()
  await new Promise(f=>requestAnimationFrame(f))
- scene?.dispose();scene=new B.Scene(engine);r=route(id)
+ scene?.dispose();scene=new B.Scene(engine);scene.skipPointerMovePicking=true;r=route(id)
  // Opaque objects hide expensive distant pixels. Draw the sky last.
  scene.setRenderingOrder(0,(a,b)=>(a.getMesh().metadata?.layer||0)-(b.getMesh().metadata?.layer||0))
  cam=new B.FreeCamera('eyes',new V(0,0,0),scene)
@@ -66,7 +66,7 @@ async function load(id,z=0){
  quality=$('quality').checked
  installResolve()
  resize()
- fx=effects(scene,cam,r)
+ fx=effects(scene,cam,r,world.pack)
  feet=stride(r,kit,fx,sim)
  sim.reset(clamp(z,0,r.end-2));face(sim.p.z);notice=0;done=false
  cam.position.set(-6.8,r.ground(-6.8,-3)+3.7,-4.9)
@@ -87,10 +87,55 @@ varying vec2 vUV;
 uniform sampler2D textureSampler;
 uniform vec2 pixel;
 uniform float strength;
+uniform float screenLight;
+uniform vec2 frustum;
+uniform highp sampler2D depthMap;
+vec3 cameraPoint(vec2 uv){
+ float z=clamp(textureLod(depthMap,uv,0.).r,0.,48.);
+ return vec3((uv-.5)*frustum,1.)*z;
+}
+// Single-frame visibility, diffuse bleed and short ice reflections.
+// Depth is in view-space metres, independent of viewport resolution.
+vec3 bounceLight(vec3 color,float ice){
+ vec3 p=cameraPoint(vUV);
+ vec3 rawN=cross(dFdy(p),dFdx(p));
+ vec3 N=rawN*inversesqrt(max(1.e-20,dot(rawN,rawN)));
+ if(p.z<=.08||p.z>32.||abs(N.z)<.001)return color;
+ if(dot(N,p)>0.)N=-N;
+ vec2 stepUV=vec2(.045,.023)/frustum/clamp(p.z,.88,14.);
+ float occ=0.;vec3 bleed=vec3(0.);
+ for(int i=0;i<8;i++){
+  vec2 uv=vUV+stepUV*(1.+float(i)*.82);
+  vec3 d=cameraPoint(uv)-p;
+  float range=length(d);
+  float w=max(0.,dot(N,d)/max(.001,range)-.1)*(1.-smoothstep(.06,.74,range));
+  occ+=w;
+  vec3 sampleC=textureLod(textureSampler,uv,0.).rgb;
+  bleed+=w*sampleC*sampleC;
+  stepUV=mat2(-.737,.676,-.676,-.737)*stepUV;
+ }
+ color=color*(1.-min(.34,.083*occ))+.031*bleed;
+ if(ice>.09){
+  vec3 ray=reflect(normalize(p),N);
+  for(int i=1;i<=10;i++){
+   vec3 q=p+N*.055+ray*(float(i*i)*.042);
+   if(q.z<.1)break;
+   vec2 uv=.5+q.xy/(frustum*q.z);
+   float edge=min(.5-abs(uv.x-.5),.5-abs(uv.y-.5));
+   if(edge<=0.)break;
+   float dz=q.z-cameraPoint(uv).z;
+   if(dz>0.&&dz<.16+.033*float(i)){
+    color=mix(color,textureLod(textureSampler,uv,0.).rgb,.36*ice*smoothstep(0.,.1,edge));
+    break;
+   }
+  }
+ }
+ return color;
+}
 float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 void main(){
  vec2 x=vec2(pixel.x,0.),y=vec2(0.,pixel.y);
- vec3 c=texture2D(textureSampler,vUV).rgb;
+ vec4 source=texture2D(textureSampler,vUV);vec3 c=source.rgb;
  vec3 a=texture2D(textureSampler,vUV-x).rgb;
  vec3 b=texture2D(textureSampler,vUV+x).rgb;
  vec3 d=texture2D(textureSampler,vUV-y).rgb;
@@ -105,13 +150,27 @@ void main(){
  vec3 edge=.5*(texture2D(textureSampler,vUV+offset).rgb+texture2D(textureSampler,vUV-offset).rgb);
  // Blend across high-contrast stair steps without smearing flat textures.
  vec3 resolve=mix(edge,.25*(a+b+d+e),.22);
- gl_FragColor=vec4(mix(detail,resolve,smoothstep(.14,.42,contrast)*.72),1.);
+ vec3 color=mix(detail,resolve,smoothstep(.14,.42,contrast)*.56);
+ if(screenLight>.5)color=bounceLight(color,1.-source.a);
+ gl_FragColor=vec4(color,1.);
 }`
+function configureDepth(){
+ const caps=engine.getCaps()
+ if(quality&&(caps.textureFloatRender||caps.textureHalfFloatRender)){
+  depth=scene.enableDepthRenderer(cam,false,false,B.Texture.NEAREST_SAMPLINGMODE,true).getDepthMap()
+  depth.clearColor=new B.Color4(48,0,0,1)
+ }else if(depth){scene.disableDepthRenderer(cam);depth=null}
+}
 function installResolve(){
+ depth=null;configureDepth()
  // One full-resolution pass for both modes. Switching quality never destroys
  // or rebuilds a camera pipeline, and the scene owns its lifetime.
- const resolve=new B.PostProcess('Screen detail','everestResolve',['pixel','strength'],null,1,cam,B.Texture.BILINEAR_SAMPLINGMODE,engine)
+ const resolve=new B.PostProcess('Screen detail','everestResolve',['pixel','strength','frustum','screenLight'],['depthMap'],1,cam,B.Texture.BILINEAR_SAMPLINGMODE,engine)
  resolve.onApply=effect=>{
+  effect.setFloat('screenLight',depth?1:0)
+  if(depth)effect.setTexture('depthMap',depth)
+  const y=2*Math.tan(cam.fov*.5)
+  effect.setFloat2('frustum',y*resolve.width/resolve.height,y)
   effect.setFloat2('pixel',1/resolve.width,1/resolve.height)
   effect.setFloat('strength',quality ? .32 : .11)
  }
@@ -119,7 +178,7 @@ function installResolve(){
 $('quality').onchange=()=>{
  if(!scene||busy)return
  quality=$('quality').checked
- resize()
+ configureDepth();resize()
 }
 function lighting(){
  const power=lamp?1-day:0
@@ -131,7 +190,7 @@ function lighting(){
 function weather(){
  ;({storm,wind,day,angle,hour}=climate(clock,r.id))
  sun.intensity=day*(1.08-.83*storm)
- fx.update(storm,wind)
+ fx.update(storm,wind,clock,day,active)
 }
 function pause(){
  if(!active)return
@@ -245,8 +304,8 @@ function advance(dt){
  }
  team.update(p,clock,storm,dt,sim)
  const {swing,lift,pull,weight}=feet.update(dt,yaw)
- const breath=.006+.006*(1-s.energy/100)
- const shift=.017*swing
+ const breath=.004+.009*(1-s.energy/100)+r.id*.00055
+ const shift=.017*swing+.009*s.balance+.006*pull
  eyeY+=(p.y+.715-eyeY)*(1-Math.exp(-dt*13))
  cam.position.set(p.x+Math.cos(yaw)*shift,eyeY+.032*lift+breath*Math.sin(clock*2.9),p.z-Math.sin(yaw)*shift)
  cam.rotation.set(pitch,yaw,.007*swing+.006*storm*Math.sin(clock*4)+s.balance*.095+s.vitals.sickness*.0006*Math.sin(clock))
@@ -298,11 +357,11 @@ async function init(){
    // Apply mouse input even on display frames between two physics ticks.
    cam.rotation.x=pitch;cam.rotation.y=yaw
    cam.getViewMatrix(true)
-   kit.pose(sim.p,sim.state,yaw,cover)
+   kit.pose(sim.p,sim.state,yaw,cover,Math.min(.05,engine.getDeltaTime()*.001),wind,clock)
    if(clock>=hudAt||clock<hudAt-.09){hud();hudAt=clock+.08}
   }
   for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(active&&(item===kit.second?sim.state.hand===-1:item!==kit.left||sim.state.hand!==-1))
-  lighting();sound(wind,yaw,sim.state,active,r.id,clock);scene.render()
+  lighting();sound(wind,yaw,sim.state,active,r.id,clock,cover);scene.render()
  })
 }
 init().catch(failure)

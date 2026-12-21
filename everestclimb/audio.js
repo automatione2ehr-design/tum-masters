@@ -11,7 +11,7 @@ const surfaces=['snow','ice','rock','ladder','axe','skid']
 const samples=fetch(new URL('./boots.mp3',import.meta.url))
  .then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).catch(()=>null)
 const lastTake=new Map()
-let crackAt=12,bank,crunch,breath,space,previousClip=true
+let mask,echo,depth=0,loaded=false,crackAt=12,bank,crunch,breath,space,previousClip=true
 const recording=fetch(new URL('./crunch.mp3',import.meta.url)).then(r=>r.arrayBuffer()).catch(()=>null)
 export function step(type,side=0,weight=1){
  if(!ctx||ctx.state!=='running')return
@@ -29,10 +29,17 @@ export function step(type,side=0,weight=1){
  const field=crunch&&(type==='snow'||type==='ice')
  source.buffer=field?crunch:bank
  if(field&&type==='ice')step('ladder',side,weight*.24)
- source.playbackRate.value=(field&&type==='ice'?1.11:.947)+Math.random()*.092+side*.012
+ source.playbackRate.value=(field&&type==='ice'?1.11:type==='snow'?.99-.14*depth:.947)+Math.random()*.092+side*.012
  pan.pan.value=side*.17
  g.gain.value=(type==='axe'?.64:.51)*weight*(.93+Math.random()*.12)
  source.connect(g).connect(pan).connect(ctx.destination)
+ if(type==='axe'||type==='ladder')pan.connect(echo)
+ if(type==='snow'&&depth>.18){
+  const [crust,level]=noise(540-250*depth)
+  level.gain.setValueAtTime(.085*depth*weight,t)
+  level.gain.exponentialRampToValueAtTime(.0001,t+.12+.21*depth)
+  crust.stop(t+.4)
+ }
  source.start(t,(5*i+take)*.6,.598)
 }
 export function start(){
@@ -42,19 +49,30 @@ export function start(){
  samples.then(async bytes=>{if(bytes)bank=await ctx.decodeAudioData(bytes)}).catch(console.warn)
  buffer=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate)
  const a=buffer.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
+ // The late return is filtered and quieter, with no feedback path.
+ echo=ctx.createDelay(1);echo.delayTime.value=.27
+ const wall=ctx.createBiquadFilter(),wet=ctx.createGain()
+ wall.frequency.value=940;wet.gain.value=.13
+ echo.connect(wall).connect(wet).connect(ctx.destination)
+ mask=noise(2180)[1];mask.gain.value=0
  breath=noise(1060)[1];breath.gain.value=0
  space=ctx.createPanner();space.panningModel='HRTF';space.rolloffFactor=0
  wind=noise(370)[1];wind.disconnect();wind.connect(space).connect(ctx.destination);wind.gain.value=.05;bus=ctx.createGain();bus.gain.value=music?.18:0;bus.connect(ctx.destination)
 }
-export function sound(speed,yaw,state,active,id,clock){
+export function sound(speed,yaw,state,active,id,clock,cover){
  if(!ctx)return
  const t=ctx.currentTime
  wind.gain.setTargetAtTime(active?.046+speed*.0022:0,t,.3)
  space.positionX.setTargetAtTime(Math.cos(yaw),t,.08)
  space.positionZ.setTargetAtTime(-Math.sin(yaw),t,.08)
+ depth=Math.min(1,.17+cover+.11*Math.sin(clock*.25))
  const strain=1-state.energy/100
  const cycle=.5+.5*Math.sin(clock*2.9)
  breath.gain.setTargetAtTime(active?(.019+.13*strain+id*.004)*cycle**2:0,t,.06)
+ const oxygen=state.vitals.oxygen>0&&id>=4
+ mask.gain.setTargetAtTime(active&&oxygen?(.027+.043*strain)*(1-cycle)**3:0,t,.047)
+ if(state.clip&&state.taut&&!loaded)step('ladder',.65,.37)
+ loaded=state.clip&&state.taut
  if(state.clip!==previousClip){step('ladder',-.5,.46);previousClip=state.clip}
  if(!active)return
  if((id===1||id===3)&&t>crackAt){
@@ -62,6 +80,9 @@ export function sound(speed,yaw,state,active,id,clock){
   const side=Math.random()<.5?-1:1
   step('axe',side,.33)
   const [crack,gain]=noise(175)
+  const bearing=ctx.createStereoPanner()
+  bearing.pan.value=side*.76;gain.disconnect();gain.connect(bearing).connect(ctx.destination)
+  bearing.connect(echo)
   gain.gain.setValueAtTime(.22,t)
   gain.gain.exponentialRampToValueAtTime(.001,t+1.32);crack.stop(t+1.4)
  }
@@ -98,5 +119,6 @@ export function rumble(side){
  pan.pan.value=side*.82;g.disconnect();g.connect(pan).connect(ctx.destination)
  g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.76,t+1.4)
  g.gain.exponentialRampToValueAtTime(.001,t+6);n.stop(t+6)
+ pan.connect(echo)
  step('axe',side,.68)
 }
