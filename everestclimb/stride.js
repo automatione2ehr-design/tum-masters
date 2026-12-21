@@ -1,5 +1,5 @@
 import {clamp} from './route.js?v=5'
-import {step} from './audio.js?v=5'
+import {step} from './audio.js?v=9'
 const {sin,cos,atan,hypot,abs,PI,floor,exp}=Math
 // The support boot stays in world space. Only the swing boot moves to
 // the next contact. The exact same contact drives sound and the imprint.

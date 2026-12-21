@@ -1,4 +1,6 @@
-import {lighting} from './light.js?v=8'
+import {constrained} from './profile.js?v=9'
+import {snowpack} from './snow.js?v=9'
+import {lighting} from './light.js?v=9'
 import {clamp} from './route.js?v=5'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder,{sin,cos,abs,min,max}=Math
 const cache=new Map()
@@ -35,11 +37,11 @@ function grid(scene,name,n,m,point,mat,cut){
  }
  return mesh(scene,name,pos,idx,mat)
 }
-function scan(scene,buffer,name,mat){
+function scan(buffer){
  const count=new Uint16Array(buffer,0,1)[0]
  const p=Array.from(new Int16Array(buffer,2,count*3),x=>x/60000)
  const idx=Array.from(new Uint16Array(buffer,2+count*6))
- return mesh(scene,name,p,idx,mat)
+ return {vertices:p,indices:idx}
 }
 // Integrate the local horizon in eight directions for a contact-occlusion
 // atlas. Use two radii so small wind lips and deep gullies both read.
@@ -69,10 +71,11 @@ function textures(scene,r){
  const result={ambientMap:ambient(scene,r)}
  for(const [id,file] of Object.entries({snow:'firn',rock:'gneiss',glacier:'glacier',snowHR:'firn-hr',rockHR:'gneiss-hr',iceHR:'glacier-hr',sky:'sky'})){
   const t=new B.Texture(file+'.webp',scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE)
-  t.anisotropicFilteringLevel=id.endsWith("HR")?4:8;result[id]=t
+  t.anisotropicFilteringLevel=constrained(scene.getEngine())?1:id.endsWith("HR")?4:8;result[id]=t
  }
+ let seed=997
  const bytes=new Uint8Array(256*256*4)
- for(let i=0;i<65536;i++)bytes[i*4]=Math.floor(Math.random()*256)
+ for(let i=0;i<65536;i++)bytes[i*4]=(seed=Math.imul(seed,1664525)+1013904223>>>0)>>>24
  for(let i=0;i<65536;i++)bytes[4*i+1]=bytes[4*(((i+37)&255)+(((i>>8)+17)&255)*256)]
  result.cloudNoise=B.RawTexture.CreateRGBATexture(bytes,256,256,scene,false,false,B.Texture.BILINEAR_SAMPLINGMODE)
  result.cloudNoise.wrapU=result.cloudNoise.wrapV=B.Texture.WRAP_ADDRESSMODE
@@ -80,7 +83,17 @@ function textures(scene,r){
 }
 export async function build(scene,r){
  const {line,ground,height,gap,spans,id,end}=r
- const maps=textures(scene,r),gfx=lighting(scene,r,{...maps,powder:maps.snowHR})
+ const pack=snowpack(scene,r),maps=textures(scene,r)
+ const gfx=lighting(scene,r,{...maps,powder:maps.snowHR,compaction:pack.map})
+ // Once terrain is visible, stream the shared 20 m Sentinel mosaic.
+ // Start with a valid sampler even when the optional photo is unavailable.
+ const ridge=gfx.mats[1]
+ ridge.setTexture('satellite',maps.snow).setFloat('survey',0)
+ scene.onAfterRenderObservable.addOnce(()=>{
+  const sat=new B.Texture('../flightsimulator/summits.webp',scene,false,false,B.Texture.TRILINEAR_SAMPLINGMODE,()=>{
+   if(!scene.isDisposed)ridge.setTexture('satellite',sat).setFloat('survey',1)
+  },()=>console.warn('Using elevation-only ridge shading'))
+ })
  const [dem,rock,wall,small]=await Promise.all([relief(),data('stone.bin'),data('cliff.bin'),data('shale.bin')])
  const [snow,far,sky,ice,blue]=gfx.mats
  const dome=M.CreateSphere('sky',{diameter:62000,segments:28},scene)
@@ -88,7 +101,7 @@ export async function build(scene,r){
  // Rotate the DEM into each chapter's walking direction. Carve out the
  // low-resolution centre where the traversable glacier takes its place.
  // Stream high-frequency displacement after the first visible frame.
- if(scene.getEngine().getCaps().maxTextureSize>=8192){
+ if(!constrained(scene.getEngine())){
   scene.onAfterRenderObservable.addOnce(()=>{
    const high=new B.Texture('alpine.jpg',scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE,()=>{
     if(!scene.isDisposed)for(const m of gfx.mats)m.setTexture('powder',high).setFloat('scans',1)
@@ -102,12 +115,17 @@ export async function build(scene,r){
  // the DEM toward the sun to recover the relief of distant spurs and bowls.
  // Preserve surveyed elevations at the large scale and break up smooth
  // interpolated faces with smaller wind gullies on steep gradients.
+ const photoUV=new Float32Array(405*405*2)
  const reliefLight=new Float32Array(405*405)
  const sunDir=new V(-.73,.43+.17*sin(id*.32),.26).normalize()
  const eastDir=sunDir.x*co+sunDir.z*si,northDir=sunDir.z*co-sunDir.x*si
  const land=grid(scene,'Himalaya',404,404,(i,j)=>{
   const x=coord(i-202),z=coord(j-202),d=Math.hypot(x,z-end*.5)
   const e=r.east+x*co+z*si,north=r.north+z*co-x*si
+  // Flight scene origin is 2680 m west, 4000 m north of Everest.
+  const index=2*(i+405*j)
+  photoUV[index]=.5+(e+2680)/81920
+  photoUV[index+1]=.5+(4000-north)/81920
   const base=dem(e,north)-r.alt
   const de=dem(e+34,north)-dem(e-34,north)
   const dn=dem(e,north+34)-dem(e,north-34)
@@ -124,25 +142,32 @@ export async function build(scene,r){
   const blend=clamp((d-168)/610)
   return [x,min(elevation,-105+height(clamp(z,0,end)))* (1-blend)+elevation*blend-160*(1-blend),z]
  },far)
+ land.setVerticesData('photoUV',photoUV,false,2)
  land.metadata={layer:2}
  land.setVerticesData("sunlit",reliefLight,false,1)
  const casters=[],floor=[]
  let seed=id*110+53
  function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+ // Eroded lateral moraines and wind-sculpted flutes beyond the walking corridor.
+ function flank(d,z){
+  const t=clamp((abs(d)-8)/39)
+  const fold=sin(.14*z+.21*d+.8*sin(z*.081))+sin(z*.39-d*.14)*.37
+  return t*t*(id===1?9:id===2?2.5:5)*(1.2-abs(fold))
+ }
  for(let k=-20;k<=end;k+=20){
   const strip=grid(scene,'pitch',112,80,(i,j)=>{
    const z=k+j*.25,q=(i-56)/56,d=q*7+q**9*392
    const x=line(z)+d
    const lip=max(0,-z-6,z-end-6)
-   const y=ground(x,z)-lip**2*1.64-max(0,abs(d)-145)*1.67
+   const y=ground(x,z)+flank(d,z)-lip**2*1.64-max(0,abs(d)-145)*1.67
    return [x,y,z]
   },snow,(i,j)=>!!gap(k+(j-.5)*.25))
   // Keep the full contact mesh in Havok and simplify distant pitches for rendering.
   const low=grid(scene,'distant pitch',56,20,(i,j)=>{
    const z=k+j,q=(i-28)/28,d=q*7+q**9*392,x=line(z)+d
-   return [x,ground(x,z)-max(0,-z-6,z-end-6)**2*1.64-max(0,abs(d)-145)*1.67,z]
+   return [x,ground(x,z)+flank(d,z)-max(0,-z-6,z-end-6)**2*1.64-max(0,abs(d)-145)*1.67,z]
   },snow,(i,j)=>!!gap(k+j-.5))
-  strip.metadata=low.metadata={layer:1}
+  strip.metadata=low.metadata={layer:-1}
   strip.addLODLevel(85,low)
   casters.push(strip)
   if(k<end)floor.push(strip)
@@ -166,21 +191,23 @@ export async function build(scene,r){
     contacts[k]=max(contacts[k],strength*255*clamp(1-q)**1.4)
    }
  }
- const stone=scan(scene,rock,'boulder',snow),cliff=scan(scene,wall,'outcrop',snow)
- const chip=scan(scene,small,'scree',snow)
+ const stone=scan(rock),cliff=scan(wall)
+ const chip=scan(small)
  const batches=new Map()
  function place(template,x,y,z,sx,sy,sz,yaw,mat,tilt=0){
-  const m=template.clone('scan')
-  m.material=mat;m.position.set(x,y,z);m.scaling.set(sx,sy,sz);m.rotation.set(tilt,yaw,rand()*.22-.11)
+  const rotation=B.Quaternion.RotationYawPitchRoll(yaw,tilt,rand()*.22-.11)
+  const matrix=B.Matrix.Compose(new V(sx,sy,sz),rotation,new V(x,y,z))
+  const m={template,matrix,z}
   if(!batches.has(mat))batches.set(mat,[])
   batches.get(mat).push(m)
  }
  for(let i=0;i<198;i++){
   const z=rand()*(end+16)-6,d=(rand()<.5?-1:1)*(3.85+rand()**2*37)
   if(gap(z)||(id===0&&z<26))continue
+  if(id===7&&z>end-24)continue
   const x=line(z)+d,s=.27+rand()**3*(id===2?1.05:3.8)
   contact(x,z,s*.87,s*.72,.9)
-  place(stone,x,ground(x,z)-s*.08,z,s*1.35,s*.85,s,rand()*6,id===1||id===3?ice:snow)
+  place(stone,x,ground(x,z)+flank(d,z)-s*.08,z,s*1.35,s*.85,s,rand()*6,id===1||id===3?ice:snow)
  }
  // Broken talus clusters along the edge of the route.
  for(let i=0;i<50;i++){
@@ -196,8 +223,17 @@ export async function build(scene,r){
  for(let i=0;i<32;i++){
   const z=rand()*end,side=i%2?-1:1
   const x=line(z)+side*((id===1?10:22)+rand()*44)
+  if(id===7&&z>end-46)continue
   const h=(id===1?5:3)+rand()*(id===1?4:8)
-  place(cliff,x,ground(x,z)+h*(id<4?.06:-.3),z,14+rand()*28,h,9,1.24+rand()*.65,id===1||id===3?ice:snow)
+  place(cliff,x,ground(x,z)+flank(x-line(z),z)+h*(id<4?.06:-.3),z,14+rand()*28,h,9,1.24+rand()*.65,id===1||id===3?ice:snow)
+ }
+ // Broken fins of ice flank the crossings. Keep the ladder approaches free.
+ if(id===1)for(let j=0;j<62;j++){
+  const z=rand()*end,d=(j%2?1:-1)*(6.2+16*rand())
+  if(gap(z)||gap(z-2)||gap(z+2))continue
+  const x=line(z)+d,h=2+rand()**2*13,y=ground(x,z)+flank(d,z)
+  place(cliff,x,y+.18*h,z,3+rand()*4,h,3+rand()*3,rand()*.8,ice,.24*(rand()-.5))
+  contact(x,z,3,2,.94)
  }
  for(const [a,b] of spans){
   for(const z of [a,b]){
@@ -209,7 +245,7 @@ export async function build(scene,r){
     const notch=.5+.5*sin(x*1.8-depth*.6+sin(x*3.4))
     const lip=min(1,depth*3.6)
     depths.push(depth)
-    return [x,ground(x,z)-depth+.05*lip*sin(i*3+j),z+(a===z?1:-1)*lip*(offset+.5*notch-.28)]
+    return [x,ground(x,z)+flank(x-line(z),z)-depth+.05*lip*sin(i*3+j),z+(a===z?1:-1)*lip*(offset+.5*notch-.28)]
    },blue)
    edge.setVerticesData('iceDepth',new Float32Array(depths),false,1)
    casters.push(edge)
@@ -218,11 +254,26 @@ export async function build(scene,r){
   chasm.position.set(0,height(a)-25,(a+b)*.5)
   const dark=new B.StandardMaterial('blue',scene);dark.diffuseColor=B.Color3.FromHexString('#092037');chasm.material=dark
  }
- for(const list of batches.values()){
-  list.sort((a,b)=>a.position.z-b.position.z)
-  while(list.length)casters.push(B.Mesh.MergeMeshes(list.splice(0,24),true,true))
+ for(const [material,list] of batches){
+  list.sort((a,b)=>a.z-b.z)
+  while(list.length){
+   // Never let a merge offset the shared indices of another scan instance.
+   const positions=[],indices=[],v=V.Zero()
+   for(const {template,matrix} of list.splice(0,16)){
+    const base=positions.length/3,p=template.vertices
+    for(let i=0;i<p.length;i+=3){
+     V.TransformCoordinatesFromFloatsToRef(p[i],p[i+1],p[i+2],matrix,v)
+     positions.push(v.x,v.y,v.z)
+    }
+    for(const index of template.indices)indices.push(base+index)
+   }
+   const batch=mesh(scene,'scan_merged',positions,indices,material)
+   // Distant rubble and ice blocks cost far more fragments than the glacier.
+   batch.addLODLevel(constrained(scene.getEngine())?65:178,null)
+   casters.push(batch)
+  }
  }
- stone.dispose();cliff.dispose();chip.dispose()
+
  // Stream wind crust and angular rubble in 12 m cells around the climber.
  // Their physical scale stays below boot clearance. Never fill a ladder span.
  const cells=new Map()
@@ -259,5 +310,5 @@ export async function build(scene,r){
   for(const m of casters)m.freezeWorldMatrix()
   land.freezeWorldMatrix()
  }
- return {gfx,casters,floor,land,contact,finish}
+ return {gfx,casters,floor,land,contact,finish,pack}
 }

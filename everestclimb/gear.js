@@ -146,7 +146,7 @@ export function gear(scene,cam,r,casters,contact){
   Object.assign(new B.VertexData(),{positions:pos,normals,indices,uvs:uv}).applyToMesh(mesh)
   if(label==='prayer flag'){
    mesh.material=mat(color)
-   mesh.setVerticesData('position',pos,true)
+   mesh.setVerticesData('position',pos,true);mesh.setVerticesData('normal',normals,true)
    flags.push({mesh,base:pos.slice(),xyz:pos,i:flags.length})
   }else attach(mesh,V.Zero(),color)
   mesh.material.backFaceCulling=false;mesh.material.twoSidedLighting=true
@@ -163,9 +163,27 @@ export function gear(scene,cam,r,casters,contact){
    const point=(a,t,lift=0)=>{
     const v=t*PI*.5
     const stress=sin(4*a+PI/2)**2
-    const fold=.012*sin(52*a+3*t)*sin(11*t+8*a)+.014*sin(24*a-2*t)
+    const fold=.008*cos(6*a+9*t)*sin(49*t+3*a)+.012*sin(52*a+3*t)*sin(11*t+8*a)+.014*sin(24*a-2*t)
     const rad=radius*pow(Math.max(0,cos(v)),.87)*(1-stress*.07*sin(PI*t)+fold*(1-t))+lift
     return new V(x+rad*cos(a+rot),y+H*sin(v)-.046*stress*sin(PI*t)+.46*Math.min(0,t),z+rad*sin(a+rot))
+   }
+   // Reinforced door tabs and strapped duffels at selected tents.
+   for(const sign of [-1,1]){
+    for(let k=0;k<5;k++){
+     const edge=point(sign*.33,.15+.082*k,.021)
+     ball(edge,.034,.045,.033,'b49764')
+    }
+   }
+   if(i%3===0){
+    const bag=point(1.18,.02,.54)
+    bag.y=ground(bag.x,bag.z)+.16
+    ball(bag,.44,.36,.83,'28303a')
+    for(const off of [-.19,.19]){
+     const a=bag.add(new V(0,0,off))
+     ball(a,.453,.373,.062,'dca43d')
+     ball(a.add(new V(0,.181,0)),.065,.047,.078,'303845')
+    }
+    contact(bag.x,bag.z,.4,.61,.8)
    }
    for(let seg=0;seg<8;seg++){
     const a=(seg-.5)*PI/4
@@ -282,7 +300,19 @@ export function gear(scene,cam,r,casters,contact){
    rod(new V(-sign*.06,.01-k*.029,-.023),new V(-sign*.031,.01-k*.029,-.035),.0024,'b49764',hand)
   }
   rod(new V(sign*.069,-.116,-.092),new V(sign*.08,-.13,-.107),.095,'df9e38',hand)
-  for(let k=0;k<4;k++)ball(new V(sign*(.096+k*.031),-.156-k*.032,-.125-k*.042),.195,.181,.19,'d94e12',hand)
+  // Baffled sleeve, wrist gasket and stitched leather reinforcement.
+  const cuff=new V(sign*.074,-.125,-.103),elbow=new V(sign*.217,-.299,-.307)
+  const axis=elbow.subtract(cuff).normalize()
+  for(let k=0;k<7;k++){
+   const a=V.Lerp(cuff,elbow,k/7),b=V.Lerp(cuff,elbow,(k+1)/7)
+   const radius=.088+.014*sin(k*.46)
+   rod(a,b,radius,k<2?'17283a':'d94e12',hand)
+   rod(a,a.add(axis.scale(.005)),radius+.001,k===1?'dca43d':k<2?'303845':'ba491c',hand)
+  }
+  for(let k=0;k<5;k++){
+   const p=new V(sign*.034,-.03-k*.012,-.079)
+   rod(p,p.add(new V(sign*.008,-.005,.001)),.0016,'b49764',hand)
+  }
  }
  ball(new V(-.02,-.054,-.019),.129,.15,.126,black,left)
  ball(new V(-.011,-.018,-.055),.071,.11,.068,'3a3d40',left).rotation.z=-.6
@@ -296,6 +326,11 @@ export function gear(scene,cam,r,casters,contact){
   ball(new V(0,.13,0),.183,.175,.334,'252a30',foot)
   ball(new V(0,.215,-.067),.17,.25,.18,'f18116',foot)
   for(let i=-1;i<=1;i++)rod(new V(-.074,.186,i*.04),new V(.074,.186,i*.04),.011,'a8976e',foot)
+  ball(new V(0,.061,0),.193,.055,.352,'18212c',foot)
+  for(const h of [.214,.26,.299]){
+   rod(new V(-.075,h,-.068),new V(.075,h,-.068),.016,'293950',foot)
+   ball(new V(dir*.079,h,-.063),.03,.027,.061,'929fa9',foot)
+  }
   for(const s of [-1,1]){
    rod(new V(.06*s,.075,-.15),new V(.06*s,.075,.18),.014,'98a6af',foot)
    rod(new V(.06*s,.075,.16),new V(.065*s,.024,.25),.013,'8797a8',foot)
@@ -349,7 +384,8 @@ export function gear(scene,cam,r,casters,contact){
  let tether=M.CreateTube('dynamic lanyard',{path,radius:.012,tessellation:7,updatable:true},scene)
  tether.material=mat('ff9524');tether.parent=body
  const snowCaps=[axe,second,left].map(tool=>ball(new V(0,.012,-.014),.101,.024,.088,'e6edf4',tool))
- function pose(p,s,yaw,amount){
+ let drift=0,velocity=0,sag=.2
+ function pose(p,s,yaw,amount,dt,wind,time){
   const forward=new V(sin(yaw),0,cos(yaw)),right=new V(cos(yaw),0,-sin(yaw))
   belt.position.copyFrom(p.subtract(forward.scale(.115)))
   belt.rotation.y=yaw
@@ -369,10 +405,17 @@ export function gear(scene,cam,r,casters,contact){
   if(s.clip){
    const end=point(s.anchor)
    end.y-=.17*sin(PI*(s.anchor%10)/10)
+   // Damped crosswind response. Tension shortens the sag and suppresses flutter.
+   const slack=1/(1+s.tension*5)
+   const target=slack*(wind*.0017*(.62+.38*sin(time*3.7))-.05*s.dx)
+   velocity+=((target-drift)*58-velocity*11)*dt
+   drift+=velocity*dt
+   sag+=(.23*slack-sag)*(1-Math.exp(-dt*15))
    for(let i=0;i<path.length;i++){
     const t=i/12
     V.LerpToRef(harness,end,t,path[i])
-    path[i].y-=.23*sin(t*PI)/(1+s.tension*5)
+    path[i].y-=sag*sin(t*PI)
+    path[i].x+=drift*sin(t*PI)
    }
    M.CreateTube('dynamic lanyard',{path,instance:tether},scene)
   }
@@ -385,10 +428,13 @@ export function gear(scene,cam,r,casters,contact){
   for(const {mesh,base,xyz,i} of flags){
    for(let k=0;k<xyz.length;k+=3){
     const v=Math.floor(k/33)/8,wave=sin(t*6+i+k*.075)+.42*cos(t*11+i+v*4)
-    xyz[k+2]=base[k+2]+v*wave*wind*.0012
+    xyz[k+2]=base[k+2]+v*(wave*wind*.0018+.025*sin(t*7.3+base[k]*5))
     xyz[k+1]=base[k+1]+v*wind*(.0017+.00085*wave)
    }
    mesh.updateVerticesData('position',xyz)
+   const normals=mesh.getVerticesData('normal')
+   B.VertexData.ComputeNormals(xyz,mesh.getIndices(),normals)
+   mesh.updateVerticesData('normal',normals)
   }
  }
  return {axe,left,boots,second,body,pose,flutter}

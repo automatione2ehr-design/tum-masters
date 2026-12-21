@@ -44,3 +44,11 @@ crunch.mp3 is cut from “Steps in the snow #3”, Joseph Sardin,
 BigSoundBank, CC0. https://bigsoundbank.com/pas-dans-la-neige-3-s3363.html
 Wind, breathing, avalanche sound and the adaptive score are synthesized.
 The aircraft, equipment and avalanche are stylized game models.
+
+Cinematic ridge shading
+Contains modified Copernicus Sentinel data (2024). Sentinel-2A L2A,
+17 November 2024, tiles 45RVL, 45RVM, 45RWL, 45RWM via Earth Search
+and Sentinel COGs. Reuses ../flightsimulator/summits.webp at 20 m per
+pixel to estimate snow and exposed rock on distant Mapzen terrain.
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+The foreground and traversable route are artist-designed, not surveyed.
