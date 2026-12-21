@@ -27,8 +27,29 @@ function resize(){
  engine.setHardwareScalingLevel(Math.max(1/Math.min(devicePixelRatio||1,quality?1.5:1),innerWidth/(quality?3840:2560),innerHeight/(quality?2160:1440)))
  engine.resize();paint=true
 }
+const webglOnly=new URLSearchParams(location.search).get('renderer')==='webgl'
+let startupTimer,failed=false
+function recover(error){
+ if(failed)return
+ failed=true
+ clearTimeout(startupTimer)
+ engine?.stopRenderLoop()
+ if(!webglOnly && (engine?.isWebGPU || (!engine && navigator.gpu))){
+  // A WebGPU canvas cannot switch contexts. Restart once with the same save.
+  console.warn('Switching to WebGL 2',error)
+  const url=new URL(location.href)
+  url.searchParams.set('renderer','webgl')
+  location.replace(url.href)
+  return
+ }
+ failure(error)
+}
+// Babylon loads shader translators lazily, after engine creation.
+window.addEventListener('error',event=>{
+ if(engine?.isWebGPU && event.target?.src?.startsWith('https://cdn.babylonjs.com/'))recover(event)
+},true)
 async function renderer(){
- if(navigator.gpu&&await B.WebGPUEngine.IsSupportedAsync.catch(()=>false)){
+ if(!webglOnly&&navigator.gpu&&await B.WebGPUEngine.IsSupportedAsync.catch(()=>false)){
   const gpu=new B.WebGPUEngine(canvas,{antialias:false})
   try{
    await gpu.initAsync()
@@ -165,10 +186,13 @@ function installResolve(){
  depth=null;configureDepth()
  // One full-resolution pass for both modes. Switching quality never destroys
  // or rebuilds a camera pipeline, and the scene owns its lifetime.
+ // WebGPU validates every declared binding, including disabled shader paths.
+ // Always bind a real texture on startup and after disabling cinematic mode.
+ const neutralDepth=B.RawTexture.CreateRGBATexture(new Uint8Array([255,255,255,255]),1,1,scene,false,false,B.Texture.NEAREST_SAMPLINGMODE)
  const resolve=new B.PostProcess('Screen detail','everestResolve',['pixel','strength','frustum','screenLight'],['depthMap'],1,cam,B.Texture.BILINEAR_SAMPLINGMODE,engine)
  resolve.onApply=effect=>{
   effect.setFloat('screenLight',depth?1:0)
-  if(depth)effect.setTexture('depthMap',depth)
+  effect.setTexture('depthMap',depth||neutralDepth)
   const y=2*Math.tan(cam.fov*.5)
   effect.setFloat2('frustum',y*resolve.width/resolve.height,y)
   effect.setFloat2('pixel',1/resolve.width,1/resolve.height)
@@ -237,7 +261,7 @@ async function play(restart){
  requestLook()
 }
 function failure(e){
- console.error(e);active=false;busy=true;$('menu').hidden=false;$('load').hidden=true
+ console.error(e);$('hud').hidden=true;$('reset').hidden=true;active=false;busy=true;$('menu').hidden=false;$('load').hidden=true
  $('desc').textContent='The 3D scene could not start. Check hardware acceleration and reload.'
  $('go').textContent='Reload';$('go').disabled=false;$('go').onclick=()=>location.reload()
 }
@@ -341,27 +365,39 @@ function hud(){
 }
 let hudAt=-1
 async function init(){
+ startupTimer=setTimeout(()=>recover(new Error('Graphics initialization timed out')),60000)
  engine=await renderer()
+ if(failed)return
  $('engine').textContent=engine.isWebGPU?'WebGPU':'WebGL 2'
  resize();window.onresize=resize
  await load(saved.id,saved.z)
- select.hidden=false
- if(saved.id||saved.z)$('desc').textContent='Resume at '+r.name+' or choose a different stage.'
- $('go').disabled=false;button()
+ if(failed)return
+ // Only offer the ascent after the menu scene has actually drawn.
  engine.runRenderLoop(()=>{
-  if(busy||(!active&&!paint))return
-  paint=false
-  if(active){
-   carry+=Math.min(.12,engine.getDeltaTime()/1000)
-   while(active&&carry>=1/60){carry-=1/60;advance(1/60)}
-   // Apply mouse input even on display frames between two physics ticks.
-   cam.rotation.x=pitch;cam.rotation.y=yaw
-   cam.getViewMatrix(true)
-   kit.pose(sim.p,sim.state,yaw,cover,Math.min(.05,engine.getDeltaTime()*.001),wind,clock)
-   if(clock>=hudAt||clock<hudAt-.09){hud();hudAt=clock+.08}
-  }
-  for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(active&&(item===kit.second?sim.state.hand===-1:item!==kit.left||sim.state.hand!==-1))
-  lighting();sound(wind,yaw,sim.state,active,r.id,clock,cover);scene.render()
+  try{renderFrame()}catch(error){recover(error)}
  })
 }
-init().catch(failure)
+let firstFrame=true
+function renderFrame(){
+ if(busy||(!active&&!paint)||failed)return
+ paint=false
+ if(active){
+  carry+=Math.min(.12,engine.getDeltaTime()/1000)
+  while(active&&carry>=1/60){carry-=1/60;advance(1/60)}
+  // Apply mouse input even on display frames between two physics ticks.
+  cam.rotation.x=pitch;cam.rotation.y=yaw
+  cam.getViewMatrix(true)
+  kit.pose(sim.p,sim.state,yaw,cover,Math.min(.05,engine.getDeltaTime()*.001),wind,clock)
+  if(clock>=hudAt||clock<hudAt-.09){hud();hudAt=clock+.08}
+ }
+ for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(active&&(item===kit.second?sim.state.hand===-1:item!==kit.left||sim.state.hand!==-1))
+ lighting();sound(wind,yaw,sim.state,active,r.id,clock,cover);scene.render()
+ if(firstFrame){
+  firstFrame=false
+  clearTimeout(startupTimer)
+  select.hidden=false
+  if(saved.id||saved.z)$('desc').textContent='Resume at '+r.name+' or choose a different stage.'
+  $('go').disabled=false;button()
+ }
+}
+init().catch(recover)

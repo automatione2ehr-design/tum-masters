@@ -14,12 +14,15 @@ def check(browser, url, stage, z):
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.on("console", lambda msg: errors.append(msg.text)
-            if "GL_INVALID" in msg.text or "Unable to compile" in msg.text else None)
-    page.route("https://**/*", lambda route: route.abort())
+            if "GL_INVALID" in msg.text or "could not be bound" in msg.text or "Unable to compile" in msg.text else None)
+    gpu = bool(os.getenv("TEST_WEBGPU"))
+    page.route("https://**/*", lambda route: route.continue_()
+               if gpu and route.request.url.startswith("https://cdn.babylonjs.com/") else route.abort())
     page.add_init_script("""localStorage.setItem('everest-expedition-2',
         JSON.stringify({id:%d,z:%d,time:0}))""" % (stage, z))
     page.goto(url)
     page.wait_for_function("!document.querySelector('#go').disabled", timeout=90000)
+    assert page.locator("#engine").text_content() == ("WebGPU" if gpu else "WebGL 2")
     result = page.evaluate("""async () => {
         const scene = BABYLON.Engine.LastCreatedScene
         const engine = scene.getEngine()
@@ -41,8 +44,14 @@ def check(browser, url, stage, z):
             count++
         }
         const next = () => new Promise(resolve => scene.onAfterRenderObservable.addOnce(resolve))
-        document.querySelector('#quality').click()
+        const quality=document.querySelector('#quality')
         document.querySelector('#go').click()
+        await next()
+        quality.click()
+        await next()
+        quality.click()
+        await next()
+        quality.click()
         for (let i=0;i<4;i++) await next()
         const mode=scene.getMaterialByName('mountain1')._floats.cinematic
         const pixels=await engine.readPixels(0,0,engine.getRenderWidth(),engine.getRenderHeight())
@@ -62,8 +71,10 @@ if __name__ == "__main__":
     handler = partial(SimpleHTTPRequestHandler, directory=str(ROOT))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
+        backend = (["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-vulkan=swiftshader"]
+                   if os.getenv("TEST_WEBGPU") else ["--disable-webgpu"])
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"),
-            args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--disable-webgpu"])
+            args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader", *backend])
         for stage, z in [(1, 31), (7, 148), (0, 0)]:
             check(browser, f"http://127.0.0.1:{server.server_port}/everestclimb/", stage, z)
         browser.close()
