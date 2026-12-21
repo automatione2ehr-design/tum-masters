@@ -9,7 +9,7 @@ export function weather(x,z,t){
  const front=Math.sin(.015*t+x/11800+.7*z/9000)
  return clamp((front-.34)*1.68,0,1)
 }
-export function aircraft(){
+export function aircraft(streaming=false){
  const pos=new V()
  let yaw,bank,pitch,rollRate,throttle,speed,clock,climb,stall,gear,onGround,storm,assist,gust
  function reset(x=-6650,z=-9340,heading=60,height=8430,mode=''){
@@ -33,7 +33,7 @@ export function aircraft(){
   const power=axis('ShiftLeft','Space','ShiftRight','KeyX')
   throttle=clamp(throttle+power*.42*dt,0,1)
   const [u,v]=runway.local(pos.x,pos.z),agl=pos.y-ground(pos.x,pos.z)
-  const near=Math.abs(v)<120&&u>-2500&&u<300
+  const near=!streaming&&Math.abs(v)<120&&u>-2500&&u<300
   if(onGround){
    const landing=assist==='rollout'
    speed=Math.max(0,speed+dt*(landing?-5.4:5.35*throttle+1.04))
@@ -77,7 +77,7 @@ export function aircraft(){
   pos.x+=(speed*Math.cos(pitch)*Math.sin(yaw)+wind*drift)*dt
   pos.z+=(speed*Math.cos(pitch)*Math.cos(yaw)+1.7*drift)*dt
   pos.y+=climb*dt
-  if(Math.max(Math.abs(pos.x),Math.abs(pos.z))>39600)return 'Chart boundary'
+  if(!streaming&&Math.max(Math.abs(pos.x),Math.abs(pos.z))>39600)return 'Chart boundary'
   if(landing&&u>=-263&&u<230&&Math.abs(v)<9&&pos.y<=2821.43+.105*u){
    if(Math.abs(bank)>.17||climb< -9||speed>68)return 'Hard landing'
    assist='rollout';onGround=true;throttle=0;bank=0;yaw=60*rad

@@ -18,54 +18,11 @@
 <title>Flight Simulator</title>
 <meta name="description" content="Pilot a jet over real satellite terrain around Everest, Lhotse and Makalu in a 3D Himalayan flight simulator for PC.">
 <link rel="canonical" href="https://www.arpitkarwasara.in/flightsimulator/">
-<style>
-*{box-sizing:border-box}
-body{margin:0;overflow:hidden;background:#10273c;color:white;font:15px/1.65 Arial,sans-serif}
-canvas,main,#labels,#hud{position:fixed;inset:0;width:100%;height:100%}
-canvas{outline:none} #hud,#labels{pointer-events:none;text-shadow:0 1px 5px #061120}
-
-#hud,#labels,nav,small,button,footer,summary{font:600 12px monospace;letter-spacing:.1em;text-transform:uppercase}
-main{overflow:auto;background:linear-gradient(135deg,#061525eb,#10293ce8),url(cover.jpg) center/cover}
-.wrap{width:min(92%,1160px,145vh);margin:auto;padding:clamp(16px,3vh,40px) 0}
-nav,header,footer,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
-a,summary{color:#dae9f5;cursor:pointer;text-decoration:none}
-a:hover,summary:hover{color:#ffc46a}
-header{margin:2.3vh 0;align-items:baseline}
-h1{font:italic 500 clamp(38px,6.7vh,88px)/1 Georgia;letter-spacing:-.05em;margin:0}
-small,#tag{color:#ffd394}
-#route{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,1.6vh,20px);border:none;margin:0;padding:0}
-label{position:relative;isolation:isolate;display:flex;align-items:end;overflow:hidden;height:clamp(112px,20vh,232px);padding:clamp(10px,1.3vw,22px);background:#254056;border-radius:10px;cursor:pointer;font:bold clamp(15px,1.5vw,24px) Arial;letter-spacing:-.025em}
-label img,label:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .35s}
-label:before{content:'';z-index:-1;background:linear-gradient(transparent 23%,#05152230 44%,#051522f5)}
-label:hover img{transform:scale(1.055)}
-input{position:absolute;opacity:0}
-label:has(:checked){outline:3px solid #ffc46a;outline-offset:-3px}
-label:has(:checked):after{content:'✓';position:absolute;right:12px;top:12px;color:#11273b;background:#ffc46a;border-radius:50%;width:26px;text-align:center;font:700 16px/26px Arial}
-label:focus-within{outline:3px solid white;outline-offset:2px}
-.actions{margin:2.5vh 0}
-#tag{font-size:14px}
-button{background:#ffc46a;color:#0b2033;cursor:pointer;border:0;padding:16px 26px;border-radius:6px;white-space:nowrap}
-button:hover{background:#ffda9f}button:disabled{opacity:.7;cursor:wait}
-footer{border-top:1px solid #ffffff30;padding-top:2vh;font-size:10px}
-details{position:relative}p{margin:0;font:14px/2 Arial;text-transform:none;letter-spacing:0}
-details[open] p{position:absolute;bottom:28px;left:0;background:#071827;padding:18px;border:1px solid #526777;border-radius:8px;width:min(90vw,395px)}
-@media(max-width:700px){.wrap{width:94%}header{display:block}small{font-size:10px}label{padding:8px;font-size:14px;height:15vh}button{padding:12px}#tag{font-size:12px}footer{flex-wrap:wrap}}
-#hud{background:linear-gradient(#0b1d3340,transparent 21%,transparent 76%,#0b1d3380)}
-#tape,#warning{position:absolute;top:5%;left:50%;transform:translateX(-50%);background:#0e203182;border-radius:6px;padding:10px 18px}
-#warning{top:15%;color:#ffde92;background:#401c0ed9}
-#warning:empty{display:none}
-#readings{position:absolute;bottom:5%;width:100%;display:flex;justify-content:space-between;padding:0 4%}
-#readings div{border-left:2px solid #ffcd79;background:#0e203177;padding:5px 13px;line-height:1.55}
-strong{display:block;font-size:23px}
-#labels div{position:absolute;transform:translate(-50%,-100%);text-align:center;background:#0b1b2dc9;border-radius:4px;padding:6px 10px;white-space:nowrap;font-size:11px}
-#labels span{color:#ffda98}
-#labels div:after{content:'';position:absolute;left:50%;top:100%;height:24px;border-left:1px solid white}
-[hidden]{display:none!important}
-</style></head><body>
+<link rel="stylesheet" href="flight.css"></head><body>
 <canvas id="view" tabindex="0"></canvas>
 <div id="labels" hidden></div><div id="hud" hidden><div id="tape"></div><div id="warning"></div><div id="readings"><div id="speed"></div><div id="alt"></div></div></div>
 <main id="menu"><div class="wrap">
-<nav><a href="/">← Games</a><a id="gpu" href="?gpu=1">Try WebGPU ↗</a></nav>
+<nav><a href="/">← Games</a><a style="color:#ffcf85" href="stream.html">Stream Earth · Beta ↗</a><a id="gpu" href="?gpu=1">Try WebGPU ↗</a></nav>
 <header><h1>Flight Simulator</h1><small>Himalayas &nbsp; / &nbsp; Citation II</small></header>
 <fieldset id="route" aria-label="Choose a starting location">
 <label><input type="radio" name="location" value="0" checked><img src="views/0.jpg" alt="">Everest</label>
@@ -85,4 +42,4 @@ strong{display:block;font-size:23px}
 <b>R</b> restart &nbsp; · &nbsp; <b>Esc</b> pause &nbsp; · &nbsp; <b>M</b> sound</p>
 </details><a href="credits.txt" target="_blank">Satellite data & credits ↗</a></footer>
 </div></main>
-<script src="../racecar/vendor/babylon.js"></script><script type="module" src="flight.js?v=4"></script></body></html>
+<script src="../racecar/vendor/babylon.js"></script><script type="module" src="flight.js?v=5"></script></body></html>

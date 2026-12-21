@@ -1,27 +1,38 @@
+import {stream,places} from './stream.js'
 import {cockpit} from './cockpit.js'
 import {valley} from './valley.js'
 import {sound} from './audio.js'
 import {atmosphere,renderer} from './atmosphere.js'
 import {range,peaks} from './range.js?v=3'
 import {jet} from './jet.js?v=4'
-import {aircraft,rad} from './aircraft.js?v=3'
+import {aircraft,rad} from './aircraft.js?v=5'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const button=$('start'),menu=$('menu'),canvas=$('view'),route=$('route')
+const streaming=!!$('places'),region=new URLSearchParams(location.search).get('place')
+const place=streaming&&Object.hasOwn(places,region)?places[region]:null
+if(place){
+ const link=document.querySelector('#places a[href="?place='+region+'"]')
+ link.classList.add('active');link.setAttribute('aria-current','page')
+ button.hidden=false;$('tag').textContent='Connecting to '+place[0]+' · Elevation and satellite imagery'
+}
 const selected=()=>Number(route.querySelector(':checked').value)
 const describe=()=>{
  const name=route.querySelector(':checked').parentElement.textContent.trim()
  $('tag').textContent=name+' · '+(selected()===3?'Assisted rotation':selected()===4?'Assisted approach':'Free flight')
 }
-route.onchange=describe
-if(location.search.includes('gpu=1')){
+if(route)route.onchange=describe
+if(!streaming&&location.search.includes('gpu=1')){
  $('gpu').href='./';$('gpu').textContent='Use WebGL 2'
-}else if(!navigator.gpu)$('gpu').hidden=true
+}else if(!streaming&&!navigator.gpu)$('gpu').hidden=true
 if(matchMedia('(pointer:coarse)').matches&&innerWidth<1200){
- $('tag').textContent='Use a PC with a keyboard to fly.';route.disabled=button.hidden=true
-}else start().catch(err=>{console.error(err);button.textContent='Reload to retry';$('tag').textContent='Terrain could not load. Use a current desktop browser with WebGL 2.'})
+ $('tag').textContent='Use a PC with a keyboard to fly.';button.hidden=true;if(route)route.disabled=true
+}else if(!streaming||place)start().catch(err=>{
+ console.error(err);button.disabled=false;button.textContent='Retry';button.onclick=()=>location.reload()
+ $('tag').textContent=streaming?'Connection failed. Check your network and WebGL 2, or return to Flight Simulator.':'Terrain could not load. Use a current desktop browser with WebGL 2.'
+})
 async function start(){
  const engine=await renderer(canvas),scene=new B.Scene(engine),cam=new B.FreeCamera('flight',V.Zero(),scene)
- if(location.search.includes('gpu=1')&&!engine.isWebGPU)$('gpu').textContent='Using WebGL 2'
+ if(!streaming&&location.search.includes('gpu=1')&&!engine.isWebGPU)$('gpu').textContent='Using WebGL 2'
  if(!engine.isWebGPU&&engine.webGLVersion<2)throw Error('WebGL 2 required')
  cam.minZ=.28;cam.maxZ=160000;cam.fov=.86
  let redraw=6
@@ -30,17 +41,17 @@ async function start(){
   engine.setHardwareScalingLevel(Math.max(1/Math.min(devicePixelRatio,1.5),innerWidth/2880,innerHeight/1620));engine.resize()
  }
  resize();addEventListener('resize',resize)
- const terrain=await range(scene,cam),plane=await jet(scene),sim=aircraft(),pos=sim.pos,keys=new Set()
- const traffic=valley(scene,terrain.ground),deck=cockpit(scene,cam),weather=atmosphere(scene,cam,peaks)
+ const terrain=streaming?await stream(scene,cam,place):await range(scene,cam),plane=await jet(scene),sim=aircraft(streaming),pos=sim.pos,keys=new Set()
+ const traffic=streaming?()=>{}:valley(scene,terrain.ground),deck=cockpit(scene,cam),weather=atmosphere(scene,cam,streaming?[]:peaks)
  let running=false,resume=false,view=0,labels=true,hud=true,muted=false,audio,drag=false,pan=0,tilt=0
  const spots=[['Lukla',-16486,-37354],['Namche',-18171,-24255],['Tengboche',-13239,-20942],['Base Camp',-4551,-2567],['Gokyo',-20193,-6083],['Imja',2422,-13762]]
- const marks=peaks.concat(spots.map(([name,x,z])=>[name,Math.round(terrain.ground(x,z))+12,x,z])).map(([name,h,x,z])=>{
+ const marks=streaming?[]:peaks.concat(spots.map(([name,x,z])=>[name,Math.round(terrain.ground(x,z))+12,x,z])).map(([name,h,x,z])=>{
   const el=document.createElement('div')
   el.innerHTML=name+' <span>'+h+' M</span>';$('labels').append(el)
   return {el,p:new V(x,h,z)}
  })
  function reset(){
-  const launch=[[],[8630,-22700,51,8430],[-29800,-2450,32,8260],[0,0,0,0,'departure'],[0,0,0,0,'arrival'],[-15250,-27640,323,5080],[-5920,-5030,29,6070],[-22152,-9620,28,5920],[4540,-15170,305,6680]][selected()]
+  const launch=streaming?[0,0,place[3],place[4]]:[[],[8630,-22700,51,8430],[-29800,-2450,32,8260],[0,0,0,0,'departure'],[0,0,0,0,'arrival'],[-15250,-27640,323,5080],[-5920,-5030,29,6070],[-22152,-9620,28,5920],[4540,-15170,305,6680]][selected()]
   sim.reset(...launch);pan=tilt=0;resume=false;keys.clear()
  }
  function visibility(){
@@ -54,12 +65,13 @@ async function start(){
   $('tag').textContent=reason||'Flight paused'
   button.textContent=resume?'Resume flight':'Fly again'
  }
- route.onchange=()=>{
+ if(route)route.onchange=()=>{
   reset();redraw=5;button.textContent='Start flight'
   describe()
  }
  button.onclick=()=>{
   menu.querySelector('details').open=false
+  if(!resume&&streaming&&button.textContent==='Fly again'){location.reload();return}
   if(!resume)reset()
   running=true;menu.hidden=true;canvas.focus();visibility()
   if(window.AudioContext)audio??=sound()
@@ -71,7 +83,7 @@ async function start(){
   keys.add(e.code)
   if(e.code==='Escape')stop()
   if(e.code==='KeyC'){view=(view+1)%3;pan=tilt=0}
-  if(e.code==='KeyR')reset()
+  if(e.code==='KeyR'){if(streaming)location.reload();else reset()}
   if(e.code==='KeyH')hud=!hud
   if(e.code==='KeyP')labels=!labels
   if(e.code==='KeyM')muted=!muted
@@ -93,7 +105,7 @@ async function start(){
   for(let i=1;i<=18;i++)if(pos.y+s.climb*i<terrain.ground(pos.x+i*(s.speed*Math.sin(s.yaw)+7),pos.z+s.speed*i*Math.cos(s.yaw))+85)warning='Terrain · pull up'
   if(s.stall)warning='Low speed · lower nose'
   if(s.assist)warning=s.assist==='arrival'?'Auto approach · 06':s.assist==='rollout'?'Braking':s.assist==='outbound'?'Climbing · steer to take control':'Takeoff assist · 24'
-  else if((Math.abs(pos.x)>34500&&pos.x*Math.sin(s.yaw)>0)||(Math.abs(pos.z)>35700&&pos.z*Math.cos(s.yaw)>0))warning=pos.z< -35000?'Turn north · map edge':'Map edge · turn back'
+  else if(!streaming&&((Math.abs(pos.x)>34500&&pos.x*Math.sin(s.yaw)>0)||(Math.abs(pos.z)>35700&&pos.z*Math.cos(s.yaw)>0)))warning=pos.z< -35000?'Turn north · map edge':'Map edge · turn back'
   $('warning').textContent=warning
   if(!labels)return
   const taken=[],vp=new B.Viewport(0,0,innerWidth,innerHeight)
@@ -135,13 +147,19 @@ async function start(){
   if(running&&hud)instruments(s)
   scene.render()
  }
- if(selected())reset()
+ if(streaming||selected())reset()
  render(0)
- scene.executeWhenReady(()=>{redraw=5;button.disabled=false;button.textContent='Start flight'})
+ scene.executeWhenReady(()=>{redraw=5;button.disabled=false;button.textContent='Start flight';if(streaming){$('gps').hidden=false;$('tag').textContent=place[0]+' · Ready to fly'}})
  engine.runRenderLoop(()=>{
   if(!running&&redraw<=0)return
   if(!running)redraw--
   const dt=Math.min(.16,engine.getDeltaTime()/1000)
+  if(running&&streaming&&!terrain.safe(pos)){
+   terrain.update(pos,sim.state)
+   $('gps').textContent='Holding for terrain · '+$('gps').textContent
+   audio?.(sim.state,false)
+   return
+  }
   if(running){
    for(let t=dt;t>0;t-=.016){
     const end=sim.step(Math.min(.016,t),keys,terrain.ground)
