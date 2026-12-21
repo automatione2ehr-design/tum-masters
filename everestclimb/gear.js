@@ -45,7 +45,7 @@ export function gear(scene,cam,r,casters,contact){
    const glove=['18212c','1a2028','303844','303845','3a3d40'].includes(hex)
    m.diffuseTexture=metal?steel:banners.includes(hex)?stamp:hex==='ff4813'?rope:fabric
    if(glove)m.bumpTexture=knurl
-   if(['ba491c','ee941c','d89e1d','cc4c16','d94e12','28303a'].includes(hex))m.bumpTexture=twill
+   if(['17283a','293950','ba491c','ee941c','d89e1d','cc4c16','d94e12','28303a'].includes(hex))m.bumpTexture=twill
    if(metal)m.diffuseColor.scaleInPlace(.89)
    m.specularColor=metal?new B.Color3(.77,.81,.85):new B.Color3(.086,.086,.086)
    m.specularPower=metal?72:18
@@ -230,7 +230,8 @@ export function gear(scene,cam,r,casters,contact){
   }
  }
  for(const meshes of Object.values(groups))casters.push(B.Mesh.MergeMeshes(meshes,true,true))
- const axe=new B.TransformNode('ice axe',scene);axe.parent=cam
+ const reach=new B.TransformNode('shoulder reach',scene);reach.parent=cam
+ const axe=new B.TransformNode('ice axe',scene);axe.parent=reach
  const black='18212c',metal='929fa9'
  rod(new V(0,-.33,0),new V(0,.22,0),.019,'ee6321',axe)
  rod(new V(0,-.16,0),new V(0,.04,0),.024,black,axe)
@@ -281,17 +282,14 @@ export function gear(scene,cam,r,casters,contact){
  }
  ball(new V(0,.21,0),.065,.058,.058,black,axe)
  ball(new V(.02,-.055,-.021),.126,.145,.127,black,axe)
- for(let i=0;i<4;i++)ball(new V(-.026,-i*.029,.001),.073,.039,.079,'303845',axe)
  ball(new V(.018,-.017,-.059),.057,.102,.058,black,axe).rotation.z=.74
- rod(new V(.19,-.29,-.29),new V(.046,-.089,-.06),.085,'df5016',axe)
- rod(new V(.081,-.14,-.116),new V(.045,-.09,-.06),.09,black,axe)
  // Ferrule, adze, ribbed grip, stitched knuckles and a second hand on the ascender.
  const adze=M.CreateBox('adze',{width:.087,height:.011,depth:.06},scene)
  attach(adze,new V(.098,.217,-.04),'a4adb5',axe);adze.rotation.z=-.12
  for(const y of [.059,.17,.179,.188])rod(new V(0,y,0),new V(0,y+.006,0),.021,black,axe)
  for(let i=0;i<6;i++)rod(new V(0,.077+i*.01,0),new V(0,.081+i*.01,0),.0194,'faac45',axe)
  ball(new V(.003,.212,-.029),.019,.019,.012,metal,axe)
- const left=new B.TransformNode('ascender',scene);left.parent=cam
+ const left=new B.TransformNode('ascender',scene);left.parent=reach
  for(const hand of [left,axe]){
   const sign=hand===left?-1:1
   for(let k=0;k<4;k++){
@@ -299,15 +297,12 @@ export function gear(scene,cam,r,casters,contact){
    ball(new V(-sign*.045,.004-k*.029,-.013),.048,.03,.046,'1a2028',hand)
    rod(new V(-sign*.06,.01-k*.029,-.023),new V(-sign*.031,.01-k*.029,-.035),.0024,'b49764',hand)
   }
-  rod(new V(sign*.069,-.116,-.092),new V(sign*.08,-.13,-.107),.095,'df9e38',hand)
-  // Baffled sleeve, wrist gasket and stitched leather reinforcement.
-  const cuff=new V(sign*.074,-.125,-.103),elbow=new V(sign*.217,-.299,-.307)
-  const axis=elbow.subtract(cuff).normalize()
-  for(let k=0;k<7;k++){
-   const a=V.Lerp(cuff,elbow,k/7),b=V.Lerp(cuff,elbow,(k+1)/7)
-   const radius=.088+.014*sin(k*.46)
-   rod(a,b,radius,k<2?'17283a':'d94e12',hand)
-   rod(a,a.add(axis.scale(.005)),radius+.001,k===1?'dca43d':k<2?'303845':'ba491c',hand)
+  // The wrist seal follows the glove. The forearm bends independently.
+  const palm=new V(sign*.033,-.068,-.047),cuff=new V(sign*.084,-.137,-.116)
+  rod(palm,cuff,.074,'18212c',hand)
+  for(let i=0;i<3;i++){
+   const a=V.Lerp(palm,cuff,.54+i*.14),b=V.Lerp(palm,cuff,.66+i*.14)
+   rod(a,b,.078,i===1?'dca43d':'303845',hand)
   }
   for(let k=0;k<5;k++){
    const p=new V(sign*.034,-.03-k*.012,-.079)
@@ -316,7 +311,6 @@ export function gear(scene,cam,r,casters,contact){
  }
  ball(new V(-.02,-.054,-.019),.129,.15,.126,black,left)
  ball(new V(-.011,-.018,-.055),.071,.11,.068,'3a3d40',left).rotation.z=-.6
- rod(new V(-.15,-.24,-.24),new V(-.047,-.09,-.06),.086,black,left)
  rod(new V(0,-.13,0),new V(0,.06,0),.021,'feb033',left)
  rod(new V(0,.03,0),new V(.052,.055,0),.015,metal,left)
  rod(new V(.052,.05,0),new V(.052,-.08,0),.011,metal,left)
@@ -353,52 +347,111 @@ export function gear(scene,cam,r,casters,contact){
    merged.parent=joint
   }
  }
- const second=axe.clone('left tool',cam)
+ const second=axe.clone('left tool',reach)
  second.scaling.x=-1
  const body=new B.TransformNode('expedition suit',scene)
- function segment(color,radius){
-  const mesh=rod(V.Zero(),V.Up(),radius,color,body)
+ // Tailored elliptical sections. Pinch the shell at quilt seams and vary
+ // the crease around each ring so the down doesn't look like rigid hoops.
+ function shell(name,parent,color,width,depth,profile,quilts){
+  const positions=[],normals=[],indices=[],uvs=[],n=24,rows=quilts*8
+  for(let i=0;i<=rows;i++){
+   const t=i/rows,u=t*(profile.length-1),j=Math.min(profile.length-2,Math.floor(u))
+   const fit=profile[j]+(profile[j+1]-profile[j])*(u-j)
+   for(let k=0;k<=n;k++){
+    const a=k*2*PI/n
+    const fold=sin(PI*t*quilts+.19*sin(a*2+t*7)*sin(PI*t))
+    const f=fit*(1-.103*Math.exp(-fold*fold*13)+.019*sin(a*6+t*14)+.012*sin(a*9-t*22))
+    positions.push(width*f*cos(a),t,depth*f*sin(a))
+    uvs.push(k/n,t)
+    if(i&&k){
+     const q=i*(n+1)+k
+     indices.push(q-n-2,q-n-1,q,q-n-2,q,q-1)
+    }
+   }
+  }
+  // Close both ends so looking down never exposes the inner shell.
+  for(const top of [0,1]){
+   const center=positions.length/3,base=top*rows*(n+1)
+   positions.push(0,top?1.035:-.035,0);uvs.push(.5,top)
+   for(let k=base;k<base+n;k++)indices.push(center,k+1-top,k+top)
+  }
+  B.VertexData.ComputeNormals(positions,indices,normals)
+  const m=new B.Mesh(name,scene)
+  Object.assign(new B.VertexData(),{positions,indices,normals,uvs}).applyToMesh(m)
+  return attach(m,V.Zero(),color,parent)
+ }
+ function segment(name,color,radius,fit,quilts){
+  const mesh=shell(name,body,color,radius,radius*.94,fit,quilts)
+  mesh.rotationQuaternion=B.Quaternion.Identity()
   return (a,b)=>{
    const d=b.subtract(a)
-   mesh.position.copyFrom(V.Center(a,b))
-   mesh.scaling.y=d.length()+radius*.63
-   B.Quaternion.FromUnitVectorsToRef(V.Up(),d.normalize(),mesh.rotationQuaternion)
+   mesh.scaling.y=d.length()+radius*.56
+   d.normalize()
+   mesh.position.copyFrom(a).subtractInPlace(d.scale(.28*radius))
+   B.Quaternion.FromUnitVectorsToRef(V.Up(),d,mesh.rotationQuaternion)
   }
  }
- // Two-link bend plane, with the boot locked to the contact from stride.js.
+ // Solve the joint in the bend plane with unequal upper and lower links.
+ // Endpoints follow rendered tools and planted boots, never the physics body.
  function limb(arm){
-  const radius=arm?.078:.103
-  const upper=segment(arm?'df5016':'17283a',radius),lower=segment(arm?'df5016':'293950',radius*.92)
-  const joint=ball(V.Zero(),radius*2,radius*2,radius*2,'192533',body)
-  return (a,b,pole)=>{
-   const d=b.subtract(a),len=d.length();d.normalize()
+  const upper=arm?segment('parka','d94e12',.092,[.69,1.09,1,.94,.8],4):
+   segment('bib thigh','17283a',.112,[.84,1.04,.99,.86,.76],3)
+  const lower=arm?segment('forearm','d94e12',.087,[.84,1.02,1,.91,.74],4):
+   segment('gaiter','293950',.09,[.86,1.03,1,.82,.72],3)
+  const joint=ball(V.Zero(),arm?.163:.184,arm?.16:.207,arm?.16:.196,'192533',body)
+  const l1=arm?.334:.431,l2=arm?.302:.415
+  return (a,b,pole,yaw)=>{
+   const d=b.subtract(a),len=Math.max(.001,d.length());d.normalize()
    const hint=pole.subtract(d.scale(V.Dot(d,pole))).normalize()
-   const pivot=V.Center(a,b).add(hint.scale(Math.sqrt(Math.max(.0004,(arm?.139:.17)-len*len*.25))))
-   joint.position.copyFrom(pivot);upper(a,pivot);lower(pivot,b)
+   const along=Math.min(len,(len*len+l1*l1-l2*l2)/(2*len))
+   const pivot=a.add(d.scale(along)).add(hint.scale(Math.sqrt(Math.max(.0009,l1*l1-along*along))))
+   joint.position.copyFrom(pivot);joint.rotation.y=yaw
+   upper(a,pivot);lower(pivot,b)
   }
  }
  const legs=[limb(false),limb(false)],arms=[limb(true),limb(true)]
- const belt=ball(V.Zero(),.42,.17,.26,'242b39',body)
+ const waist=new B.TransformNode('hip harness',scene);waist.parent=body
+ const jacket=shell('down jacket',waist,'d94e12',.213,.147,[.84,1,.93,1.04,1.1,.97,.45],6)
+ jacket.position.y=-.066;jacket.scaling.y=.54
+ ball(new V(0,-.05,0),.411,.185,.286,'17283a',waist)
+ ball(new V(0,.015,0),.456,.119,.322,'18212c',waist)
+ rod(new V(0,.04,.145),new V(0,.43,.151),.009,'303845',waist)
+ for(const sign of [-1,1]){
+  const strap=M.CreateBox('harness webbing',{width:.044,height:.45,depth:.021},scene)
+  attach(strap,new V(sign*.117,.233,.125),'18212c',waist)
+  strap.rotation.z=-sign*.22
+  const adjuster=M.CreateBox('strap buckle',{width:.058,height:.037,depth:.026},scene)
+  attach(adjuster,new V(sign*.095,.12,.132),'8797a8',waist).rotation.z=strap.rotation.z
+ }
  const clip=ball(V.Zero(),.065,.089,.064,'feb033',body)
  const path=Array.from({length:13},(_,i)=>new V(0,0,i/12))
  let tether=M.CreateTube('dynamic lanyard',{path,radius:.012,tessellation:7,updatable:true},scene)
  tether.material=mat('ff9524');tether.parent=body
  const snowCaps=[axe,second,left].map(tool=>ball(new V(0,.012,-.014),.101,.024,.088,'e6edf4',tool))
  let drift=0,velocity=0,sag=.2
- function pose(p,s,yaw,amount,dt,wind,time){
+ function pose(p,s,yaw,amount,dt,wind,time,motion){
   const forward=new V(sin(yaw),0,cos(yaw)),right=new V(cos(yaw),0,-sin(yaw))
-  belt.position.copyFrom(p.subtract(forward.scale(.115)))
-  belt.rotation.y=yaw
-  const harness=p.add(forward.scale(.14))
+  // Head pitch can exceed the arms' range. Keep wrists in front of
+  // the chest when looking at the crampons or straight into the sky.
+  const pitch=cam.rotation.x
+  reach.rotation.x=.85*Math.tanh(pitch/.85)-pitch
+  reach.computeWorldMatrix(true)
+  const {transfer,flex,lean,twist}=motion
+  waist.position.copyFrom(p).addInPlace(right.scale(transfer)).subtractInPlace(forward.scale(.114+.16*Math.max(0,sin(pitch))))
+  waist.position.y-=flex
+  waist.rotation.set(lean*.65,yaw+twist,-transfer*.84)
+  const matrix=waist.computeWorldMatrix(true)
+  const harness=V.TransformCoordinates(new V(0,.016,.171),matrix)
   clip.position.copyFrom(harness)
   for(let i=0;i<2;i++){
    const side=i?1:-1,tool=i?axe:second.isEnabled()?second:left
-   const ankle=boots[i].position.add(new V(0,.19,0))
-   legs[i](belt.position.add(right.scale(side*.105)),ankle,forward.add(right.scale(side*.22)))
-   const shoulder=p.add(new V(0,.47,0)).add(right.scale(side*.22)).subtract(forward.scale(.11))
+   const ankle=V.TransformCoordinates(new V(0,.177,-.052),boots[i].computeWorldMatrix(true))
+   const hip=V.TransformCoordinates(new V(side*.102,-.019,0),matrix)
+   legs[i](hip,ankle,forward.add(right.scale(side*.19)),yaw)
+   const shoulder=V.TransformCoordinates(new V(side*.199,.448,0),matrix)
    tool.computeWorldMatrix(true)
-   const wrist=V.TransformCoordinates(new V(side*.041,-.094,-.065),tool.getWorldMatrix())
-   arms[i](shoulder,wrist,right.scale(side).add(new V(0,-1,0)))
+   const wrist=V.TransformCoordinates(new V(side*.08,-.127,-.106),tool.getWorldMatrix())
+   arms[i](shoulder,wrist,right.scale(side).add(new V(0,-1,0)),yaw)
   }
   for(const cap of snowCaps)cap.scaling.y=.024*amount
   tether.isVisible=clip.isVisible=s.clip

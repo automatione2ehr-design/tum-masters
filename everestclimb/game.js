@@ -2,12 +2,12 @@ import {use,climate} from './expedition.js?v=5'
 import {expedition} from './team.js?v=9'
 let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=false
 import {route,legs,clamp} from './route.js?v=5'
-import {build} from './world.js?v=9'
-import {gear} from './gear.js?v=9'
+import {build} from './world.js?v=11'
+import {gear} from './gear.js?v=11'
 import {physics,havok} from './physics.js?v=5'
 import {effects} from './effects.js?v=9'
 import {start,toggle,sound} from './audio.js?v=9'
-import {stride} from './stride.js?v=9'
+import {stride} from './stride.js?v=11'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const canvas=$('view'),keys=new Set(),select=$('select'),saveKey='everest-expedition-2'
 let depth,engine,scene,cam,r,sim,kit,fx,gfx,sun,sky
@@ -327,22 +327,12 @@ function advance(dt){
   cam.rotation.set(pitch,yaw,0);pause();return
  }
  team.update(p,clock,storm,dt,sim)
- const {swing,lift,pull,weight}=feet.update(dt,yaw)
+ const {swing,lift,pull}=feet.update(dt,yaw)
  const breath=.004+.009*(1-s.energy/100)+r.id*.00055
  const shift=.017*swing+.009*s.balance+.006*pull
  eyeY+=(p.y+.715-eyeY)*(1-Math.exp(-dt*13))
  cam.position.set(p.x+Math.cos(yaw)*shift,eyeY+.032*lift+breath*Math.sin(clock*2.9),p.z-Math.sin(yaw)*shift)
  cam.rotation.set(pitch,yaw,.007*swing+.006*storm*Math.sin(clock*4)+s.balance*.095+s.vitals.sickness*.0006*Math.sin(clock))
- const right=s.hand===1?Math.cos(s.stroke*7):s.hand?0:pull
- const left=s.hand===-1?Math.cos(s.stroke*7):0
- kit.second.setEnabled(s.hand===-1);kit.left.setEnabled(s.hand!==-1)
- kit.second.position.set(-.333+.1*left,-.272+.125*left,.505+.127*left)
- kit.second.rotation.set(.28+.78*left,.15,-.2-.11*left)
- kit.axe.position.set(.333+.013*swing-.10*right,-.272+.022*weight*Math.cos(s.phase)+right*.125,.505+.127*right)
- kit.axe.rotation.set(.28+.78*right,-.15,.2+.11*right)
- kit.left.position.set(-.34,-.322-.026*weight*Math.cos(s.phase)-.06*pull,.56-.077*pull)
- kit.left.rotation.set(.4-.34*pull,.17,-.25)
-
 }
 function hud(){
  const {state:s,p}=sim
@@ -387,7 +377,8 @@ function renderFrame(){
   // Apply mouse input even on display frames between two physics ticks.
   cam.rotation.x=pitch;cam.rotation.y=yaw
   cam.getViewMatrix(true)
-  kit.pose(sim.p,sim.state,yaw,cover,Math.min(.05,engine.getDeltaTime()*.001),wind,clock)
+  kit.second.setEnabled(sim.state.hand===-1)
+  kit.pose(sim.p,sim.state,yaw,cover,Math.min(.05,engine.getDeltaTime()*.001),wind,clock,feet.motion)
   if(clock>=hudAt||clock<hudAt-.09){hud();hudAt=clock+.08}
  }
  for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(active&&(item===kit.second?sim.state.hand===-1:item!==kit.left||sim.state.hand!==-1))

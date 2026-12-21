@@ -53,6 +53,15 @@ def check(browser, url, stage, z):
         await next()
         quality.click()
         for (let i=0;i<4;i++) await next()
+        for(const name of ['down jacket','forearm','parka','bib thigh','gaiter']){
+            const parts=scene.meshes.filter(m=>m.name===name)
+            if(parts.length!==(name==='down jacket'?1:2)) throw Error('missing '+name)
+            for(const m of parts){
+                const matrix=m.computeWorldMatrix(true)
+                if(!m.isEnabled() || !matrix.m.every(Number.isFinite) || !(matrix.determinant()>0))
+                    throw Error('invalid pose for '+name)
+            }
+        }
         const mode=scene.getMaterialByName('mountain1')._floats.cinematic
         const pixels=await engine.readPixels(0,0,engine.getRenderWidth(),engine.getRenderHeight())
         const top=pixels.slice(Math.floor(pixels.length*.85/4)*4)
@@ -75,7 +84,7 @@ if __name__ == "__main__":
                    if os.getenv("TEST_WEBGPU") else ["--disable-webgpu"])
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"),
             args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader", *backend])
-        for stage, z in [(1, 31), (7, 148), (0, 0)]:
+        for stage, z in [(3, 60), (1, 31), (7, 148), (0, 0)]:
             check(browser, f"http://127.0.0.1:{server.server_port}/everestclimb/", stage, z)
         browser.close()
         server.shutdown()

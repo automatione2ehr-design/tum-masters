@@ -6,12 +6,48 @@ const {sin,cos,atan,hypot,abs,PI,floor,exp}=Math
 export function stride(r,kit,fx,sim){
  const {p,state:s}=sim
  let phase=0,weight=0,axeBlend=0,skid=0
+ // Visual channels only. Follow the fixed-step gait without feeding any
+ // animated pose back into Havok, route progress or grip calculations.
+ const motion={}
+ function neutral(){
+  Object.assign(motion,{transfer:0,flex:0,lean:0,twist:0,brace:0,right:0,left:0})
+ }
+ neutral()
+ function animate(dt){
+  const follow=(key,value,rate)=>motion[key]+=(value-motion[key])*(1-exp(-rate*dt))
+  const swing=weight*sin(phase),lift=swing*sin(phase)
+  const slope=clamp(s.rise*.62,0,1),effort=1-s.energy/100
+  const brace=follow('brace',s.arrest||s.taut?1:0,12)
+  const pull=axeBlend*cos(phase-1.2)
+  follow('transfer',swing*(s.ladder?.018:.038)+s.balance*.031,17)
+  follow('flex',.017*weight+.045*slope+.09*brace+.013*effort-.016*lift,13)
+  follow('lean',.044+.15*slope+.12*brace+.05*effort+.028*pull,10)
+  follow('twist',-.082*swing+.048*pull,15)
+  const stroke=cos(s.stroke*7)
+  const right=follow('right',s.hand===1?stroke:s.hand?0:pull,23)
+  const left=follow('left',s.hand===-1?stroke:0,23)
+  const bob=weight*cos(phase),spread=weight*(s.ladder?.047:0)
+  function reach(tool,side,drive){
+   const arc=Math.max(0,drive)
+   tool.position.set(side*(.333+spread-.095*drive-.044*brace)+.02*swing,
+    -.272+.021*side*bob+.106*drive+.04*arc*arc-.05*brace,
+    .505+.036*side*swing+.106*drive+.045*brace)
+   tool.rotation.set(.28+.76*drive+.31*brace+.052*side*bob,
+    -.15*side+.065*swing,side*(.2+.1*drive)+.05*swing)
+  }
+  reach(kit.axe,1,right)
+  reach(kit.second,-1,left)
+  kit.left.position.set(-.34-spread+.015*swing,-.322-.025*bob-.06*pull-.04*brace,.56-.077*pull-.035*swing)
+  kit.left.rotation.set(.4-.34*pull-.06*bob,.17-.04*swing,-.25+.08*swing)
+  return {swing,lift,pull}
+ }
  function sole(x,z){
   return r.gap(z)?r.height(z)+.17:r.ground(x,z)+.022
  }
  function reset(){
+  neutral()
   phase=s.phase;weight=axeBlend=skid=0
-  for(const boot of kit.boots)boot.contact=null
+  for(const boot of kit.boots){boot.contact=null;boot.oriented=false}
  }
  function update(dt,yaw){
   const was=phase;phase=s.phase
@@ -59,11 +95,19 @@ export function stride(r,kit,fx,sim){
    }
    if(!walking||!swing){
     const c=boot.contact
+    // Keep the support sole fixed through a turn. Pivot during swing.
     boot.position.set(c.x,c.y,c.z)
    }
-   const q=boot.position,dx=sin(yaw)*.16,dz=cos(yaw)*.16
+   const target=yaw+side*(s.ladder?.015:.085)
+   const delta=target-boot.rotation.y
+   if(!boot.oriented||strike)boot.rotation.y=target
+   else if(swing||!walking)boot.rotation.y+=Math.atan2(sin(delta),cos(delta))*(1-exp(-dt*17))
+   boot.oriented=true
+   const q=boot.position,dx=sin(boot.rotation.y)*.16,dz=cos(boot.rotation.y)*.16
    const angle=-atan((sole(q.x+dx,q.z+dz)-sole(q.x-dx,q.z-dz))/.32)
-   boot.rotation.set(angle+(swing?.13*weight*sin(progress*PI):0),yaw,0)
+   const roll=swing?weight*sin(progress*PI):0
+   boot.rotation.x=angle+.22*roll*cos(progress*PI)
+   boot.rotation.z=side*.08*roll
   }
   skid-=dt
   if(s.sliding&&s.motion>.22&&skid<=0){step('skid',0,.66);skid=.36}
@@ -78,7 +122,7 @@ export function stride(r,kit,fx,sim){
     sim.scatter(new BABYLON.Vector3(x,r.ground(x,z),z))
    }
   }
-  return {swing:weight*sin(phase),lift:weight*sin(phase)**2,pull:axeBlend*cos(phase-1.2),weight}
+  return animate(dt)
  }
- return {reset,update}
+ return {reset,update,motion}
 }

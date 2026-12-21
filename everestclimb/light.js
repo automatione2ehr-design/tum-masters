@@ -227,14 +227,14 @@ void main(){
  vec3 surface=texture2D(glacier,q.zy).rgb*w.x+
   texture2D(glacier,q.xz).rgb*w.y+texture2D(glacier,q.xy).rgb*w.z;
  float cap=smoothstep(.47,.89,G.y+(surface.b-.5)*.32+cover*.15);
- vec3 powder=texture2D(snow,p.xz*.21).rgb;
- vec2 relief=mix(surface.rg,powder.rg,cap)-.5;
+ vec3 capSnow=texture2D(snow,p.xz*.21).rgb;
+ vec2 relief=mix(surface.rg,capSnow.rg,cap)-.5;
  vec3 N=normalize(G+.56*vec3(relief.x,relief.y,relief.y-relief.x));
  float direct=max(0.,dot(N,sun))*(1.-.85*occlusion(G))*(1.-storm*.9);
  float rim=pow(1.-clamp(dot(-v,N),0.,1.),4.);
  vec3 face=mix(vec3(.11,.29,.42),vec3(.57,.82,.92),surface.b);
  face+=vec3(.025,.11,.15)*pow(facing,3.)+rim*air*.34;
- c=mix(face,vec3(.87,.93,1.)*(.76+.44*powder.b),cap);
+ c=mix(face,vec3(.87,.93,1.)*(.76+.44*capSnow.b),cap);
  c*=mix(vec3(.32,.47,.63),vec3(.71,.78,.85),cap)+vec3(1.59,1.36,1.09)*direct;
  c+=vec3(.9,.96,1.)*pow(max(0.,dot(N,normalize(sun-v))),65.)*direct*.57;
  gloss=.49*(1.-cap)*day*(1.-smoothstep(2.,17.,dist));
