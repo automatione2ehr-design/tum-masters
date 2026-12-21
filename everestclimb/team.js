@@ -1,5 +1,4 @@
-import {rumble} from './audio.js?v=9'
-const B=BABYLON,V=B.Vector3,M=B.MeshBuilder,{sin,cos}=Math
+const B=BABYLON,M=B.MeshBuilder,{sin}=Math
 export function expedition(scene,r){
  const materials={}
  function piece(parent,x,y,z,w,h,d,color,box=false){
@@ -35,34 +34,12 @@ export function expedition(scene,r){
    for(const z of [-1,1])piece(heli,side*.94,-1.05,z,.094,1.1,.1,black,true)
   }
  }
- const debris=group('serac collapse')
- for(let i=0;i<46;i++){
-  const size=.28+1.8*(i%7)/7
-  piece(debris,sin(i*7)*6,i%4,cos(i*3)*9,size,size,size,'c9e6f3',true).rotation.set(i,i*3,i*.7)
- }
- let slide=null,last=-1
- function update(p,t,storm,dt,sim){
+ function update(t){
   const flight=(t+8)%162
   heli.setEnabled(r.id<3&&flight<28)
   heli.position.set((flight-14)*14,54+sin(t)*2,119+flight*2)
   heli.rotation.y=1.43
   if(rotor)rotor.rotation.y=t*42
-  const cycle=Math.floor((t+48)/93)
-  if(cycle>0&&cycle!==last&&r.id>0){
-   last=cycle;slide={t,z:Math.min(p.z+25,r.end),side:cycle%2?1:-1}
-   rumble(slide.side)
-  }
-  const u=slide?(t-slide.t)/5:2
-  debris.setEnabled(u<1)
-  if(u<1){
-   const z=slide.z-18*u*u,x=r.line(z)+slide.side*(12+16*u)
-   debris.position.set(x,r.ground(x,z)+17-28*u*u,z);debris.rotation.x=u*5
-   if(u>.69&&u<.71&&!slide.hit){
-    slide.hit=true
-    const at=r.line(z)+slide.side*3
-    sim.scatter(new V(at,r.ground(at,z)+4,z))
-   }
-  }
  }
  return {update,camp:p=>[0,2,4].includes(r.id)&&p.z<(r.id===0?30:12)}
 }

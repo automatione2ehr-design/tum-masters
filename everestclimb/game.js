@@ -1,5 +1,5 @@
 import {use,climate} from './expedition.js?v=5'
-import {expedition} from './team.js?v=9'
+import {expedition} from './team.js?v=12'
 let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=false
 import {route,legs,clamp} from './route.js?v=5'
 import {build} from './world.js?v=11'
@@ -94,7 +94,7 @@ async function load(id,z=0){
  cam.rotation.set(-.22,.4,0)
  if(id===0){cam.position.set(-2.5,2.45,-3.2);cam.rotation.set(-.12,.32,0)}
  for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(false)
- team.update(sim.p,0,0,0,sim)
+ team.update(0)
  weather();lighting()
  await scene.whenReadyAsync()
  // The engine submits the first frame inside its render loop.
@@ -326,7 +326,7 @@ function advance(dt){
   done=true;yaw=Math.PI+.4;pitch=.24
   cam.rotation.set(pitch,yaw,0);pause();return
  }
- team.update(p,clock,storm,dt,sim)
+ team.update(clock)
  const {swing,lift,pull}=feet.update(dt,yaw)
  const breath=.004+.009*(1-s.energy/100)+r.id*.00055
  const shift=.017*swing+.009*s.balance+.006*pull
