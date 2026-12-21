@@ -5,6 +5,6 @@ GLO-30 N27 and N28, E086 and E087. Reprojected onto a 40 m UTM 45N grid, quantiz
 Contains modified Copernicus Sentinel data (2024).
 Sentinel-2A L2A true color, 17 November 2024, 45RVL, 45RVM, 45RWL, 45RWM via Earth Search and Sentinel COGs. Cropped and resampled to 20 m per pixel.
 https://registry.opendata.aws/sentinel-2-l2a-cogs/
-Sky and rock detail from Everest Climb (Poly Haven, CC0). See ../everestclimb/credits.txt.
+Sky, rock and snow detail from Everest Climb (Poly Haven, CC0), with Ice003 by ambientCG (CC0). See ../everestclimb/credits.txt.
 Babylon.js 7.54.3 (Apache 2.0) from ../racecar/vendor/.
 Original fictional aircraft and audio. Simplified flight dynamics. For entertainment only.

@@ -1,5 +1,5 @@
-import {range,peaks} from './range.js'
-import {aircraft,rad,jet} from './aircraft.js'
+import {range,peaks} from './range.js?v=2'
+import {aircraft,rad,jet} from './aircraft.js?v=2'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const button=$('start'),menu=$('menu'),canvas=$('view'),route=$('route')
 if(matchMedia('(pointer:coarse)').matches&&innerWidth<1200){
@@ -106,10 +106,10 @@ async function start(){
   if(!drag){pan*=Math.exp(-dt*4);tilt*=Math.exp(-dt*4)}
   const turbulence=Math.sin(s.clock*3.4)*.002+Math.sin(s.clock*1.25)*.003
   plane.position.copyFrom(pos);plane.rotation.set(-s.pitch-.028+turbulence,s.yaw,-s.bank+turbulence)
-  plane.setEnabled(view!==1)
-  const angle=s.yaw+pan,down=(view===0?.173:view===1?.06:.265)+tilt-s.pitch
+  plane.setEnabled(view!==1);plane.animate(s)
+  const angle=s.yaw+pan+(view===2?.57:0),down=(view===0?.212:view===1?.06:.265)+tilt-s.pitch
   cam.rotation.set(down+turbulence*.32,angle,-s.bank*(view===1?1:.25))
-  const dist=view===0?21:view===1?0:40
+  const dist=view===0?25:view===1?0:40
   cam.position.set(pos.x-dist*Math.sin(angle)*Math.cos(down),pos.y+dist*Math.sin(down)+(view===1?.9:1.85),pos.z-dist*Math.cos(angle)*Math.cos(down))
   cam.position.y=Math.max(cam.position.y,terrain.ground(cam.position.x,cam.position.z)+2)
   terrain.update(pos)
