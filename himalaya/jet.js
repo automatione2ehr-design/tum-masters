@@ -31,6 +31,8 @@ export async function jet(scene){
   else if(/wing.*\.aileron/.test(name))group=pivot('roll'+side,new V(side*6,-.1,-1.07))
   else if(/^elevator/.test(name))group=pivot('pitch',new V(0,1.1,-6.11))
   else if(/^rudder/.test(name))group=pivot('yaw',new V(0,1.7,-6.4))
+  else if(name.endsWith('.fan.slow'))group=pivot('fan'+side,new V(side*1.28875,.44913,-1.700335))
+  else if(name.endsWith('.turbine.slow'))group=pivot('turbine'+side,new V(side*1.28875,.38893,-3.42429))
   const center=group===root?origin:group.position
   const key=group.name+tex
   if(!parts.has(key))parts.set(key,{group,tex,positions:[],uvs:[],indices:[]})
@@ -81,6 +83,8 @@ export async function jet(scene){
   if(s.onGround||s.clock<.15)extension=s.gear
   for(const [id,p] of pivots){
    const side=id.includes('-')?-1:1
+   if(id.startsWith('fan'))p.rotation.z+=dt*(9+28*s.throttle)
+   if(id.startsWith('turbine'))p.rotation.z+=dt*(15+36*s.throttle)
    if(id.startsWith('gear'))p.rotation.z=side*1.49*extension
    if(id==='nose')p.rotation.x=1.57*extension
    if(id.startsWith('roll'))p.rotation.x=-side*.19*s.bank

@@ -3,7 +3,7 @@ import {valley} from './valley.js'
 import {sound} from './audio.js'
 import {atmosphere,renderer} from './atmosphere.js'
 import {range,peaks} from './range.js?v=3'
-import {jet} from './jet.js?v=3'
+import {jet} from './jet.js?v=4'
 import {aircraft,rad} from './aircraft.js?v=3'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const button=$('start'),menu=$('menu'),canvas=$('view'),route=$('route')
