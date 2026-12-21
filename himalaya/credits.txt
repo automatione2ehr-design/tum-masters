@@ -1,10 +1,22 @@
 Himalaya / Everest region
 Terrain produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 https://registry.opendata.aws/copernicus-dem/
-GLO-30 N27 and N28, E086 and E087. Reprojected onto a 40 m UTM 45N grid, quantized to 2 m. Seven summit areas adjusted to labeled elevations. Summit markers approximate local crests.
+GLO-30 N27 and N28, E086 and E087. Reprojected onto a 26.7 m UTM 45N grid, quantized to 2 m. Seven summit areas adjusted to labeled elevations. Summit markers approximate local crests.
 Contains modified Copernicus Sentinel data (2024).
 Sentinel-2A L2A true color, 17 November 2024, 45RVL, 45RVM, 45RWL, 45RWM via Earth Search and Sentinel COGs. Cropped and resampled to 20 m per pixel.
 https://registry.opendata.aws/sentinel-2-l2a-cogs/
 Sky, rock and snow detail from Everest Climb (Poly Haven, CC0), with Ice003 by ambientCG (CC0). See ../everestclimb/credits.txt.
 Babylon.js 7.54.3 (Apache 2.0) from ../racecar/vendor/.
-Original fictional aircraft and audio. Simplified flight dynamics. For entertainment only.
+Simplified flight dynamics. For entertainment only.
+
+Flight deck update
+The game uses the FlightGear Cessna 550 Citation II external model.
+Copyright 2004 Curtis L. Olson, 2014–2015 Ludovic Brenta and chris_blues.
+Model and paint assets licensed under GPL version 2 or later.
+https://mirrors.ibiblio.org/flightgear/ftp/Aircraft-2020/Citation.zip
+Original AC3D source is included in citation/Citation.ac.bin (gzip, extract as Citation-II.ac). Original textures in citation/ are loaded directly. See citation/AUTHORS and citation/COPYING.
+The FlightGear data team supplied the wind, turbojet fan and exhaust samples (GNU GPL v2, original WAV files).
+https://gitlab.com/flightgear/fgdata/-/tree/next/Sounds
+License text included in citation/COPYING. The samples are played at variable rates and filtered in the browser. Radio calls are fictional, generated with browser speech synthesis where available.
+The flight deck, avionics, valley settlements, lakes and other traffic are original visual approximations. Cockpit gauges use game telemetry. The simulation uses fictional short-field assistance to allow the jet to use Lukla. Do not use for flight training or navigation.
+WebGPU mode uses Babylon's shader translators from cdn.babylonjs.com.
