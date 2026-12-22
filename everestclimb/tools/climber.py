@@ -417,9 +417,6 @@ for sg in(-1,1):
     e=P[-1];b=hit([[0,1.10,-.0]],[sg,0,-.25])[0];pp=np.array([e+(b-e)*t for t in np.linspace(0,1,8)]);pp=np.array([hit([[0,q[1],0]],[q[0],0,q[2]])[0] for q in pp]);strap(pp,pp*[1,0,1],.02,hexc('14181d'),skin=follow,lift=.008)
 a=np.linspace(-.115,.115,12);h=hit(np.c_[a,np.full(12,1.335),np.zeros(12)],[0,0,1]);strap(smoothpath(h),np.tile([0,0,1.],(12,1)),.02,hexc('14181d'),skin=follow,lift=.014)
 p,ff=box([0,1.335,h[5][2]+.022],(.036,.026,.012));add(p,ff,follow(p),hexc('d8452a'),7)
-# coiled rope on top of the pack
-for k in range(4):
-    a=np.linspace(0,2*np.pi,33);v,f=tube(np.c_[(.105-.004*k)*np.cos(a),1.583+.012*k+.004*np.sin(3*a+k),zc+.01+(.075-.003*k)*np.sin(a)],.0085,8,False);add(v,f,bones(len(v),pack=1),hexc(('3b8fc4','4aa3d6')[k%2]),6)
 
 # --- helmet, goggles, lamp ----------------------------------------------------
 hc=np.array([0,1.708,.052]);n=48;a=np.arange(n)*2*np.pi/n;rows=[]
