@@ -297,6 +297,11 @@ export function gear(scene,cam,r,casters,contact){
    ball(new V(-sign*.045,.004-k*.029,-.013),.048,.03,.046,'1a2028',hand)
    rod(new V(-sign*.06,.01-k*.029,-.023),new V(-sign*.031,.01-k*.029,-.035),.0024,'b49764',hand)
   }
+  for(let k=0;k<3;k++){
+   const pad=ball(new V(sign*.027,-.012-.023*k,-.075),.083,.026,.025,'303845',hand)
+   pad.rotation.z=sign*.19
+   rod(new V(sign*.006,-.019-.023*k,-.086),new V(sign*.046,-.011-.023*k,-.086),.0014,'a8976e',hand)
+  }
   // The wrist seal follows the glove. The forearm bends independently.
   const palm=new V(sign*.033,-.068,-.047),cuff=new V(sign*.084,-.137,-.116)
   rod(palm,cuff,.074,'18212c',hand)
@@ -334,7 +339,8 @@ export function gear(scene,cam,r,casters,contact){
  })
  // Batch rigid pieces in joint-local space. Crampon, glove and axe motion
  // remain independent, without a separate draw for every tooth and stitch.
- for(const joint of [axe,left,...boots]){
+ for(const joint of [axe,left,...boots])batch(joint)
+ function batch(joint){
   const batches=new Map()
   for(const part of joint.getChildMeshes(true)){
    if(!batches.has(part.material))batches.set(part.material,[])
@@ -353,7 +359,7 @@ export function gear(scene,cam,r,casters,contact){
  // Tailored elliptical sections. Pinch the shell at quilt seams and vary
  // the crease around each ring so the down doesn't look like rigid hoops.
  function shell(name,parent,color,width,depth,profile,quilts){
-  const positions=[],normals=[],indices=[],uvs=[],n=24,rows=quilts*8
+  const positions=[],normals=[],indices=[],uvs=[],colors=[],n=32,rows=quilts*8
   for(let i=0;i<=rows;i++){
    const t=i/rows,u=t*(profile.length-1),j=Math.min(profile.length-2,Math.floor(u))
    const fit=profile[j]+(profile[j+1]-profile[j])*(u-j)
@@ -362,6 +368,8 @@ export function gear(scene,cam,r,casters,contact){
     const fold=sin(PI*t*quilts+.19*sin(a*2+t*7)*sin(PI*t))
     const f=fit*(1-.103*Math.exp(-fold*fold*13)+.019*sin(a*6+t*14)+.012*sin(a*9-t*22))
     positions.push(width*f*cos(a),t,depth*f*sin(a))
+    const shade=.97-.39*Math.exp(-fold*fold*10)+.034*sin(11*a+37*t)-.09*(1-t)
+    colors.push(shade,shade,shade,1)
     uvs.push(k/n,t)
     if(i&&k){
      const q=i*(n+1)+k
@@ -372,12 +380,12 @@ export function gear(scene,cam,r,casters,contact){
   // Close both ends so looking down never exposes the inner shell.
   for(const top of [0,1]){
    const center=positions.length/3,base=top*rows*(n+1)
-   positions.push(0,top?1.035:-.035,0);uvs.push(.5,top)
+   positions.push(0,top?1.035:-.035,0);uvs.push(.5,top);colors.push(.61,.61,.61,1)
    for(let k=base;k<base+n;k++)indices.push(center,k+1-top,k+top)
   }
   B.VertexData.ComputeNormals(positions,indices,normals)
   const m=new B.Mesh(name,scene)
-  Object.assign(new B.VertexData(),{positions,indices,normals,uvs}).applyToMesh(m)
+  Object.assign(new B.VertexData(),{positions,indices,normals,uvs,colors}).applyToMesh(m)
   return attach(m,V.Zero(),color,parent)
  }
  function segment(name,color,radius,fit,quilts){
@@ -423,21 +431,84 @@ export function gear(scene,cam,r,casters,contact){
   const adjuster=M.CreateBox('strap buckle',{width:.058,height:.037,depth:.026},scene)
   attach(adjuster,new V(sign*.095,.12,.132),'8797a8',waist).rotation.z=strap.rotation.z
  }
+ // Equipment is rigid within each joint. A separate load pivot lets the
+ // cylinders lag the shoulders without separating from their straps.
+ const head=new B.TransformNode('helmet',scene),pack=new B.TransformNode('oxygen pack',scene)
+ head.parent=pack.parent=waist
+ function trim(parent,x,y,z,w,h,d,color){
+  return attach(M.CreateBox('trim',{width:w,height:h,depth:d},scene),new V(x,y,z),color,parent)
+ }
+ const gold='f5a31b',slate='28303a',tape='b1bcbe'
+ ball(new V(0,.467,0),.365,.189,.327,'ba491c',head)
+ ball(new V(0,.591,.055),.236,.329,.26,black,head)
+ ball(new V(0,.688,.044),.297,.219,.34,gold,head)
+ ball(new V(0,.659,.045),.309,.126,.349,black,head)
+ ball(new V(0,.678,.043),.312,.114,.349,gold,head)
+ ball(new V(0,.612,.149),.279,.138,.134,slate,head)
+ ball(new V(0,.614,.16),.262,.114,.135,'21546d',head)
+ ball(new V(0,.535,.173),.143,.132,.132,black,head)
+ rod(new V(0,.525,.217),new V(0,.518,.255),.034,metal,head)
+ trim(head,0,.699,.211,.094,.056,.048,black)
+ rod(new V(0,.7,.233),new V(0,.7,.25),.021,tape,head)
+ trim(head,0,.672,-.126,.093,.043,.018,black)
+ trim(head,0,.672,-.136,.065,.015,.002,tape)
+ const bag=shell('rucksack',pack,'214154',.196,.147,[.59,.96,1,.97,.94,.85,.51],3)
+ bag.position.set(0,.046,-.241);bag.scaling.y=.507
+ ball(new V(0,.523,-.243),.388,.146,.292,'28303a',pack)
+ ball(new V(0,.27,-.355),.289,.361,.118,'17283a',pack)
+ for(const sign of [-1,1]){
+  const x=sign*.193
+  ball(new V(sign*.086,.76,.018),.031,.023,.114,black,head).rotation.z=-sign*.6
+  rod(new V(sign*.129,.625,.101),new V(sign*.145,.654,-.013),.016,black,head)
+  rod(new V(sign*.124,.629,.014),new V(sign*.073,.505,.119),.011,slate,head)
+  rod(new V(sign*.149,.405,.12),new V(sign*.156,.492,-.142),.032,black,pack)
+  rod(new V(x,.124,-.237),new V(x,.46,-.237),.054,metal,pack)
+  for(const h of [.124,.46])ball(new V(x,h,-.237),.108,.105,.108,metal,pack)
+  rod(new V(x,.494,-.237),new V(x,.533,-.237),.022,black,pack)
+  rod(new V(x-.032,.531,-.237),new V(x+.032,.531,-.237),.012,gold,pack)
+  for(const h of [.174,.392]){
+   rod(new V(x,h-.021,-.237),new V(x,h+.021,-.237),.057,black,pack)
+   trim(pack,sign*.106,h,-.387,.054,.044,.034,metal)
+   trim(pack,sign*.106,h,-.407,.038,.021,.009,black)
+  }
+  trim(pack,sign*.106,.301,-.391,.032,.43,.017,black)
+  for(let j=0;j<4;j++)rod(new V(sign*.097,.186+j*.054,-.419),
+   new V(-sign*.097,.24+j*.054,-.419),.004,gold,pack)
+  trim(pack,sign*.11,.528,-.371,.04,.021,.013,tape)
+  const loop=attach(M.CreateTorus('carabiner',{diameter:.065,thickness:.009,tessellation:16},scene),
+   new V(sign*.222,-.018,-.048),gold,pack)
+  loop.scaling.z=1.65;loop.rotation.set(1.25,sign*.67,0)
+ }
+ const hose=[[-.19,.53,-.24],[-.212,.584,-.162],[-.192,.574,.034],[-.145,.465,.149],[-.062,.443,.223],[0,.516,.247]]
+ attach(M.CreateTube('regulator',{path:B.Curve3.CreateCatmullRomSpline(hose.map(v=>new V(...v)),5).getPoints(),radius:.012,tessellation:8},scene),V.Zero(),black,pack)
+ batch(head);batch(pack)
+ let sway=0
  const clip=ball(V.Zero(),.065,.089,.064,'feb033',body)
  const path=Array.from({length:13},(_,i)=>new V(0,0,i/12))
  let tether=M.CreateTube('dynamic lanyard',{path,radius:.012,tessellation:7,updatable:true},scene)
  tether.material=mat('ff9524');tether.parent=body
  const snowCaps=[axe,second,left].map(tool=>ball(new V(0,.012,-.014),.101,.024,.088,'e6edf4',tool))
  let drift=0,velocity=0,sag=.2
- function pose(p,s,yaw,amount,dt,wind,time,motion){
+ function pose(p,s,yaw,amount,dt,wind,time,motion,third,pitch){
   const forward=new V(sin(yaw),0,cos(yaw)),right=new V(cos(yaw),0,-sin(yaw))
   // Head pitch can exceed the arms' range. Keep wrists in front of
   // the chest when looking at the crampons or straight into the sky.
-  const pitch=cam.rotation.x
-  reach.rotation.x=.85*Math.tanh(pitch/.85)-pitch
-  reach.computeWorldMatrix(true)
   const {transfer,flex,lean,twist}=motion
-  waist.position.copyFrom(p).addInPlace(right.scale(transfer)).subtractInPlace(forward.scale(.114+.16*Math.max(0,sin(pitch))))
+  head.setEnabled(third);pack.setEnabled(third)
+  reach.parent=third?null:cam
+  if(third){
+   sway+=(transfer-sway)*(1-Math.exp(-dt*7))
+   pack.rotation.set(.018*sin(time*2.9),-.42*twist,sway*.9)
+   head.rotation.set(.32*Math.tanh(pitch)-lean*.45,-twist,.55*transfer)
+   reach.position.copyFrom(p).addInPlace(right.scale(transfer))
+   reach.position.y+=.65-flex+.006*sin(time*2.9)
+   reach.rotation.set(.45*Math.tanh(pitch),yaw+.55*twist,0)
+  }else{
+   reach.position.setAll(0)
+   reach.rotation.set(.85*Math.tanh(pitch/.85)-pitch,0,0)
+  }
+  reach.computeWorldMatrix(true)
+  waist.position.copyFrom(p).addInPlace(right.scale(transfer)).subtractInPlace(forward.scale(third?.05:.114+.16*Math.max(0,sin(pitch))))
   waist.position.y-=flex
   waist.rotation.set(lean*.65,yaw+twist,-transfer*.84)
   const matrix=waist.computeWorldMatrix(true)

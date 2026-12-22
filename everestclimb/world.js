@@ -1,6 +1,6 @@
 import {constrained} from './profile.js?v=9'
 import {snowpack} from './snow.js?v=9'
-import {lighting} from './light.js?v=11'
+import {lighting} from './light.js?v=13'
 import {clamp} from './route.js?v=5'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder,{sin,cos,abs,min,max}=Math
 const cache=new Map()

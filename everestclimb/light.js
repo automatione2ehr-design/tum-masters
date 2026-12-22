@@ -102,6 +102,9 @@ uniform sampler2D contactMap;
 varying float depthIce;
 varying float visibility;
 uniform vec3 eye;
+uniform vec3 bootL;
+uniform vec3 bootR;
+uniform vec3 pelvis;
 uniform vec3 nearCenter;
 uniform vec3 wideCenter;
 uniform float storm;
@@ -131,6 +134,16 @@ float wideShadow(vec3 s,float bias){
  if(max(abs(s.x-.5),abs(s.y-.5))>.499)return 0.;
  vec3 off=vec3(.00031,.00031,0.);
  return .25*(wideTap(s+off,bias)+wideTap(s-off,bias)+wideTap(s+vec3(off.x,-off.y,0.),bias)+wideTap(s+vec3(-off.x,off.y,0.),bias));
+}
+// Soft capsule shadows follow the moving climber between static map refreshes.
+float limbShade(vec3 a,vec3 b,float radius){
+ vec3 start=a-p,endPoint=b-a;
+ vec3 planar=start-sun*dot(start,sun);
+ vec3 axis=endPoint-sun*dot(endPoint,sun);
+ float t=clamp(-dot(planar,axis)/max(.00001,dot(axis,axis)),0.,1.);
+ float along=dot(start+endPoint*t,sun);
+ float softness=.04+.047*max(0.,along);
+ return smoothstep(-.07,.09,along)*(1.-smoothstep(radius*.76,radius+softness,length(planar+t*axis)));
 }
 float occlusion(vec3 N){
  vec3 s=projectLight(p-nearCenter,48.);
@@ -378,6 +391,14 @@ void main(){
   float ao=(.64+.28*hr.r+.08*field)*(local.r*(1.-contact*.71));
   ao*=1.-.54*dent*closeUp;
   float shadow=occlusion(G);
+  if(dist<12. && distance(p,pelvis)<9.){
+   float gap=min(distance(p,bootL),distance(p,bootR));
+   ao*=.39+.61*smoothstep(.03,.3,gap);
+   vec3 shoulders=pelvis+vec3(0.,.51,0.);
+   float suit=limbShade(pelvis,shoulders,.26);
+   float legs=max(limbShade(bootL,pelvis,.11),limbShade(bootR,pelvis,.11));
+   shadow=max(shadow,.88*max(legs,suit));
+  }
   // Separate diffuse snow bounce from direct sun. Preserve deep ice and rock shadows.
   float snowMask=cov*(1.-frost);
   float fill=snowMask*day;
@@ -470,7 +491,7 @@ export function lighting(scene,route,assets){
  const near=cascade(48,local),wide=cascade(445,center)
  const maps={...assets,localDepth:near.rt,wideDepth:wide.rt}
  const mats=[0,1,2,3,4].map(mode=>{
-  const m=new B.ShaderMaterial('mountain'+mode,scene,{vertexSource,fragmentSource},{attributes:mode===1?['position','normal','sunlit','photoUV']:mode===4?['position','normal','iceDepth']:['position','normal'],defines:mode===1?['#define RELIEF']:mode===4?['#define CHASM']:mode===3?['#define SERAC']:[],uniforms:['survey','world','worldViewProjection','sun','axisX','axisY','nearCenter','wideCenter','eye','cinematic','scans','gaze','day','lamp','cover','storm','mode','ice','time','cloudLevel','exposure'],samplers:[...Object.keys(maps),"contactMap",...(mode===1?["satellite"]:[])]})
+  const m=new B.ShaderMaterial('mountain'+mode,scene,{vertexSource,fragmentSource},{attributes:mode===1?['position','normal','sunlit','photoUV']:mode===4?['position','normal','iceDepth']:['position','normal'],defines:mode===1?['#define RELIEF']:mode===4?['#define CHASM']:mode===3?['#define SERAC']:[],uniforms:['survey','world','worldViewProjection','sun','axisX','axisY','nearCenter','wideCenter','eye','bootL','bootR','pelvis','cinematic','scans','gaze','day','lamp','cover','storm','mode','ice','time','cloudLevel','exposure'],samplers:[...Object.keys(maps),"contactMap",...(mode===1?["satellite"]:[])]})
   for(const [name,map] of Object.entries(maps))m.setTexture(name,map)
   m.setFloat('scans',0).setFloat('mode',mode).setFloat('ice',[.04,.55,.22,.72,.09,.16,.03,.06][stage])
   m.setVector3('wideCenter',center).setVector3('nearCenter',local)

@@ -49,12 +49,12 @@ export function physics(scene,r,terrain,hk){
   }
  }
  const p=pelvis.position
-const resting=()=>({tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:false,motion:0,exhausted:false,plant:false,careful:false,grounded:true,dx:0,dz:0,rise:0,distance:0,phase:0,hard:false,ladder:false,sliding:false,taut:false,fall:0})
+const resting=()=>({accelX:0,accelZ:0,tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:false,motion:0,exhausted:false,plant:false,careful:false,grounded:true,dx:0,dz:0,rise:0,distance:0,phase:0,hard:false,ladder:false,sliding:false,taut:false,fall:0})
  const state={vitals:supplies(),output:1,...resting(),clip:true,energy:100,anchor:0,checkpoint:0}
  function reset(z=0,fresh=false){
   if(fresh)state.vitals=supplies()
   const x=line(z)-(gap(z)?0:.48)
-  teleport(pelvis,body,new V(x,ground(x,z)+.91,z))
+  teleport(pelvis,body,new V(x,(gap(z)?height(z)+.14:ground(x,z))+.91,z))
   Object.assign(state,{...resting(),anchor:z,checkpoint:z,energy:100,clip:true})
  }
  reset()
@@ -94,7 +94,7 @@ const resting=()=>({tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:fals
   const downhill=1/(1+.29*max(0,-rise))
   const pace=speed*direction*power*downhill*(careful?.56:1)/hypot(1,rise)
   // Transfer weight after each axe placement instead of pulsing on a wall clock.
-  const stride=engaged?pace*(plant?1-.18*cos(state.phase-.5):1):0
+  const stride=engaged?pace*(plant?1-.14*cos(state.phase-.5):1-.045*cos(state.phase*2)):0
   const traction=(r.id===3||r.id===1?.86:r.id===6?1.07:1)*(.71+.0029*state.vitals.gear)
   const grip=arrest?6:tired?.73:plant?4.2*traction:(1.54-wind*.002+(careful?.22:0))*traction
   const slip=grade>grip&&(!state.clip||engaged)&&!on
@@ -102,22 +102,34 @@ const resting=()=>({tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:fals
   const foot=!miss&&y>h-.21&&y<h+1.67
   const support=foot
   let tx=dx*stride,tz=dz*stride
-  if(slip){
-   // Unbalanced gravity along the tangent once static grip breaks.
-   const drift=9.81*(grade-grip)/((1+grade*grade)*2)
-   tx-=gx*drift;tz-=gz*drift
-  }
   if(z<.1&&tz<0)tz=0
   state.balance=on?clamp(state.balance+dt*(.7*off+.00026*wind*wind*sin(clock*2.1)+.5*s-state.balance*(careful?4:1.75)),-1,1):0
   if(on)tx+=state.balance*.24
   if(arrest&&foot){tx=0;tz=0}
   const push=wind*wind*.00033*sin(clock*.84)*(engaged?(careful?.28:1):0)
-  // Ease into motion, brake quickly on release and limit acceleration on reversals.
-  const response=arrest?32:engaged?(plant?8.5:9.5):18
-  const limit=(approach?4.8:engaged?6.7:10.5)
-  const gain=min(response,limit/max(.001,hypot(tx-v.x,tz-v.z)))
-  let ax=support?(tx-v.x)*gain+push:push,az=support?(tz-v.z)*gain:0
-  let ay=support?9.81+clamp(114*(h+.91-y)+19*(gx*v.x+gz*v.z-v.y),-18,35):0
+  // Limit the horizontal force a planted boot can transmit. A pivot or
+  // downhill stop takes longer on ice. A planted tool adds a third contact.
+  const speedNow=hypot(v.x,v.z)
+  const descent=max(0,-(gx*v.x+gz*v.z)/max(.1,speedNow))
+  const braking=!engaged||tx*v.x+tz*v.z<0
+  const purchase=traction*(plant?1.18:careful?1.1:1)/(1+.32*descent)
+  const limit=arrest?24:approach?4.8:(braking?8.4:5.6)*purchase
+  const gain=min(arrest?32:braking?16:9,limit/max(.001,hypot(tx-v.x,tz-v.z)))
+  let ax=push,az=0
+  if(support){
+   ax+=(tx-v.x)*gain;az+=(tz-v.z)*gain
+   if(slip){
+    // Only steer across the fall line. Integrate the downslope component
+    // of gravity minus kinetic friction as acceleration, not target speed.
+    const along=(ax*gx+az*gz)/(grade*grade)
+    const slide=9.81*(grade-.89*grip)/(grade*(1+grade*grade))
+    ax-=gx*(along+slide);az-=gz*(along+slide)
+   }
+  }
+  const vertical=gx*v.x+gz*v.z
+  const compression=engaged?.021*clamp(rise,0,1)+.009*(1+cos(2*state.phase)):0
+  const ayTarget=121*(h+.91-compression-y)+22*(vertical-v.y)
+  let ay=support?9.81+clamp(ayTarget,-18,35):0
   // Model a short elastic tether between the harness and sliding ascender.
   state.tension=0
   if(state.clip){
@@ -140,8 +152,11 @@ const resting=()=>({tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:fals
   plugin.executeStep(dt,bodies)
   const travel=hypot(p.x-x,p.z-z),motion=travel/dt
   const grounded=foot&&!slip&&state.fall===0
-  const moving=grounded&&engaged&&motion>.065
-  const distance=moving?travel*hypot(1,rise):0
+  const moving=grounded&&(engaged||state.motion>.09)&&motion>.065
+  const actualRise=motion>.065?(gx*(p.x-x)+gz*(p.z-z))/travel:rise
+  state.accelX=clamp(((p.x-x)/dt-state.dx)/dt,-10,10)
+  state.accelZ=clamp(((p.z-z)/dt-state.dz)/dt,-10,10)
+  const distance=moving?travel*hypot(1,actualRise):0
   const stepLength=clamp(.725-.148*abs(rise)-(plant?.095:0)-(careful?.15:0)-(s||f<0?.09:0),.32,.73)
   // On ladders place a foot every other rung.
   const length=on?V.Distance(uz(on[0]),uz(on[1])):0
@@ -150,7 +165,7 @@ const resting=()=>({tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:fals
   const change=(miss&&state.clip&&keys.has("Space"))?-6:tired?6:engaged?-drain*(careful?.45:1):walk?0:(9-2.5*thin)*state.output*(.4+.006*state.vitals.water)
   state.energy=clamp(state.energy+dt*change,0,100)
   Object.assign(state,{arrest,motion,grounded,distance,plant:plant&&moving,exhausted:tired,careful,
-   strideLength,phase:state.phase+Math.PI*distance/strideLength,dx:(p.x-x)/dt,dz:(p.z-z)/dt,rise,
+   strideLength,phase:state.phase+Math.PI*distance/strideLength,dx:(p.x-x)/dt,dz:(p.z-z)/dt,rise:actualRise,
    hard,sliding:slip,taut:pullingBack||state.clip&&state.anchor-z>1.5,ladder:!!approach})
   if(!state.clip&&(miss||abs(off)>5.4||y<h-.25))state.fall+=dt
   else state.fall=0

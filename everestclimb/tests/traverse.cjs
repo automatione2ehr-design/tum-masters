@@ -25,6 +25,17 @@ async function run(){
   assert.equal(tick('KeyW Space',800),'finish',r.name)
   assert(s.vitals.water<100)
   assert(use(s.vitals,'KeyH').includes('Drank'))
+  if(id===0){
+   sim.reset(10,true)
+   tick('KeyW',1)
+   const before=s.dz
+   tick('KeyS',1/60)
+   assert(s.dz>0 && s.dz<before,'reverse must brake before changing direction')
+   tick('KeyS',.7);assert(s.dz<0)
+   tick('',1);assert(s.motion<.05)
+   sim.reset(10,true);tick('KeyW ShiftLeft',1)
+   assert(s.dz>0 && s.dz<before*.75)
+  }
   if(id===1){
    sim.reset(35,true);tick('KeyD',1)
    assert(s.taut)
@@ -33,6 +44,9 @@ async function run(){
    assert.equal(tick('KeyD',3),'fall')
   }
   if(id===3){
+   sim.reset(60,true);s.clip=false
+   tick("",.3);assert(s.sliding && s.dz<-.1,"steep ice should accelerate an unprotected slide")
+   tick("KeyF",.65);assert(!s.sliding && s.motion<.05,"axe should stop the slide")
    sim.reset(54,true);tick('KeyW KeyQ',1);assert.equal(s.hand,-1)
    tick('KeyW KeyC',1);assert.equal(s.hand,1)
    tick('KeyF',1);assert(s.arrest);assert(s.motion<.05)

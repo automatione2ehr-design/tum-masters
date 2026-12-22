@@ -62,6 +62,14 @@ def check(browser, url, stage, z):
                     throw Error('invalid pose for '+name)
             }
         }
+        const press=code=>window.dispatchEvent(new KeyboardEvent("keydown",{code}))
+        press("KeyV");press("KeyW");press("Space")
+        for(let i=0;i<4;i++)await next()
+        const helmet=scene.getTransformNodeByName("helmet")
+        if(!helmet.isEnabled() || !scene.getTransformNodeByName("oxygen pack").isEnabled())throw Error("missing gear")
+        if(scene.getTransformNodeByName("shoulder reach").parent)throw Error("hands still attached to camera")
+        press("KeyV");await next()
+        if(helmet.isEnabled() || scene.getTransformNodeByName("shoulder reach").parent!==scene.activeCamera)throw Error("view reset")
         const mode=scene.getMaterialByName('mountain1')._floats.cinematic
         const pixels=await engine.readPixels(0,0,engine.getRenderWidth(),engine.getRenderHeight())
         const top=pixels.slice(Math.floor(pixels.length*.85/4)*4)

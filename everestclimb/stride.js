@@ -13,15 +13,17 @@ export function stride(r,kit,fx,sim){
   Object.assign(motion,{transfer:0,flex:0,lean:0,twist:0,brace:0,right:0,left:0})
  }
  neutral()
- function animate(dt){
+ function animate(dt,yaw){
   const follow=(key,value,rate)=>motion[key]+=(value-motion[key])*(1-exp(-rate*dt))
   const swing=weight*sin(phase),lift=swing*sin(phase)
   const slope=clamp(s.rise*.62,0,1),effort=1-s.energy/100
   const brace=follow('brace',s.arrest||s.taut?1:0,12)
   const pull=axeBlend*cos(phase-1.2)
-  follow('transfer',swing*(s.ladder?.018:.038)+s.balance*.031,17)
+  const surge=s.accelX*sin(yaw)+s.accelZ*cos(yaw)
+  const lateral=s.accelX*cos(yaw)-s.accelZ*sin(yaw)
+  follow('transfer',.003*lateral+swing*(s.ladder?.018:.038)+s.balance*.031,17)
   follow('flex',.017*weight+.045*slope+.09*brace+.013*effort-.016*lift,13)
-  follow('lean',.044+.15*slope+.12*brace+.05*effort+.028*pull,10)
+  follow('lean',.013*surge+.044+.15*slope+.12*brace+.05*effort+.028*pull,10)
   follow('twist',-.082*swing+.048*pull,15)
   const stroke=cos(s.stroke*7)
   const right=follow('right',s.hand===1?stroke:s.hand?0:pull,23)
@@ -31,13 +33,13 @@ export function stride(r,kit,fx,sim){
    const arc=Math.max(0,drive)
    tool.position.set(side*(.333+spread-.095*drive-.044*brace)+.02*swing,
     -.272+.021*side*bob+.106*drive+.04*arc*arc-.05*brace,
-    .505+.036*side*swing+.106*drive+.045*brace)
+    .505+.082*side*swing+.106*drive+.045*brace)
    tool.rotation.set(.28+.76*drive+.31*brace+.052*side*bob,
     -.15*side+.065*swing,side*(.2+.1*drive)+.05*swing)
   }
   reach(kit.axe,1,right)
   reach(kit.second,-1,left)
-  kit.left.position.set(-.34-spread+.015*swing,-.322-.025*bob-.06*pull-.04*brace,.56-.077*pull-.035*swing)
+  kit.left.position.set(-.34-spread+.015*swing,-.322-.025*bob-.06*pull-.04*brace,.56-.077*pull-.082*swing)
   kit.left.rotation.set(.4-.34*pull-.06*bob,.17-.04*swing,-.25+.08*swing)
   return {swing,lift,pull}
  }
@@ -47,7 +49,7 @@ export function stride(r,kit,fx,sim){
  function reset(){
   neutral()
   phase=s.phase;weight=axeBlend=skid=0
-  for(const boot of kit.boots){boot.contact=null;boot.oriented=false}
+  for(const boot of kit.boots){boot.contact=null;boot.settling=false;boot.oriented=false}
  }
  function update(dt,yaw){
   const was=phase;phase=s.phase
@@ -76,21 +78,35 @@ export function stride(r,kit,fx,sim){
     }
     const y=sole(x,z)
     if(!boot.contact||strike){
-     boot.contact={x,y,z}
+     boot.contact={x,y,z};boot.settling=false
      if(strike){
       const type=span?'ladder':r.id===6?'rock':r.id===1||r.id===3?'ice':'snow'
       step(type,side,effort)
       if(type==='snow'||type==='ice')fx.print(x,z,yaw,false)
      }
     }else if(!walking){
-     const c=boot.contact,d=1-exp(-dt*14)
-     c.x+=(x-c.x)*d;c.y+=(y-c.y)*d;c.z+=(z-c.z)*d
+     // Finish lowering the raised boot from its last visible position.
+     // Leave the weighted foot planted unless the hips turn out of reach.
+     const c=boot.contact,q=boot.position
+     if(swing&&!boot.settling){
+      c.x=q.x;c.y=q.y;c.z=q.z;boot.settling=true
+     }
+     if(swing||hypot(c.x-x,c.z-z)>.27||!s.grounded){
+      const d=1-exp(-dt*12)
+      c.x+=(x-c.x)*d;c.z+=(z-c.z)*d
+      c.y+=(sole(c.x,c.z)-c.y)*(1-exp(-dt*21))
+     }
     }
     if(walking&&swing){
      const c=boot.contact,u=progress*progress*(3-2*progress)
+     boot.settling=false
      x=c.x+(x-c.x)*u;z=c.z+(z-c.z)*u
      const lift=(s.careful?.055:.10)+.035*abs(s.rise)
-     boot.position.set(x,Math.max(sole(x,z),c.y+(y-c.y)*u)+lift*sin(progress*PI),z)
+     const clearance=lift*sin(progress*PI)*weight
+     const targetY=Math.max(sole(x,z),c.y+(y-c.y)*u)+clearance
+     const ease=clamp(.16+weight)
+     boot.position.set(boot.position.x+(x-boot.position.x)*ease,
+      boot.position.y+(targetY-boot.position.y)*ease,boot.position.z+(z-boot.position.z)*ease)
     }
    }
    if(!walking||!swing){
@@ -106,7 +122,7 @@ export function stride(r,kit,fx,sim){
    const q=boot.position,dx=sin(boot.rotation.y)*.16,dz=cos(boot.rotation.y)*.16
    const angle=-atan((sole(q.x+dx,q.z+dz)-sole(q.x-dx,q.z-dz))/.32)
    const roll=swing?weight*sin(progress*PI):0
-   boot.rotation.x=angle+.22*roll*cos(progress*PI)
+   boot.rotation.x+=(angle+.22*roll*cos(progress*PI)-boot.rotation.x)*(1-exp(-dt*25))
    boot.rotation.z=side*.08*roll
   }
   skid-=dt
@@ -122,7 +138,7 @@ export function stride(r,kit,fx,sim){
     sim.scatter(new BABYLON.Vector3(x,r.ground(x,z),z))
    }
   }
-  return animate(dt)
+  return animate(dt,yaw)
  }
  return {reset,update,motion}
 }

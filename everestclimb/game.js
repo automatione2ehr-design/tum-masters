@@ -2,17 +2,19 @@ import {use,climate} from './expedition.js?v=5'
 import {expedition} from './team.js?v=12'
 let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=false
 import {route,legs,clamp} from './route.js?v=5'
-import {build} from './world.js?v=11'
-import {gear} from './gear.js?v=11'
-import {physics,havok} from './physics.js?v=5'
+import {build} from './world.js?v=13'
+import {gear} from './gear.js?v=13'
+import {physics,havok} from './physics.js?v=13'
 import {effects} from './effects.js?v=9'
 import {start,toggle,sound} from './audio.js?v=9'
-import {stride} from './stride.js?v=11'
+import {stride} from './stride.js?v=13'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const canvas=$('view'),keys=new Set(),select=$('select'),saveKey='everest-expedition-2'
 let depth,engine,scene,cam,r,sim,kit,fx,gfx,sun,sky
 let busy=true,active=false,paused=false,done=false,paint=true,drag=false,locked=false
 let clock=0,yaw=0,pitch=0,eyeY=0,feet,notice=0,wind=0,storm=0,carry=0,elapsed=0
+let third=false,heading=0
+const eye=V.Zero(),hiddenPose=new V(0,-5000,0)
 let saved
 try{saved=JSON.parse(localStorage.getItem(saveKey))}catch{}
 if(!Number.isInteger(saved?.id)||!legs[saved.id])saved={id:0,z:0,time:0}
@@ -61,7 +63,7 @@ async function renderer(){
 function face(z){
  yaw=Math.atan((r.line(z+4)-r.line(z))/4)
  pitch=-Math.atan2(r.height(z+5)-r.height(z),5)*.8+.08
- eyeY=sim.p.y+.72;carry=0;feet.reset()
+ heading=yaw;eye.copyFrom(sim.p);eyeY=eye.y=sim.p.y+.72;carry=0;feet.reset()
 }
 async function load(id,z=0){
  busy=true;active=false;keys.clear()
@@ -208,6 +210,8 @@ function lighting(){
  const power=lamp?1-day:0
  beam.intensity=power*4;sky.intensity=.14+(.81+.14*storm)*day
  gfx.update(cam.position,clock,storm,day,angle,cover,power,cam.getForwardRay().direction,quality)
+ for(const m of gfx.mats)m.setVector3('pelvis',active?sim.p:hiddenPose)
+  .setVector3('bootL',kit.boots[0].position).setVector3('bootR',kit.boots[1].position)
  sun.direction.copyFrom(gfx.sun).scaleInPlace(-1)
  kit.flutter(clock,wind)
 }
@@ -222,7 +226,7 @@ function pause(){
  $('hud').hidden=true;$('menu').hidden=false;$('reset').hidden=false
  select.hidden=false;select.value=done?(r.id+1)%8:r.id
  $('title').innerHTML=done?(r.id===7?'Summit<br>reached':'Stage<br>complete'):'Climb<br>paused'
- $('desc').textContent=done?(r.id===7?'8,849 m · You made it to the summit. Total climbing time '+Math.floor(elapsed/60)+' min '+Math.floor(elapsed%60)+' sec.':legs[r.id+1][7]):'Mouse or arrows to look · Q / C left and right axes · Space assisted climb · F arrest · E clip · R reset · H drink · B oxygen · K repair · L headlamp · T resupply at camp.'
+ $('desc').textContent=done?(r.id===7?'8,849 m · You made it to the summit. Total climbing time '+Math.floor(elapsed/60)+' min '+Math.floor(elapsed%60)+' sec.':legs[r.id+1][7]):'V change view · Mouse or arrows to look · Q / C left and right axes · Space assisted climb · F arrest · E clip · R reset · H drink · B oxygen · K repair · L headlamp · T resupply at camp.'
  $('strain').style.opacity=0
  if(!done)save()
  else if(r.id<7){
@@ -297,6 +301,7 @@ window.onkeydown=e=>{
  keys.add(e.code)
  if(e.code==='KeyP'||e.code==='Escape')pause()
  const s=sim.state
+ if(e.code==='KeyV'){third=!third;tell(third?'View · Third person':'View · First person')}
  if(e.code==='KeyL'){lamp=!lamp;tell(lamp?'Headlamp auto':'Headlamp off')}
  const message=use(s.vitals,e.code)
  if(message)tell(message)
@@ -327,11 +332,13 @@ function advance(dt){
   cam.rotation.set(pitch,yaw,0);pause();return
  }
  team.update(clock)
- const {swing,lift,pull}=feet.update(dt,yaw)
+ const turn=yaw-heading
+ heading+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*14))
+ const {swing,lift,pull}=feet.update(dt,heading)
  const breath=.004+.009*(1-s.energy/100)+r.id*.00055
  const shift=.017*swing+.009*s.balance+.006*pull
  eyeY+=(p.y+.715-eyeY)*(1-Math.exp(-dt*13))
- cam.position.set(p.x+Math.cos(yaw)*shift,eyeY+.032*lift+breath*Math.sin(clock*2.9),p.z-Math.sin(yaw)*shift)
+ eye.set(p.x+Math.cos(yaw)*shift,eyeY+.023*lift+breath*Math.sin(clock*2.9),p.z-Math.sin(yaw)*shift)
  cam.rotation.set(pitch,yaw,.007*swing+.006*storm*Math.sin(clock*4)+s.balance*.095+s.vitals.sickness*.0006*Math.sin(clock))
 }
 function hud(){
@@ -350,7 +357,7 @@ function hud(){
  $('time').textContent=String(Math.floor(hour)).padStart(2,'0')+' : '+String(Math.floor(hour%1*60)).padStart(2,'0')+(day<.5&&lamp?' · Lamp':'')
  $('frost').style.opacity=clamp(cover*.54+(100-v.warmth)*.008+v.damage*.005)
  $('strain').style.opacity=clamp((v.sickness-25)*.009)
- const hint=s.taut?'Tether loaded · Hold Space to recover or R to reset':s.sliding?'F · Arrest slide':s.arrest?'Bracing':v.warmth<12?'Frostbite · Reach camp':v.sickness>25?'Altitude sickness · Stop and rest':v.water<25&&v.drinks?'H · Drink':v.oxygen<20&&v.spare?'B · Change oxygen':v.gear<60&&v.repairs?'K · Repair':team.camp(p)?'T · Rest and resupply':s.exhausted?'Stop to catch your breath':s.hard&&!s.plant?'Hold SPACE + W · Plant ice axe':!s.clip?'E · Clip to rope':s.ladder?'Ladder · Steer A / D · Shift for balance':s.careful?'Careful footing':p.z<6?'WASD　Move　 /　 Shift　Careful steps　 /　 Space　Ice axe':''
+ const hint=s.taut?'Tether loaded · Hold Space to recover or R to reset':s.sliding?'F · Arrest slide':s.arrest?'Bracing':v.warmth<12?'Frostbite · Reach camp':v.sickness>25?'Altitude sickness · Stop and rest':v.water<25&&v.drinks?'H · Drink':v.oxygen<20&&v.spare?'B · Change oxygen':v.gear<60&&v.repairs?'K · Repair':team.camp(p)?'T · Rest and resupply':s.exhausted?'Stop to catch your breath':s.hard&&!s.plant?'Hold SPACE + W · Plant ice axe':!s.clip?'E · Clip to rope':s.ladder?'Ladder · Steer A / D · Shift for balance':s.careful?'Careful footing':p.z<6?'V　View　 /　 WASD　Move　 /　 Shift　Careful steps　 /　 Space　Ice axe':''
  if($('hint').textContent!==hint)$('hint').innerHTML=hint?'<span>'+hint+'</span>':''
 }
 let hudAt=-1
@@ -367,6 +374,27 @@ async function init(){
   try{renderFrame()}catch(error){recover(error)}
  })
 }
+// Keep the chase camera above the terrain, including when looking uphill.
+// The view never drives the harness or changes movement input.
+function view(){
+ cam.fov=third?1.02:1.2
+ if(!third){
+  cam.position.copyFrom(eye)
+  cam.rotation.x=pitch;cam.rotation.y=yaw
+  return
+ }
+ const p=sim.p,a=clamp(.23+pitch*.65,-.48,1.16)
+ const dx=Math.sin(yaw),dz=Math.cos(yaw),range=2.92*Math.cos(a)
+ const x=p.x+.41*dz,z=p.z-.41*dx,y=p.y-.06
+ let lift=2.92*Math.sin(a)
+ for(let i=1;i<=10;i++){
+  const t=i/10,u=x-dx*range*t,v=z-dz*range*t
+  const floor=r.gap(v)?r.height(v)+.14:r.ground(u,v)
+  lift=Math.max(lift,(floor+.32-y)/t)
+ }
+ cam.position.set(x-dx*range,y+lift,z-dz*range)
+ cam.rotation.set(Math.atan2(lift,range),yaw,0)
+}
 let firstFrame=true
 function renderFrame(){
  if(busy||(!active&&!paint)||failed)return
@@ -375,10 +403,10 @@ function renderFrame(){
   carry+=Math.min(.12,engine.getDeltaTime()/1000)
   while(active&&carry>=1/60){carry-=1/60;advance(1/60)}
   // Apply mouse input even on display frames between two physics ticks.
-  cam.rotation.x=pitch;cam.rotation.y=yaw
+  view()
   cam.getViewMatrix(true)
   kit.second.setEnabled(sim.state.hand===-1)
-  kit.pose(sim.p,sim.state,yaw,cover,Math.min(.05,engine.getDeltaTime()*.001),wind,clock,feet.motion)
+  kit.pose(sim.p,sim.state,third?heading:yaw,cover,Math.min(.05,engine.getDeltaTime()*.001),wind,clock,feet.motion,third,pitch)
   if(clock>=hudAt||clock<hudAt-.09){hud();hudAt=clock+.08}
  }
  for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(active&&(item===kit.second?sim.state.hand===-1:item!==kit.left||sim.state.hand!==-1))
