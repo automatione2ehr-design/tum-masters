@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Camera page: only files from this site may load or be contacted. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07090f">
+<title>Shadow Boxer • Webcam Boxing</title>
+<meta name="description" content="Punch at your webcam and your gloves punch in the ring. Jab, hook, slip and block your way past three fighters in your browser.">
+<link rel="canonical" href="https://www.arpitkarwasara.in/shadowboxer/">
+<meta property="og:title" content="Shadow Boxer • Webcam Boxing">
+<meta property="og:description" content="Punch at your webcam and your gloves punch in the ring. Jab, hook, slip and block your way past three fighters in your browser.">
+<meta property="og:url" content="https://www.arpitkarwasara.in/shadowboxer/">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="game.js"></script>
+</head>
+<body data-screen="menu">
+<canvas id="world" aria-label="Boxing ring seen through your eyes"></canvas>
+<div id="pain"></div>
+
+<section id="hud" aria-label="Fight status">
+  <div class="side you"><b>You</b><div class="bar"><i id="you-late"></i><i id="you-hp"></i></div><div class="bar thin"><i id="stamina"></i></div></div>
+  <div class="clock"><span id="round">Round 1</span><strong id="time">1:00</strong></div>
+  <div class="side foe"><b id="foe-name"></b><div class="bar"><i id="foe-late"></i><i id="foe-hp"></i></div><p id="opening"></p></div>
+</section>
+<div id="cue" aria-live="off"></div>
+<div id="call" aria-live="polite"></div>
+<div id="combo"></div>
+
+<section id="menu" class="screen">
+  <h1>Shadow<br>Boxer</h1>
+  <p>Stand in front of your webcam and throw real punches. Your gloves follow your fists.</p>
+  <button id="camera" class="main">Turn on camera</button>
+  <button id="keys">Play with keyboard</button>
+  <p id="status" role="status"></p>
+  <p class="note">Video is processed on this device and never uploaded. Clear some space around you before you swing.</p>
+</section>
+
+<section id="panel" class="screen" hidden>
+  <h2 id="title"></h2>
+  <p id="text"></p>
+  <ul id="steps"></ul>
+  <div id="hold" hidden><i></i><span>Hold your guard to continue</span></div>
+  <label id="sense" hidden>Punch sensitivity<input id="sensitivity" type="range" min="0.7" max="1.5" step="0.05"></label>
+  <button id="go" class="main"></button>
+  <button id="quit" hidden>Leave fight</button>
+</section>
+
+<figure id="mirror" hidden><canvas width="480" height="360" aria-label="Your camera with tracking"></canvas><figcaption></figcaption></figure>
+<nav><a href="/" aria-label="Back to games">Games</a><button id="mute" aria-pressed="false">Mute</button><button id="full">Fullscreen</button></nav>
+</body>
+</html>

@@ -31,3 +31,18 @@ or Mac. Add `?frames=6` for a quick check of all ten scenes.
 CC0 MakeHuman base mesh (needs numpy, scipy, trimesh and embreex, plus the
 `data/mpfb2` folder of the `anny` Python package). `body.js` poses it and
 `tests/body.cjs` checks planted boots, ice axe placements and limb reach.
+
+## [Shadow Boxer](https://www.arpitkarwasara.in/shadowboxer/)
+
+Webcam boxing. Serve the repository root and open /shadowboxer/. The camera
+needs https or localhost. Stand back until your head, shoulders and fists are
+in frame, then hold your guard to move through the menus without a mouse.
+
+Straights, hooks and uppercuts are read from your arms. Lean to slip, bend your
+knees to duck and keep both fists at your chin to block. Slip a punch and hit
+back for extra damage. Without a camera, use F / J, D / K and R / U to punch,
+the arrow keys to slip or duck and Space to block.
+
+Body tracking runs on the player's device in `pose-worker.js`. The page's
+content security policy only allows files from this site, so it has no
+analytics tag. Punch rules and their thresholds are in `punch.js`.
