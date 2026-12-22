@@ -1,8 +1,8 @@
-import {streamMaps,simplify,tileRelief} from './detail.js?v=20'
-import {constrained} from './profile.js?v=20'
-import {snowpack} from './snow.js?v=20'
-import {lighting} from './light.js?v=20'
-import {clamp} from './route.js?v=20'
+import {streamMaps,simplify,tileRelief} from './detail.js?v=21'
+import {constrained} from './profile.js?v=21'
+import {snowpack} from './snow.js?v=21'
+import {lighting} from './light.js?v=21'
+import {clamp} from './route.js?v=21'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder,{sin,cos,abs,min,max,floor}=Math
 const cache=new Map()
 function data(url){

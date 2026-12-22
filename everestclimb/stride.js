@@ -1,6 +1,6 @@
-import {capture} from './capture.js?v=20'
-import {clamp} from './route.js?v=20'
-import {step} from './audio.js?v=20'
+import {capture} from './capture.js?v=21'
+import {clamp} from './route.js?v=21'
+import {step} from './audio.js?v=21'
 const {sin,cos,atan,hypot,abs,PI,floor,exp,min,max}=Math
 // The support boot stays in world space. Only the swing boot moves to
 // the next contact. The exact same contact drives sound and the imprint.
@@ -78,11 +78,19 @@ export function stride(r,kit,fx,sim){
  // Swing: knee drives the boot up early, the toes clear, the heel reaches.
  function fly(f,goal,t,travel,height,along){
   const a=f.from,x=a.x+(goal.x-a.x)*travel,z=a.z+(goal.z-a.z)*travel
-  const base=max(sole(x,z),a.y+(goal.y-a.y)*travel)
-  const y=base+height*sin(PI*Math.pow(t,.78))
+  // Rise ahead of any ledge or rung on the way instead of popping over it.
+  let over=max(0,sole(x,z)-a.y-(goal.y-a.y)*travel)
+  for(let k=1;k<8;k++){
+   const w=k/8,near=smooth(1-abs(travel-w)/.6)
+   if(near>0)over=max(over,near*(sole(a.x+(goal.x-a.x)*w,a.z+(goal.z-a.z)*w)-a.y-(goal.y-a.y)*w))
+  }
+  const base=a.y+(goal.y-a.y)*travel+over
+  // Clear the slope square to its face, so the boot swings out and not up.
+  const lift=height*sin(PI*Math.pow(t,.78)),steep=front*s.rise/hypot(1,s.rise)
+  const y=base+lift*(1-.5*steep)
   const heading=a.yaw+Math.atan2(sin(goal.yaw-a.yaw),cos(goal.yaw-a.yaw))*smooth(t*1.2)
   f.roll=a.roll*(1-smooth(t/.55))+along*(1-front)*(.30*(1-.8*clamp(-1.6*s.rise))*sin(PI*min(1,t/.6))*(t<.6?1:0)-.13*smooth((t-.55)/.45))
-  f.now={x,y:y,z,yaw:heading}
+  f.now={x:x-sin(heading)*lift*steep,y,z:z-cos(heading)*lift*steep,yaw:heading}
   place(f,f.now,heading,front,f.roll,1)
   f.contact={x,y:sole(x,z),z,yaw:heading}
  }
@@ -133,7 +141,7 @@ export function stride(r,kit,fx,sim){
    }
    const lift=()=>{f.from={...f.contact,roll:f.roll||0};f.air=true}
    if(!f.contact)f.contact=stand()
-   const reach=.47+.13*front
+   const reach=motion.reach=.50+(.14*clamp(s.rise)-.30*clamp(-s.rise))*(1-front)-.17*front
    const s0=(u-STANCE)/(1-STANCE),stepping=f.air&&f.step<1
    // Too late in the swing to start one cleanly: stay planted this cycle.
    if(s0<=0)f.skip=false
@@ -145,10 +153,10 @@ export function stride(r,kit,fx,sim){
       else f.from={...f.now,roll:f.roll}
       f.start=s0;f.step=1;f.goal=null
      }
-     const t=clamp((s0-f.start)/max(.05,1-f.start)),travel=.35*t+.65*smooth(t)
-     // Commit to a rung halfway, never switch rungs in the air.
-     const goal=f.goal=s.ladder&&f.goal&&t>.35?f.goal:spot(((1-u)*2*s.strideLength+reach*s.strideLength)*flat)
-     fly(f,goal,t,travel,(s.careful?.055:.075)+(s.rise>0?.075:.02)*abs(s.rise)+.02*front+(s.ladder?.02:0),along)
+     const t=clamp((s0-f.start)/max(.05,1-f.start)),done=min(1,t/.94),travel=.3*done+.7*smooth(done)
+     // Commit to a foothold on the way down, never switch in the air.
+     const goal=f.goal=f.goal&&t>(s.ladder?.35:.6)?f.goal:spot(((1-u)*2*s.strideLength+reach*s.strideLength)*flat)
+     fly(f,goal,t,travel,(s.careful?.045:.06)+(s.rise>0?.06*min(1,s.rise):.02*-s.rise)+(s.ladder?.02:0),along)
      continue
     }
     if(f.air)land(f.goal||spot(reach*s.strideLength*flat),1)

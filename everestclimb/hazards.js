@@ -1,4 +1,4 @@
-import {clamp} from './route.js?v=20'
+import {clamp} from './route.js?v=21'
 const {abs,hypot,min,max}=Math
 // Pure event director. It reads the climber's fixed-step state and reports
 // what happened. Rendering, sound and messages live elsewhere.

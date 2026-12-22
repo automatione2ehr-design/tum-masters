@@ -20,7 +20,7 @@ def check(browser, url):
     page.locator('#retry').wait_for()
     assert page.locator('#track').is_visible()
     assert page.locator('#go').is_disabled()
-    page.route("**/climber.bin", lambda r: r.abort())
+    page.route("**/climber.bin*", lambda r: r.abort())
     for f in ("firn", "glacier", "gneiss"):
         page.route("**/"+f+".webp", lambda r: r.abort())
         page.route("**/"+f+".ktx2", lambda r: r.abort())

@@ -1,4 +1,4 @@
-import {clamp} from './route.js?v=20'
+import {clamp} from './route.js?v=21'
 const {sin,cos,PI,max,min}=Math
 // Drain scales consumption, rescues are evacuations before the climb ends.
 export const levels=[

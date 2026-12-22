@@ -3,7 +3,7 @@
 // counter-rotates, and each hand has a job: swing, lean on the axe, slide
 // along a ladder rope or hang from a planted pick. Nothing here feeds back
 // into the physics.
-import {clamp} from './route.js?v=20'
+import {clamp} from './route.js?v=21'
 const B=BABYLON,V=B.Vector3,Q=B.Quaternion,{sin,cos,atan,atan2,exp,hypot,sqrt,min,max,abs,PI,floor}=Math
 const X=V.Right(),Y=V.Up(),Z=V.Forward()
 const turn=(axis,a)=>Q.RotationAxis(axis,a)
@@ -39,7 +39,7 @@ export function body(rig,r){
  })
  const ease={}
  const follow=(key,value,rate,dt)=>ease[key]=key in ease?ease[key]+(value-ease[key])*(1-exp(-rate*dt)):value
- function reset(){for(const k in ease)delete ease[k];for(const a of sides){a.hold=a.from=a.goal=null;a.swing=1;a.struck=false;a.cane=a.kneeOut=a.elbowOut=null}}
+ function reset(){for(const k in ease)delete ease[k];for(const a of sides){a.hold=a.from=a.goal=null;a.swing=1;a.struck=false;a.cane=a.kneeOut=a.elbowOut=null;a.peel=a.kick=0}}
  // Two-link limb in the plane of a hint. Returns the joint and the end reached.
  // The bend direction carries over between frames, so an elbow swings round
  // instead of flipping when the hand passes in line with the hint.
@@ -56,6 +56,10 @@ export function body(rig,r){
   part[key]=spin(out,back)
   return {mid:a.add(d.scale(along)).add(out.scale(sqrt(max(0,l1*l1-along*along)))),end:a.add(d.scale(len)),plane:V.Cross(d,out)}
  }
+ // Hip to ankle with the knee bent by this many degrees.
+ const span=(a,deg)=>sqrt(a.thigh*a.thigh+a.shin*a.shin+2*a.thigh*a.shin*cos(deg*PI/180))
+ // Where each foot is in its own cycle: down from 0 to .6, swinging to 1.
+ const cycle=(ph,i)=>((ph/(2*PI)+(i?0:.5))%1+1)%1
  // Hand rotation for a grip axis (toward the thumb) and knuckle direction.
  const hand=(a,axis,fwd)=>frame(axis,fwd).multiply(a.qHand)
  let lastX,lastZ
@@ -79,21 +83,36 @@ export function body(rig,r){
   const vigor=clamp(s.motion/1.6,.35,1.1)
   // Weight drifts from leg to leg while standing.
   const drift=idle*(1-climb)*(1-tired)*sin(s.breath*.19+1)
-  const lean=.06+.05*walk*vigor+.34*uphill*(1-climb)-.10*down+.40*climb+.012*surge*(1-climb)+.05*effort+.62*tired+.34*brace+.18*stumble+.05*ladder
+  const lean=.06+.05*walk*vigor+.34*uphill*(1-climb)-.10*down+.20*climb+.012*surge*(1-climb)+.05*effort+.62*tired+.34*brace+.18*stumble+.05*ladder
   const shift=.026*w*go+.030*drift+.03*s.balance
   // Hips stay above the loaded foot and as high as that leg allows.
-  const root=p.add(right.scale(shift)).add(head.scale(-.015+.17*climb+.02*uphill*(1-climb)-.10*tired-.06*down))
-  let high=Infinity
+  const root=p.add(right.scale(shift)).add(head.scale(-.015+0*climb+.02*uphill*(1-climb)-.10*tired-.06*down))
+  // Walking hips travel in a smooth line with a small rise over each planted
+  // foot. The line is as high as the loaded leg allows at every point of the
+  // step, so the knee gives after the heel lands and straightens under load.
+  const g=clamp(grade,-.9,2.2),near=s.strideLength/hypot(1,g),ahead0=(motion.reach||.5)*near
+  const forth=(root.x-p.x)*head.x+(root.z-p.z)*head.z,bob=(.019+.13*down)*walk,least=6+6*uphill+12*climb+2*down
+  let line=Infinity
+  for(let k=0;k<8;k++){
+   const u=.05+k*(.31+.12*climb+min(.11,.35*uphill)*(1-climb))/7
+   const x=ahead0-2*near*u,d=x-.05-forth,L=span(sides[0],least)
+   line=min(line,g*x+sides[0].ankle.y+sqrt(max(.04,L*L-d*d))-bob*cos(4*PI*(u-.27)))
+  }
+  line+=p.y-.91+.022+.010*walk+bob*cos(2*ph-.27*4*PI)
+  let high=Infinity,cap=Infinity
   for(const [i,a] of sides.entries()){
    const boot=boots[i]
    a.boot=Q.RotationYawPitchRoll(boot.rotation.y,boot.rotation.x,boot.rotation.z)
    a.foot=boot.position.add(spin(a.ankle,a.boot))
    const hx=root.x+right.x*a.sign*.113,hz=root.z+right.z*a.sign*.113
-   const length=(a.thigh+a.shin)*(.988-.016*go-.022*down-.03*climb-.006*idle),gap=hypot(a.foot.x-hx,a.foot.z-hz)
+   const length=span(a,10+10*down+16*climb),gap=hypot(a.foot.x-hx,a.foot.z-hz)
    high=min(high,a.foot.y+sqrt(max(.09,length*length-gap*gap))+(boot.free||0)*.5)
+   const u=a.u=cycle(ph,i),L=span(a,3),loaded=smooth(u/.08)*smooth((.5-u)/.1)
+   cap=min(cap,a.foot.y+sqrt(max(.04,L*L-gap*gap))+(1-loaded)*.6)
   }
+  high+=(min(line,cap)-high)*go
   high-=.10*stumble+.20*brace+.05*tired
-  const ride=flow('ride',clamp(s.grounded||s.arrest?high-p.y:.03,-.42,.12),20)
+  const ride=flow('ride',clamp(s.grounded||s.arrest?high-p.y:.03,-.46,.14),26)
   root.y=p.y+ride+joint.pelvis.y-joint.Lthigh.y
   // Spine: the pelvis follows the legs and the shoulders oppose it.
   const hips=face.multiply(turn(Y,-.10*c*walk-.05*c*climb*go)).multiply(turn(Z,.055*w*go+.05*drift-.02*bank-.05*s.balance)).multiply(turn(X,lean*.34))
@@ -118,14 +137,33 @@ export function body(rig,r){
   for(const [i,a] of sides.entries())leg(i,a)
   function leg(i,a){
    const hip=root.add(spin(a.H.subtract(joint.pelvis),hips))
-   const out=.10+.10*climb+.05*(boots[i].free||0)+.10*brace
+   const out=.10+.03*climb+.05*(boots[i].free||0)+.10*brace
    const toes=new V(sin(boots[i].rotation.y),.12,cos(boots[i].rotation.y))
+   // The trailing heel peels up off the ball of the foot as the hip passes,
+   // which bends the knee into the swing. The rest of it fades in the air.
+   const pivot=new V(0,0,.085+.075*climb),late=a.u>.3&&a.u<.6
+   let peel=0
+   if(go>.2&&!s.ladder&&boots[i].free<1&&late){
+    const L=span(a,least+(32-10*climb)*smooth((a.u-.40)/.20))
+    const ball=boots[i].position.add(spin(pivot,a.boot)),arm=a.ankle.subtract(pivot)
+    const at=r=>ball.add(spin(arm,a.boot.multiply(turn(X,r))))
+    if(V.Distance(at(0),hip)>L){
+     let lo=0,hi=1.05
+     for(let n=0;n<9;n++){const m=(lo+hi)/2;if(V.Distance(at(m),hip)>L)lo=m;else hi=m}
+     peel=hi
+    }
+    a.peel=(a.peel||0)+(peel-(a.peel||0))*(1-exp(-dt*30));a.kick=a.peel
+   }else a.peel=boots[i].free===1?(a.kick||0)*(1-smooth((a.u-.6)/.26))*go:(a.peel||0)*exp(-dt*16)
+   if(a.peel>.002){
+    const ball=boots[i].position.add(spin(pivot,a.boot))
+    a.boot=a.boot.multiply(turn(X,a.peel));a.foot=ball.add(spin(a.ankle.subtract(pivot),a.boot))
+   }
    const {mid,end,plane}=solve(hip,a.foot,a.thigh,a.shin,head.add(toes).add(right.scale(a.sign*out*2)),a,'kneeOut',face,dt*20)
    a.knee=mid
    put(a.ids.thigh,a.H,hip,frame(mid.subtract(hip),plane).multiply(a.qThigh))
    put(a.ids.shin,a.K,mid,frame(end.subtract(mid),plane).multiply(a.qShin))
    put(a.ids.foot,a.A,end,a.boot)
-   put(a.ids.toe,a.T,end.add(spin(a.T.subtract(a.A),a.boot)),a.boot.multiply(turn(X,boots[i].toe||0)))
+   put(a.ids.toe,a.T,end.add(spin(a.T.subtract(a.A),a.boot)),a.boot.multiply(turn(X,max(-.55,(boots[i].toe||0)-a.peel*.8*(1-climb)))))
   }
   // Slope basis for tools: along the fall line and out of the snow.
   const rise=clamp(ahead,-1.9,1.9),slopeUp=new V(head.x,rise,head.z).normalize(),out=V.Cross(slopeUp,right).normalize()
@@ -138,7 +176,7 @@ export function body(rig,r){
    const q=pickPose(),tip=spin(new V(0,TIP[0],TIP[1]),q)
    let best,least=9
    for(let t=1.35;t>.15;t-=.05){
-    const x=p.x+head.x*t+right.x*a.sign*.23,z=p.z+head.z*t+right.z*a.sign*.23
+    const x=p.x+head.x*t+right.x*a.sign*.21,z=p.z+head.z*t+right.z*a.sign*.21
     const point=new V(x,surface(x,z)-.03,z)
     const grip=point.subtract(tip),span=V.Distance(grip,shoulder)
     if(span<least){least=span;best={point,grip,q}}
@@ -206,8 +244,8 @@ export function body(rig,r){
     const high=other.hold?V.Dot(S.subtract(other.hold.grip),slopeUp):0
     const cue=motion.hit===sign&&motion.hits!==a.seen&&s.hand
     if(!a.hold||V.Distance(a.hold.point,p)>1.9){a.hold=nextHold(a,S,far);a.swing=1}
-    else if(a.swing>=1&&!s.arrest&&(cue||other.swing>=1&&low>=high&&(low>.12||low<-.75))){
-     a.from=a.hold;a.goal=null;a.swing=0;a.pace=cue?.40:.46
+    else if(a.swing>=1&&!s.arrest&&(cue||other.swing>=1&&low>=high&&(low>-.08||low<-.75))){
+     a.from=a.hold;a.goal=null;a.swing=0;a.pace=cue?.38:.34
     }
     a.seen=motion.hits
     let now=a.hold,cock=0,reach=0
@@ -218,11 +256,11 @@ export function body(rig,r){
      if(!a.goal||t<.52)a.goal=nextHold(a,S.add(speed.scale(left)),far)
      // Free the pick, draw the fist up past the ear with the head of the axe
      // behind it, then throw from the elbow and snap the wrist at the end.
-     const ear=S.add(slopeUp.scale(.27)).add(out.scale(.10)).add(right.scale(sign*.16))
+     const ear=S.add(slopeUp.scale(.30)).add(out.scale(-.08)).add(right.scale(sign*.07))
      const arc=(a,b,c,k)=>a.scale((1-k)*(1-k)).add(b.scale(2*k*(1-k))).add(c.scale(k*k))
      const back=smooth(t/.52),throwing=clamp((t-.52)/.38)**1.7
      const from=a.from.grip,to=a.goal.grip
-     const grip=t<.52?arc(from,V.Lerp(from,ear,.35).add(out.scale(.16)),ear,back)
+     const grip=t<.52?arc(from,V.Lerp(from,ear,.35).add(out.scale(.02)),ear,back)
       :arc(ear,V.Lerp(ear,to,.55).add(out.scale(.07)).add(slopeUp.scale(.05)),to,throwing)
      cock=t<.52?1.12*back:1.12*(1-throwing**1.8)
      reach=t<.52?back:1-throwing
@@ -235,16 +273,16 @@ export function body(rig,r){
     const tool=now.q.multiply(turn(X,-cock))
     const q=hand(a,spin(Y,tool),spin(Z,tool).add(spin(Y,tool).scale(.15)))
     // The elbow hangs below a planted pick and leads the fist into a swing.
-    const hang=right.scale(sign*.75).subtract(Y).add(out.scale(.25))
-    const lead=right.scale(sign*.8).subtract(out.scale(.55)).subtract(Y.scale(.25))
-    use(climb,now.grip.subtract(spin(a.grip,q)),q,V.Lerp(hang,lead,reach))
+    // Down and in toward the slope, so the elbow never wings out.
+    const tuck=head.subtract(Y.scale(.8)).add(right.scale(sign*.10))
+    use(climb,now.grip.subtract(spin(a.grip,q)),q,tuck)
     a.tool=tool
    }else{a.hold=null;a.seen=motion.hits;flow('reach'+a.s,0,7)}
    if(cheer>.01&&i){
     const q=hand(a,Y.add(right.scale(.25)),head.add(Y.scale(.3)))
     use(cheer,S.add(new V(0,.47,0)).add(right.scale(.15)).add(head.scale(.06)),q,right.add(head.scale(.2)))
    }
-   const {mid,end,plane}=solve(S,wrist,a.upper,a.lower,hint,a,'elbowOut',face,dt*10)
+   const {mid,end,plane}=solve(S,wrist,a.upper,a.lower,hint,a,'elbowOut',face,dt*(10+8*climb))
    put(a.ids.arm,a.S,S,frame(mid.subtract(S),plane).multiply(a.qUpper))
    put(a.ids.fore,a.E,mid,frame(end.subtract(mid),plane).multiply(a.qLower))
    put(a.ids.hand,a.W,end,palm)

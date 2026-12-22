@@ -136,7 +136,7 @@ void main(){
  gl_FragColor=vec4(pow(clamp(radiance,0.,1.),vec3(1./2.2)),1.);
 }`
 export async function alpine(scene){
- const res=await fetch(new URL('./climber.bin',import.meta.url))
+ const res=await fetch(new URL('./climber.bin?v=21',import.meta.url))
  if(!res.ok)throw Error('Climber mesh '+res.status)
  const data=await res.arrayBuffer()
  if(scene.isDisposed)return

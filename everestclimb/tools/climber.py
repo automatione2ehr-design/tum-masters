@@ -187,13 +187,15 @@ nose=V[:13380][(np.abs(V[:13380,0])<.004)&(V[:13380,1]>1.63)&(V[:13380,1]<1.69)]
 lips=J['jaw']*0+[0,(nose[1]+J['jaw'][1])/2+.003,nose[2]-.02]
 col=np.tile(hexc('c98a68'),(len(v),1))
 col+=(hexc('c46a52')-hexc('c98a68'))*np.clip(blob(v,nose,[.022,.02,.03])*.9+blob(v,nose+[.045,-.005,-.035],[.03,.024,.04])*.75+blob(v,nose+[-.045,-.005,-.035],[.03,.024,.04])*.75,0,1)[:,None]
-beard=np.clip((1.627+.25*np.maximum(0,.13-v[:,2])-v[:,1])/.012+.4,0,1)*np.clip((v[:,1]-1.545)/.02,0,1)
-must=blob(v,nose+[0,-.019,-.012],[.034,.007,.03])*1.5
-lip=blob(v,lips,[.022,.0085,.02])
-bd=np.clip(np.maximum(beard,must)-1.35*lip,0,1)
-col+=(hexc('4b3527')-col)*(.82*bd)[:,None];col+=(hexc('a85a4c')-col)*np.clip(lip*1.3-.25,0,.75)[:,None]
-v=v+normals(v,f)*(.0035*bd)[:,None]
-add(v,f,w,col,0,np.c_[bd,bd])
+add(v,f,w,col,0,np.zeros((len(v),2)))
+# A knit mask from the bridge of the nose to the collar. Smoothing the mesh
+# under it leaves the shape of the nose and jaw but no mouth.
+brim=nose[1]+.012
+v,f,w=v.copy(),f[v[f][:,:,1].max(1)<brim+.012],w
+u=np.unique(f);re=np.full(len(v),-1);re[u]=np.arange(len(u));v,w,f=v[u],w[u],re[f]
+low=v[:,1]<brim-.004;v=smooth(v,f,5);v=smooth(v,f,14,pin=np.exp(-((v-nose)**2).sum(1)/.022**2)>.5)
+v=smooth(v+normals(v,f)*.0085,f,2)
+add(v,f,w,hexc('20272f'),8,np.c_[v[:,1],v[:,0]])
 v,f,w,u=take(hatf);n=normals(v,f);v=smooth(v+n*.007,f,3);add(v,f,w,hexc('2a323d'),8,np.c_[v[:,1],v[:,0]])
 
 # --- clothes ----------------------------------------------------------------
@@ -326,7 +328,7 @@ def strap(path,nrm,width,color,mat=6,thick=.006,weights=None,skin=None,lift=0):
     p,ff=grid(rows,False);ff=fix(p,ff,path.mean(0)-nrm.mean(0)*.3) if False else ff
     n=normals(p,ff);ff=ff if (n.reshape(rows.shape)[:,2]*nrm).sum()>0 else ff[:,::-1]
     w=skin(p) if skin else bones(len(p),**weights);add(p,ff,w,color,mat,np.c_[np.repeat(np.linspace(0,1,len(path)),6),np.ones(len(p))])
-allv=np.concatenate([torso[0],pants[0]]);allw=np.concatenate([parts[2][2],w if False else [q for q in parts if q[0] is pants[0]][0][2]])
+allv=np.concatenate([torso[0],pants[0]]);allw=np.concatenate([[q for q in parts if q[0] is torso[0]][0][2],[q for q in parts if q[0] is pants[0]][0][2]])
 tree=cKDTree(allv)
 def follow(p):
     d,i=tree.query(p,4);k=1/(d+1e-4);return (allw[i]*k[...,None]).sum(1)/k.sum(1)[:,None]
@@ -392,7 +394,9 @@ for sg in(-1,1):
         h=hit([o],[d[0],d[1],d[2]])[0];P.append(h);N.append(d)
     P=np.array(P);ok=~np.isnan(P[:,0]);P=P[ok];N=np.array(N)[ok]
     for _ in range(3):P[1:-1]=.5*P[1:-1]+.25*(P[:-2]+P[2:]);N[1:-1]=.5*N[1:-1]+.25*(N[:-2]+N[2:])
-    P=smoothpath(P);strap(P,N,.055,hexc('1b222b'),thick=.012,skin=follow,lift=.009)
+    P=smoothpath(P)
+    if sg>0:lane=(P.copy(),np.asarray(N)/np.linalg.norm(N,axis=1,keepdims=True))
+    strap(P,N,.055,hexc('1b222b'),thick=.012,skin=follow,lift=.009)
     e=P[-1];b=hit([[0,1.10,-.0]],[sg,0,-.25])[0];pp=np.array([e+(b-e)*t for t in np.linspace(0,1,8)]);pp=np.array([hit([[0,q[1],0]],[q[0],0,q[2]])[0] for q in pp]);strap(pp,pp*[1,0,1],.02,hexc('14181d'),skin=follow,lift=.008)
 a=np.linspace(-.115,.115,12);h=hit(np.c_[a,np.full(12,1.335),np.zeros(12)],[0,0,1]);strap(smoothpath(h),np.tile([0,0,1.],(12,1)),.02,hexc('14181d'),skin=follow,lift=.014)
 p,ff=box([0,1.335,h[5][2]+.022],(.036,.026,.012));add(p,ff,follow(p),hexc('d8452a'),7)
@@ -436,6 +440,32 @@ v,f=box([0,1.782,.168],(.05,.034,.026));add(v,f,bones(len(v),head=1),hexc('14181
 v,f=rod([0,1.782,.178],[0,1.781,.188],.012,12);add(v,f,bones(len(v),head=1),hexc('f5f1dc'),9)
 for sg in(-1,1):                          # chin strap
     v,f=tube([[sg*.093,1.668,.06],[sg*.079,1.615,.075],[sg*.052,1.568,.105],[sg*.012,1.553,.13]],.0042,6);add(v,f,bones(len(v),head=1),hexc('14181d'),6)
+
+# --- oxygen mask: a moulded cup, valve, straps and a hose to the cylinder ----
+cup=nose+[0,-.017,0];a=np.arange(28)*2*np.pi/28;rows=[];cs=[]
+rub,edge,trim=hexc('46525f'),hexc('1b2229'),hexc('d9791c')
+for z,k,c in((-.052,1.10,edge),(-.040,1.14,edge),(-.030,1.10,edge),(-.029,1.02,rub),(-.012,.98,rub),(.006,.86,rub),(.018,.66,rub),(.024,.44,rub),(.025,.02,rub)):
+    y=np.cos(a);x=np.sin(a)*(1-.26*np.maximum(0,y))
+    rows.append(np.c_[cup[0]+.041*k*x,cup[1]+.046*k*y-.12*(z+.05),cup[2]+z-.020*np.abs(x)**2-.010*np.maximum(0,y)]);cs.append(c)
+p,ff=grid(np.array(rows));add(p,fix(p,ff,cup-[0,0,.03]),bones(len(p),head=1),np.repeat(np.array(cs),28,0),3)
+o=cup+[0,-.012,.018]
+v,f=rod(o,o+[0,-.004,.020],.0165,18);add(v,f,bones(len(v),head=1),edge,7)
+v,f=rod(o+[0,-.0036,.018],o+[0,-.0046,.0235],.0125,18);add(v,f,bones(len(v),head=1),trim,7)
+for sg in(-1,1):
+    v,f=rod(cup+[sg*.030,-.010,-.004],cup+[sg*.046,-.012,.004],.0095,12);add(v,f,bones(len(v),head=1),edge,7)
+    for dy,back in((.012,1.655),(-.026,1.600)):
+        v,f=tube([cup+[sg*.036,dy,-.022],cup+[sg*.062,dy*.9,-.050],[sg*.083,(cup[1]+dy+back)/2,.085],[sg*.090,back,.03]],.0042,6);add(v,f,bones(len(v),head=1),edge,6)
+P,N=lane;P=P+N*.026                       # up the right shoulder strap
+P=P[::-1];front_=P[P[:,1]>1.34]
+start=cup+[.012,-.045,-.004];valve=np.array([.187,1.39,zc])
+chain=np.r_[[start,start+[.008,-.022,.010],start+[.022,-.075,.020],[.050,1.44,front_[0][2]+.045]],front_[::2],[valve+[0,.022,.035],valve]]
+for _ in range(2):                        # round the corners
+    q=chain[:-1]*.75+chain[1:]*.25;r=chain[:-1]*.25+chain[1:]*.75;chain=np.r_[chain[:1],np.stack([q,r],1).reshape(-1,3),chain[-1:]]
+s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(chain,axis=0),axis=1))];n=int(s[-1]/.0085);m=np.linspace(0,s[-1],n)
+path=np.stack([np.interp(m,s,chain[:,k]) for k in range(3)],1)
+v,f=tube(path,.0078+.0013*(np.arange(n)%2),8)
+k=np.clip((v[:,1]-1.40)/(start[1]-1.40),0,1)*(v[:,2]>.02);k=k*k*(3-2*k);b=np.clip((.0-v[:,2])/.08,0,1)*(1-k)
+add(v,f,bones(len(v),head=k,chest=(1-k)*(1-b),pack=b),hexc('2b343d'),3)
 
 # --- ice axe: origin at the grip, +y toward the head, pick toward +z ----------
 def axe(bone,color):

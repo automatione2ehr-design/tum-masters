@@ -1,5 +1,5 @@
-import {clamp} from './route.js?v=20'
-import {conditions,supplies} from './expedition.js?v=20'
+import {clamp} from './route.js?v=21'
+import {conditions,supplies} from './expedition.js?v=21'
 const B=BABYLON,V=B.Vector3,{abs,min,max,hypot,exp,cos,sin}=Math
 export const havok=HavokPhysics({locateFile:f=>new URL('../racecar/vendor/'+f,document.baseURI).href})
 export function physics(scene,r,terrain,hk){
@@ -49,7 +49,7 @@ export function physics(scene,r,terrain,hk){
   }
  }
  const p=pelvis.position
-const resting=()=>({breath:0,down:0,flow:0,swing:9,lastHand:0,calm:0,breathMark:-1,pressed:false,bite:0,loadRight:.5,stumble:0,accelX:0,accelZ:0,tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:false,motion:0,exhausted:false,plant:false,careful:false,grounded:true,dx:0,dz:0,rise:0,distance:0,phase:0,hard:false,ladder:false,sliding:false,taut:false,fall:0,edge:false,roam:false})
+const resting=()=>({breath:0,down:0,flow:0,swing:9,lastHand:0,calm:0,breathMark:-1,pressed:false,bite:0,loadRight:.5,stumble:0,accelX:0,accelZ:0,tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:false,motion:0,exhausted:false,plant:false,careful:false,grounded:true,dx:0,dz:0,rise:0,distance:0,strideLength:.7,phase:0,hard:false,ladder:false,sliding:false,taut:false,fall:0,edge:false,roam:false})
  const state={vitals:supplies(),output:1,drain:1,...resting(),clip:true,energy:100,anchor:0,checkpoint:0}
  function reset(z=0,fresh=false){
   if(fresh)state.vitals=supplies()
@@ -223,7 +223,7 @@ const resting=()=>({breath:0,down:0,flow:0,swing:9,lastHand:0,calm:0,breathMark:
   state.accelX=clamp(((p.x-x)/dt-state.dx)/dt,-10,10)
   state.accelZ=clamp(((p.z-z)/dt-state.dz)/dt,-10,10)
   const distance=moving?travel*hypot(1,actualRise):0
-  const stepLength=clamp(.745-.11*abs(rise)-(plant?.06:0)-(careful?.15:0)-(s||f<0?.09:0),.32,.75)
+  const stepLength=clamp(.745-.11*abs(rise)-(plant?.06+.07*clamp(rise-.6,0,1.6):0)-(careful?.15:0)-(s||f<0?.09:0),.32,.75)
   // On ladders place a foot every other rung.
   const length=on?V.Distance(uz(on[0]),uz(on[1])):0
   const strideLength=on?length/Math.ceil(length/.26)*(careful?1:2):stepLength

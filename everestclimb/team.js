@@ -1,4 +1,4 @@
-import {camp,cacheStage} from './expedition.js?v=20'
+import {camp,cacheStage} from './expedition.js?v=21'
 const B=BABYLON,M=B.MeshBuilder,{sin}=Math
 export function expedition(scene,r){
  const materials={}
