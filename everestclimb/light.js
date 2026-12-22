@@ -1,4 +1,4 @@
-import {constrained} from './profile.js?v=16'
+import {constrained} from './profile.js?v=17'
 const B=BABYLON,V=B.Vector3
 // Both shadow passes share a light basis. The local cascade follows the
 // climber in snapped increments. The coarse one covers the entire pitch.
@@ -140,7 +140,6 @@ varying vec2 surveyUV;
 uniform sampler2D satellite;
 uniform float survey;
 #endif
-uniform sampler2D sky;
 uniform sampler2D powder;
 uniform vec3 gaze;
 uniform float day;
@@ -233,14 +232,20 @@ vec3 film(vec3 c){
 // come from the geometric normal so the texture does not swim with the eye.
 void main(){
  float dist=length(p-eye);vec3 v=(p-eye)/dist;
- vec2 st=vec2(.5+atan(v.x,v.z)/6.283185,max(.504,.5+asin(v.y)/3.14159));
- vec3 skyTex=textureLod(sky,st,0.).rgb;
  float zenith=smoothstep(-.10,.48,v.y);
  vec3 atmosphere=mix(vec3(.56,.76,.98),vec3(.036,.119,.258),zenith);
- float vapor=smoothstep(.44,.85,skyTex.r);
- vec3 air=mix(atmosphere,skyTex*vec3(1.13,1.15,1.23),vapor*.36);
+ vec3 air=atmosphere;
  float facing=max(0.,dot(v,sun));
  air+=vec3(1.,.77,.51)*(.54*pow(facing,21.)+6.*pow(facing,1400.));
+ // High cirrus on a plane overhead. It drifts with the wind and is lit by
+ // the live sun, so no glow is baked into a fixed part of the sky.
+ if(mode>1.5&&mode<2.5&&v.y>.015){
+  vec2 cp=v.xz/(v.y+.17);
+  vec3 cq=vec3(cp.x*1.1+time*.006,cp.y*2.7,time*.004);
+  float f=.55*noise3(cq)+.29*noise3(cq*2.3+7.)+.16*noise3(cq*5.1);
+  float cirrus=smoothstep(.46,.83,f)*smoothstep(.015,.24,v.y);
+  air=mix(air,mix(vec3(.72,.82,.94),vec3(1.12,1.04,.95),.35+.65*facing),cirrus*.62);
+ }
  air=mix(air,vec3(.55,.68,.81),.93*storm);
  float dusk=1.-smoothstep(.05,.36,sun.y);
  air=mix(air,vec3(1.18,.44,.18),dusk*(1.-zenith)*.62*(1.-storm));
@@ -278,13 +283,15 @@ void main(){
  vec3 q=p*.112;
  vec3 surface=texture2D(glacier,q.zy).rgb*w.x+
   texture2D(glacier,q.xz).rgb*w.y+texture2D(glacier,q.xy).rgb*w.z;
- float cap=smoothstep(.47,.89,G.y+(surface.b-.5)*.32+cover*.15);
+ float cap=smoothstep(.30,.70,G.y+(surface.b-.5)*.32+cover*.15);
  vec3 capSnow=texture2D(snow,p.xz*.21).rgb;
  vec2 relief=mix(surface.rg,capSnow.rg,cap)-.5;
  vec3 N=normalize(G+.56*vec3(relief.x,relief.y,relief.y-relief.x));
  float direct=max(0.,dot(N,sun))*(1.-.85*occlusion(G))*(1.-storm*.9);
  float rim=pow(1.-clamp(dot(-v,N),0.,1.),4.);
- vec3 face=mix(vec3(.11,.29,.42),vec3(.57,.82,.92),surface.b);
+ float rime=smoothstep(.30,.74,texture2D(snowHR,p.xz*.09+p.y*vec2(.05,.13)).r+.35*(surface.b-.5)+.12*G.y);
+ vec3 face=mix(vec3(.27,.47,.60),vec3(.74,.89,.96),surface.b);
+ face=mix(face,vec3(.80,.87,.93)*(.74+.4*surface.b),.62*rime);
  face+=vec3(.025,.11,.15)*pow(facing,3.)+rim*air*.34;
  c=mix(face,vec3(.87,.93,1.)*(.76+.44*capSnow.b),cap);
  c*=mix(vec3(.32,.47,.63),vec3(.71,.78,.85),cap)+vec3(1.59,1.36,1.09)*direct;
@@ -419,6 +426,10 @@ void main(){
   // Snow settles faster downwind of rock and in existing hollows.
   float deposit=cover*clamp(.35+.53*contact+.34*G.x+.26*(1.-local.r),.0,1.);
   float cov=smoothstep(.445,.705,G.y+bank+.28*deposit);
+  // Snow lodges on the horizontal strata of the summit rock bands.
+  float broken=smoothstep(.36,.66,texture2D(rockHR,p.xz*.061+p.y*.043).r);
+  float strata=sin(p.y*3.1+field*15.+6.*drift+p.x*.6);
+  cov=max(cov,(1.-smoothstep(.1,.4,ice))*.74*broken*smoothstep(.30,.95,strata+.9*(stone.b-.5))*smoothstep(.20,.46,G.y));
   frost*=1.-.74*deposit*smoothstep(.55,.88,G.y);
   if(mode>2.5)frost=1.-.8*smoothstep(.49,.92,G.y+bank);
   vec2 grainN=(snowD.rg-.5)*.51+(grains.rg-.5)*.36*closeUp;
@@ -437,7 +448,7 @@ void main(){
   float snowTone=(.83+.29*snowD.b+.12*(drift-.5)+.095*(grains.b-.5)*closeUp)*trail;
   snowTone+=.17*scoured;
   vec3 albedo=mix(vec3(.099,.103,.119)+vec3(.31,.28,.255)*pow(stone.b,1.35),vec3(.92,.957,1.)*snowTone,cov);
-  vec3 iceColor=mix(vec3(.181,.415,.54),vec3(.68,.9,.96),smoothstep(.035,.86,slab.b*.78+.23*field));
+  vec3 iceColor=mix(vec3(.27,.475,.59),vec3(.75,.91,.965),smoothstep(.035,.86,slab.b*.78+.23*field));
   iceColor+=vec3(.17,.19,.21)*smoothstep(.42,.88,drift);
   albedo=mix(albedo,iceColor,frost);
   vec3 hr=mix(mix(stoneHR,snowH,cov),slabHR,frost);
@@ -495,6 +506,8 @@ void main(){
   // Diffuse overcast sky replaces lost direct light. Low sun warms only lit facets.
   vec3 bounce=vec3(.66,.746,.845)+vec3(.20,.19,.16)*storm;
   indirect=mix(indirect,bounce*ao*slopeShade,fill);
+  // Bounce from the surrounding snow keeps bare rock legible without sun.
+  indirect*=1.+(1.-cov)*(1.-frost)*(.55+.95*storm)*day;
   vec3 warmth=mix(vec3(1.63,1.31,1.03),vec3(1.54,1.42,1.28),fill);
   warmth*=mix(vec3(1.),vec3(1.19,.88,.66),dusk*day*(1.-storm));
   float wrap=max(0.,(dot(N,sun)+.36)/1.36);
@@ -542,13 +555,23 @@ void main(){
   float veil=smoothstep(.38,.97,storm)*smoothstep(3.,mix(52.,18.,storm),dist);
   c=mix(c,air,veil*clamp(.95*noise3(q)+.31*noise3(q*3.),0.,1.));
  }
+ // Fixed star field. Cells are wider than a pixel so points do not shimmer.
+ if(mode>1.5&&mode<2.5&&day<.7&&v.y>0.){
+  vec3 q=v*125.,cell=floor(q);
+  float h=fract(sin(dot(cell,vec3(12.99,78.23,37.72)))*43758.54);
+  float star=step(.972,h)*(1.-smoothstep(.05,.42,length(fract(q)-.5)));
+  float band=exp(-pow(dot(v,normalize(vec3(.62,.38,-.68)))*3.6,2.));
+  vec3 night=vec3(.85,.91,1.)*star*(5.+60.*fract(h*91.7)*fract(h*37.1));
+  night+=vec3(.62,.72,1.)*band*(.35+.9*noise3(v*9.));
+  c+=night*(1.-day)*(1.-storm)*smoothstep(0.,.16,v.y);
+ }
  // The moon traverses the opposite half of the sky after sunset.
  if(mode>1.5&&mode<2.5&&day<.55){
   vec3 moon=normalize(vec3(-sun.x,.37+.18*cos(time*.006),-.32));
   float disc=length(v-moon);
   c+=vec3(.76,.86,1.)*(1.-day)*(1.-storm)*(16.*(1.-smoothstep(.008,.0095,disc))+1.8*exp(-disc*16.));
  }
- c*=mix(vec3(.021,.041,.092),vec3(1.,.96,.91),day);
+ c*=mix(mode>1.5&&mode<2.5?vec3(.021,.041,.092):mix(vec3(.082,.115,.185),vec3(.045,.065,.105),storm),vec3(1.,.96,.91),day);
  float cone=smoothstep(.78,.982,dot(gaze,v))*lamp;
  c+=vec3(.96,.91,.79)*cone/(1.+.047*dist*dist);
  gl_FragColor=vec4(film(c),1.-gloss);

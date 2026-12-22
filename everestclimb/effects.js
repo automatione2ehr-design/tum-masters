@@ -5,7 +5,10 @@ export function effects(scene,cam,r,pack){
  const grad=ctx.createRadialGradient(16,16,1,16,16,16)
  grad.addColorStop(0,'white');grad.addColorStop(1,'transparent');ctx.fillStyle=grad;ctx.fillRect(0,0,32,32);tex.update()
  flakes.particleTexture=tex;flakes.emitter=cam.position;flakes.minEmitBox=new V(-15,1,-13);flakes.maxEmitBox=new V(4,8,14)
- flakes.minLifeTime=.65;flakes.maxLifeTime=2;flakes.minSize=.016;flakes.maxSize=.071;flakes.updateSpeed=.016
+ flakes.minLifeTime=.65;flakes.maxLifeTime=2;flakes.minSize=.014;flakes.maxSize=.045;
+ // Stretch along the velocity so wind strength reads at a glance.
+ flakes.billboardMode=B.ParticleSystem.BILLBOARDMODE_STRETCHED
+ flakes.updateSpeed=.016
  flakes.direction1=new V(4,-4,1);flakes.direction2=new V(11,-2,-2);flakes.start()
  // Keep breath in world space so the plume trails behind a turn.
  const fog=new B.ParticleSystem('condensation',90,scene)
@@ -38,6 +41,8 @@ export function effects(scene,cam,r,pack){
   drift.direction1.set(wind*.061,.28,-.31);drift.direction2.set(wind*.139,.78,.39)
   drift.color1.a=.11*(.31+.69*day);drift.color2.a=.08*(.31+.69*day)
   flakes.emitRate=55+storm*3480
+  const streak=1+Math.min(9,Math.max(0,wind-14)*.17)
+  flakes.minScaleX=flakes.maxScaleX=1;flakes.minScaleY=streak*.7;flakes.maxScaleY=streak
   flakes.direction1.x=wind*.148;flakes.direction2.x=wind*.25
  }}
 }

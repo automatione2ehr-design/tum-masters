@@ -1,8 +1,8 @@
-import {streamMaps,simplify,tileRelief} from './detail.js?v=16'
-import {constrained} from './profile.js?v=16'
-import {snowpack} from './snow.js?v=14'
-import {lighting} from './light.js?v=16'
-import {clamp} from './route.js?v=5'
+import {streamMaps,simplify,tileRelief} from './detail.js?v=17'
+import {constrained} from './profile.js?v=17'
+import {snowpack} from './snow.js?v=17'
+import {lighting} from './light.js?v=17'
+import {clamp} from './route.js?v=17'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder,{sin,cos,abs,min,max}=Math
 const cache=new Map()
 function data(url){
@@ -73,7 +73,7 @@ function ambient(scene,r){
 }
 function textures(scene,r){
  const result={ambientMap:ambient(scene,r)}
- for(const [id,file] of Object.entries({snow:'firn',rock:'gneiss',glacier:'glacier',snowHR:'firn-hr',rockHR:'gneiss-hr',iceHR:'glacier-hr',sky:'sky'})){
+ for(const [id,file] of Object.entries({snow:'firn',rock:'gneiss',glacier:'glacier',snowHR:'firn-hr',rockHR:'gneiss-hr',iceHR:'glacier-hr'})){
   const preview=['snow','rock','glacier'].includes(id)
   const t=new B.Texture(file+(preview?'-start':'')+'.webp',scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE)
   t.anisotropicFilteringLevel=constrained(scene.getEngine())?1:id.endsWith("HR")?4:8;result[id]=t
