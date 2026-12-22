@@ -12,9 +12,11 @@ export function snowpack(scene,r){
    for(let i=Math.max(0,Math.floor(cx)-7);i<=Math.min(w-1,Math.ceil(cx)+7);i++){
     const dx=(i+.5-cx)/32,dz=(y+.5-cy)/16
     const u=(dx*cs-dz*sn)/(axe?.047:.086),v=(dz*cs+dx*sn)/(axe?.09:.18)
-    const rim=axe?u*u+v*v:u**4+v**4
+    const width=v<-.13?.84:1
+    const rim=axe?u*u+v*v:(u/width)**4+v**4
     if(rim>1.25)continue
-    const d=axe?255:180+36*Math.cos(v*16)+19*Math.abs(u)
+    const tooth=Math.abs(u)>.57&&Math.cos(16*v)>.06
+    const d=axe?255:tooth?244:174+32*Math.cos(v*16+Math.abs(u)*2)-38*Math.exp(-((v+.29)**2)*72)
     const k=y*w+i
     depth[k]=Math.max(depth[k],d*Math.min(1,(1.25-rim)*2))
     dirty=true

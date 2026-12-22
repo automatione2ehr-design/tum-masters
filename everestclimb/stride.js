@@ -1,5 +1,6 @@
+import {capture} from './capture.js?v=14'
 import {clamp} from './route.js?v=5'
-import {step} from './audio.js?v=9'
+import {step} from './audio.js?v=14'
 const {sin,cos,atan,hypot,abs,PI,floor,exp}=Math
 // The support boot stays in world space. Only the swing boot moves to
 // the next contact. The exact same contact drives sound and the imprint.
@@ -13,18 +14,19 @@ export function stride(r,kit,fx,sim){
   Object.assign(motion,{transfer:0,flex:0,lean:0,twist:0,brace:0,right:0,left:0})
  }
  neutral()
- function animate(dt,yaw){
+ function animate(dt,yaw,sample){
   const follow=(key,value,rate)=>motion[key]+=(value-motion[key])*(1-exp(-rate*dt))
+  const [lateralHip,heave,pelvis,shoulders,leftArm,rightArm]=sample
   const swing=weight*sin(phase),lift=swing*sin(phase)
   const slope=clamp(s.rise*.62,0,1),effort=1-s.energy/100
   const brace=follow('brace',s.arrest||s.taut?1:0,12)
   const pull=axeBlend*cos(phase-1.2)
   const surge=s.accelX*sin(yaw)+s.accelZ*cos(yaw)
   const lateral=s.accelX*cos(yaw)-s.accelZ*sin(yaw)
-  follow('transfer',.003*lateral+swing*(s.ladder?.018:.038)+s.balance*.031,17)
-  follow('flex',.017*weight+.045*slope+.09*brace+.013*effort-.016*lift,13)
-  follow('lean',.013*surge+.044+.15*slope+.12*brace+.05*effort+.028*pull,10)
-  follow('twist',-.082*swing+.048*pull,15)
+  follow('transfer',.003*lateral+.022*(s.loadRight-.5)+weight*lateralHip*(s.ladder?.016:.032)+s.balance*.031,17)
+  follow('flex',.067*s.stumble+.017*weight+.045*slope+.09*brace+.013*effort-.018*heave*weight,13)
+  follow('lean',.075*s.stumble+.009*sin(s.breath)+.013*surge+.044+.15*slope+.12*brace+.035*s.bite+.05*effort+.028*pull,10)
+  follow('twist',weight*(.036*pelvis+.075*shoulders)+.048*pull,15)
   const stroke=cos(s.stroke*7)
   const right=follow('right',s.hand===1?stroke:s.hand?0:pull,23)
   const left=follow('left',s.hand===-1?stroke:0,23)
@@ -33,13 +35,13 @@ export function stride(r,kit,fx,sim){
    const arc=Math.max(0,drive)
    tool.position.set(side*(.333+spread-.095*drive-.044*brace)+.02*swing,
     -.272+.021*side*bob+.106*drive+.04*arc*arc-.05*brace,
-    .505+.082*side*swing+.106*drive+.045*brace)
+    .505+.096*weight*(side>0?rightArm:leftArm)+.106*drive+.045*brace)
    tool.rotation.set(.28+.76*drive+.31*brace+.052*side*bob,
     -.15*side+.065*swing,side*(.2+.1*drive)+.05*swing)
   }
   reach(kit.axe,1,right)
   reach(kit.second,-1,left)
-  kit.left.position.set(-.34-spread+.015*swing,-.322-.025*bob-.06*pull-.04*brace,.56-.077*pull-.082*swing)
+  kit.left.position.set(-.34-spread+.015*swing,-.322-.025*bob-.06*pull-.04*brace,.56-.077*pull+.09*weight*leftArm)
   kit.left.rotation.set(.4-.34*pull-.06*bob,.17-.04*swing,-.25+.08*swing)
   return {swing,lift,pull}
  }
@@ -53,6 +55,7 @@ export function stride(r,kit,fx,sim){
  }
  function update(dt,yaw){
   const was=phase;phase=s.phase
+  const sample=capture(phase,s.rise)
   const walking=s.distance>0
   weight+=((walking?1:0)-weight)*(1-exp(-dt*12))
   axeBlend+=((s.plant?1:0)-axeBlend)*(1-exp(-dt*11))
@@ -101,7 +104,8 @@ export function stride(r,kit,fx,sim){
      const c=boot.contact,u=progress*progress*(3-2*progress)
      boot.settling=false
      x=c.x+(x-c.x)*u;z=c.z+(z-c.z)*u
-     const lift=(s.careful?.055:.10)+.035*abs(s.rise)
+     const knee=sample[6+index]
+     const lift=(s.careful?.05:.082)+.054*abs(s.rise)+.024*knee
      const clearance=lift*sin(progress*PI)*weight
      const targetY=Math.max(sole(x,z),c.y+(y-c.y)*u)+clearance
      const ease=clamp(.16+weight)
@@ -138,7 +142,7 @@ export function stride(r,kit,fx,sim){
     sim.scatter(new BABYLON.Vector3(x,r.ground(x,z),z))
    }
   }
-  return animate(dt,yaw)
+  return animate(dt,yaw,sample)
  }
  return {reset,update,motion}
 }

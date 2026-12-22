@@ -1,6 +1,6 @@
 import {constrained} from './profile.js?v=9'
-import {snowpack} from './snow.js?v=9'
-import {lighting} from './light.js?v=13'
+import {snowpack} from './snow.js?v=14'
+import {lighting} from './light.js?v=14'
 import {clamp} from './route.js?v=5'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder,{sin,cos,abs,min,max}=Math
 const cache=new Map()
@@ -94,7 +94,7 @@ export async function build(scene,r){
    if(!scene.isDisposed)ridge.setTexture('satellite',sat).setFloat('survey',1)
   },()=>console.warn('Using elevation-only ridge shading'))
  })
- const [dem,rock,wall,small]=await Promise.all([relief(),data('stone.bin'),data('cliff.bin'),data('shale.bin')])
+ const [dem,rock,wall,small,slab,outcrop]=await Promise.all([relief(),data('stone.bin'),data('cliff.bin'),data('shale.bin'),data('rock_09.bin').catch(()=>data('stone.bin')),data('rock_face_02.bin').catch(()=>data('cliff.bin'))])
  const [snow,far,sky,ice,blue]=gfx.mats
  const dome=M.CreateSphere('sky',{diameter:62000,segments:28},scene)
  dome.metadata={layer:3};dome.material=sky;dome.infiniteDistance=true
@@ -152,23 +152,25 @@ export async function build(scene,r){
  function flank(d,z){
   const t=clamp((abs(d)-8)/39)
   const fold=sin(.14*z+.21*d+.8*sin(z*.081))+sin(z*.39-d*.14)*.37
-  return t*t*(id===1?9:id===2?2.5:5)*(1.2-abs(fold))
+  const ribs=abs(sin(.115*z+d*.28+sin(.27*z)))*.36+abs(sin(.71*d-.31*z))*.17
+  return clamp((abs(d)-3)/7)*ribs*(id===1||id===3?1.7:.62)+t*t*(id===1?9:id===2?2.5:5)*(1.2-abs(fold))
  }
  for(let k=-20;k<=end;k+=20){
-  const strip=grid(scene,'pitch',112,80,(i,j)=>{
-   const z=k+j*.25,q=(i-56)/56,d=q*7+q**9*392
+  // Tighten the grid around the rope to resolve individual crampon dents.
+  const strip=grid(scene,'pitch',160,160,(i,j)=>{
+   const z=k+j*.125,q=(i-80)/80,d=q*3.9+q**3*3.1+q**9*392
    const x=line(z)+d
    const lip=max(0,-z-6,z-end-6)
    const y=ground(x,z)+flank(d,z)-lip**2*1.64-max(0,abs(d)-145)*1.67
    return [x,y,z]
-  },snow,(i,j)=>!!gap(k+(j-.5)*.25))
+  },snow,(i,j)=>!!gap(k+(j-.5)*.125))
   // Keep the full contact mesh in Havok and simplify distant pitches for rendering.
   const low=grid(scene,'distant pitch',56,20,(i,j)=>{
    const z=k+j,q=(i-28)/28,d=q*7+q**9*392,x=line(z)+d
    return [x,ground(x,z)+flank(d,z)-max(0,-z-6,z-end-6)**2*1.64-max(0,abs(d)-145)*1.67,z]
   },snow,(i,j)=>!!gap(k+j-.5))
   strip.metadata=low.metadata={layer:-1}
-  strip.addLODLevel(85,low)
+  strip.addLODLevel(60,low)
   casters.push(strip)
   if(k<end)floor.push(strip)
  }
@@ -192,7 +194,7 @@ export async function build(scene,r){
    }
  }
  const stone=scan(rock),cliff=scan(wall)
- const chip=scan(small)
+ const chip=scan(small),block=scan(slab),crag=scan(outcrop)
  const batches=new Map()
  function place(template,x,y,z,sx,sy,sz,yaw,mat,tilt=0){
   const rotation=B.Quaternion.RotationYawPitchRoll(yaw,tilt,rand()*.22-.11)
@@ -207,7 +209,7 @@ export async function build(scene,r){
   if(id===7&&z>end-24)continue
   const x=line(z)+d,s=.27+rand()**3*(id===2?1.05:3.8)
   contact(x,z,s*.87,s*.72,.9)
-  place(stone,x,ground(x,z)+flank(d,z)-s*.08,z,s*1.35,s*.85,s,rand()*6,id===1||id===3?ice:snow)
+  place(i%3?stone:block,x,ground(x,z)+flank(d,z)-s*.08,z,s*1.35,s*.85,s,rand()*6,id===1||id===3?ice:snow)
  }
  // Broken talus clusters along the edge of the route.
  for(let i=0;i<50;i++){
@@ -225,7 +227,7 @@ export async function build(scene,r){
   const x=line(z)+side*((id===1?10:22)+rand()*44)
   if(id===7&&z>end-46)continue
   const h=(id===1?5:3)+rand()*(id===1?4:8)
-  place(cliff,x,ground(x,z)+flank(x-line(z),z)+h*(id<4?.06:-.3),z,14+rand()*28,h,9,1.24+rand()*.65,id===1||id===3?ice:snow)
+  place(i%3?cliff:crag,x,ground(x,z)+flank(x-line(z),z)+h*(id<4?.06:-.3),z,14+rand()*28,h,9,1.24+rand()*.65,id===1||id===3?ice:snow)
  }
  // Broken fins of ice flank the crossings. Keep the ladder approaches free.
  if(id===1)for(let j=0;j<62;j++){

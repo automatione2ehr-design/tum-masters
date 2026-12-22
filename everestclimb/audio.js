@@ -40,7 +40,9 @@ export function step(type,side=0,weight=1){
   level.gain.exponentialRampToValueAtTime(.0001,t+.12+.21*depth)
   crust.stop(t+.4)
  }
- source.start(t,(5*i+take)*.6,.598)
+ // The field recording has a single five-take bank. Ice layers it with
+ // metal and must never seek to the second bank of the longer effects file.
+ source.start(t,((field?0:5*i)+take)*.6,.598)
 }
 export function start(){
  if(ctx)return ctx.resume()
@@ -62,12 +64,14 @@ export function start(){
 export function sound(speed,yaw,state,active,id,clock,cover){
  if(!ctx)return
  const t=ctx.currentTime
- wind.gain.setTargetAtTime(active?.046+speed*.0022:0,t,.3)
+ wind.gain.setTargetAtTime(active?.043+speed*.0022+state.stumble*.032:0,t,.3)
  space.positionX.setTargetAtTime(Math.cos(yaw),t,.08)
  space.positionZ.setTargetAtTime(-Math.sin(yaw),t,.08)
  depth=Math.min(1,.17+cover+.11*Math.sin(clock*.25))
  const strain=1-state.energy/100
- const cycle=.5+.5*Math.sin(clock*2.9)
+ const wall=id===1||id===3||id===6
+ echo.delayTime.setTargetAtTime(wall?.138:.31,t,.6)
+ const cycle=.5+.5*Math.sin(state.breath)
  breath.gain.setTargetAtTime(active?(.019+.13*strain+id*.004)*cycle**2:0,t,.06)
  const oxygen=state.vitals.oxygen>0&&id>=4
  mask.gain.setTargetAtTime(active&&oxygen?(.027+.043*strain)*(1-cycle)**3:0,t,.047)

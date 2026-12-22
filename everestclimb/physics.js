@@ -1,5 +1,5 @@
 import {clamp} from './route.js'
-import {conditions,supplies} from './expedition.js?v=5'
+import {conditions,supplies} from './expedition.js?v=14'
 const B=BABYLON,V=B.Vector3,{abs,min,max,hypot,exp,cos,sin}=Math
 export const havok=HavokPhysics({locateFile:f=>new URL('../racecar/vendor/'+f,document.baseURI).href})
 export function physics(scene,r,terrain,hk){
@@ -49,7 +49,7 @@ export function physics(scene,r,terrain,hk){
   }
  }
  const p=pelvis.position
-const resting=()=>({accelX:0,accelZ:0,tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:false,motion:0,exhausted:false,plant:false,careful:false,grounded:true,dx:0,dz:0,rise:0,distance:0,phase:0,hard:false,ladder:false,sliding:false,taut:false,fall:0})
+const resting=()=>({breath:0,bite:0,loadRight:.5,stumble:0,accelX:0,accelZ:0,tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:false,motion:0,exhausted:false,plant:false,careful:false,grounded:true,dx:0,dz:0,rise:0,distance:0,phase:0,hard:false,ladder:false,sliding:false,taut:false,fall:0})
  const state={vitals:supplies(),output:1,...resting(),clip:true,energy:100,anchor:0,checkpoint:0}
  function reset(z=0,fresh=false){
   if(fresh)state.vitals=supplies()
@@ -95,9 +95,27 @@ const resting=()=>({accelX:0,accelZ:0,tension:0,balance:0,arrest:false,hand:0,st
   const pace=speed*direction*power*downhill*(careful?.56:1)/hypot(1,rise)
   // Transfer weight after each axe placement instead of pulsing on a wall clock.
   const stride=engaged?pace*(plant?1-.14*cos(state.phase-.5):1-.045*cos(state.phase*2)):0
-  const traction=(r.id===3||r.id===1?.86:r.id===6?1.07:1)*(.71+.0029*state.vitals.gear)
-  const grip=arrest?6:tired?.73:plant?4.2*traction:(1.54-wind*.002+(careful?.22:0))*traction
+  // Transfer the load between crampons over the stride. Sample the grade
+  // under each sole separately, with less purchase when edging across ice.
+  const ice=r.id===3||r.id===1
+  const sway=engaged?.46*sin(state.phase):0
+  const crossSlope=gx*cos(yaw)-gz*sin(yaw)
+  state.loadRight=clamp(.5+sway-.08*crossSlope+.14*state.balance)
+  const gripAt=side=>{
+   if(approach)return 1
+   const sx=x+side*.115*cos(yaw),sz=z-side*.115*sin(yaw)
+   const pitch=(surface(sx+.10*sin(yaw),sz+.10*cos(yaw))-surface(sx-.10*sin(yaw),sz-.10*cos(yaw)))*5
+   const edge=clamp(abs(crossSlope)*.38+abs(pitch)*.12)
+   return (ice?.90:r.id===6?1.07:1.02)*(1-edge*(ice?.17:.09))
+  }
+  const traction=(gripAt(-1)*(1-state.loadRight)+gripAt(1)*state.loadRight)*(.71+.0029*state.vitals.gear)
+  // Pick engagement builds with penetration. Release is slower under load.
+  const seat=plant?(arrest?1:clamp(.78+.22*cos(hand?state.stroke*7:state.phase),.56,1)):0
+  state.bite+=(seat-state.bite)*(1-exp(-dt*(arrest?46:plant?19:12)))
+  const grip=arrest?6:tired?.73:plant?(2.95+1.7*state.bite)*traction:(1.54-wind*.002+(careful?.22:0))*traction
+  state.breath+=dt*(1.74+thin*.85+(1-state.energy/100)*1.32+(engaged?.67:0))
   const slip=grade>grip&&(!state.clip||engaged)&&!on
+  state.stumble+=((slip?1:state.taut?.68:0)-state.stumble)*(1-exp(-dt*9))
   const pullingBack=state.clip&&(miss||abs(off)>1.56||y<h-.17)
   const foot=!miss&&y>h-.21&&y<h+1.67
   const support=foot
@@ -112,7 +130,7 @@ const resting=()=>({accelX:0,accelZ:0,tension:0,balance:0,arrest:false,hand:0,st
   const speedNow=hypot(v.x,v.z)
   const descent=max(0,-(gx*v.x+gz*v.z)/max(.1,speedNow))
   const braking=!engaged||tx*v.x+tz*v.z<0
-  const purchase=traction*(plant?1.18:careful?1.1:1)/(1+.32*descent)
+  const purchase=traction*(plant?1+.23*state.bite:careful?1.1:1)/(1+.32*descent)
   const limit=arrest?24:approach?4.8:(braking?8.4:5.6)*purchase
   const gain=min(arrest?32:braking?16:9,limit/max(.001,hypot(tx-v.x,tz-v.z)))
   let ax=push,az=0
@@ -139,7 +157,7 @@ const resting=()=>({accelX:0,accelZ:0,tension:0,balance:0,arrest:false,hand:0,st
    const d=rope.subtract(p),len=d.length(),rest=approach?.88:1.45
    if(len>rest){
     const dir=d.scale(1/len)
-    const force=clamp(172*(len-rest)-17*V.Dot(v,dir),0,75)
+    const force=clamp((135+60*min(1,len-rest))*(len-rest)-17*V.Dot(v,dir),0,75)
     state.tension=force*mass/1000
     ax+=dir.x*force;ay+=dir.y*force;az+=dir.z*force
    }

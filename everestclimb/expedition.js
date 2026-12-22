@@ -34,11 +34,13 @@ export function use(v,code){
   v.spare--;v.oxygen=100;return 'Cylinder changed'
  }
 }
-export function climate(time,id){
+export function climate(time,id,z=0){
  const hour=(7+time/36)%24,angle=(hour-6)*PI/12
  const day=clamp(.5+sin(angle)*3)
  const t=time+12*id
- const storm=clamp(.09+.48*sin(t*.037-1.4)+.28*sin(t*.083)+(id===4?.25:0))
- const wind=13+storm*54+5*sin(t*.73)+3*cos(t*1.8)+id*1.6
+ // A moving gust front passes different portions of each ridge.
+ const front=max(0,sin(z*.046-time*.088+id*.94))**4
+ const storm=clamp(.05+.22*front+.48*sin(t*.037-1.4)+.28*sin(t*.083)+(id===4?.25:0))
+ const wind=11+front*8+storm*54+5*sin(t*.73)+3*cos(t*1.8)+id*1.6
  return {day,hour,storm,wind,angle}
 }

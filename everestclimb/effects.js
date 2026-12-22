@@ -27,10 +27,11 @@ export function effects(scene,cam,r,pack){
  drift.colorDead=new B.Color4(.8,.85,.95,0);drift.blendMode=B.ParticleSystem.BLENDMODE_STANDARD
  drift.addSizeGradient(0,.1);drift.addSizeGradient(1,.73)
  drift.minLifeTime=.38;drift.maxLifeTime=1.35;drift.updateSpeed=.0167;drift.start()
- return {print:pack.stamp,update(storm,wind,t,day,active){
-  fog.emitRate=active?Math.max(0,Math.sin(t*2.9))**4*(26+r.id*3):0
-  const v=cam.getForwardRay().direction
+ return {print:pack.stamp,update(storm,wind,t,day,active,s,p,yaw,third){
+  fog.emitRate=active?Math.max(0,Math.sin(s.breath))**4*(26+r.id*3):0
+  const v=third?new V(Math.sin(yaw),0,Math.cos(yaw)):cam.getForwardRay().direction
   fog.emitter.copyFrom(cam.position).addInPlace(v.scale(.23));fog.emitter.y-=.128
+  if(third){fog.emitter.copyFrom(p).addInPlace(v.scale(.29));fog.emitter.y+=.639}
   fog.direction1.set(v.x*.44+wind*.004,v.y*.4+.05,v.z*.44)
   fog.direction2.set(v.x*.65+wind*.008,v.y*.64+.19,v.z*.65)
   drift.emitRate=active?Math.max(0,wind-14)*3.4:0

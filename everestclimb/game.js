@@ -1,19 +1,19 @@
-import {use,climate} from './expedition.js?v=5'
+import {use,climate} from './expedition.js?v=14'
 import {expedition} from './team.js?v=12'
 let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=false
 import {route,legs,clamp} from './route.js?v=5'
-import {build} from './world.js?v=13'
-import {gear} from './gear.js?v=13'
-import {physics,havok} from './physics.js?v=13'
-import {effects} from './effects.js?v=9'
-import {start,toggle,sound} from './audio.js?v=9'
-import {stride} from './stride.js?v=13'
+import {build} from './world.js?v=14'
+import {gear} from './gear.js?v=14'
+import {physics,havok} from './physics.js?v=14'
+import {effects} from './effects.js?v=14'
+import {start,toggle,sound} from './audio.js?v=14'
+import {stride} from './stride.js?v=14'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const canvas=$('view'),keys=new Set(),select=$('select'),saveKey='everest-expedition-2'
-let depth,engine,scene,cam,r,sim,kit,fx,gfx,sun,sky
+let frameCost=16,lightBudget=1,temporal,depth,engine,scene,cam,r,sim,kit,fx,gfx,sun,sky
 let busy=true,active=false,paused=false,done=false,paint=true,drag=false,locked=false
 let clock=0,yaw=0,pitch=0,eyeY=0,feet,notice=0,wind=0,storm=0,carry=0,elapsed=0
-let third=false,heading=0
+let third=false,heading=0,orbit=0,clean=false
 const eye=V.Zero(),hiddenPose=new V(0,-5000,0)
 let saved
 try{saved=JSON.parse(localStorage.getItem(saveKey))}catch{}
@@ -98,11 +98,12 @@ async function load(id,z=0){
  for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(false)
  team.update(0)
  weather();lighting()
+ await kit.ready
  await scene.whenReadyAsync()
  // The engine submits the first frame inside its render loop.
  busy=false;paint=true;$('load').hidden=true
 }
-// Spatial resolve only. The centre is always from the current frame, including
+// The spatial resolve stays active during motion. The centre is always from the current frame, including
 // during mouse turns, camera bob, tool swings and checkpoint teleports.
 B.Effect.ShadersStore.everestResolveFragmentShader=`
 precision highp float;
@@ -111,6 +112,7 @@ uniform sampler2D textureSampler;
 uniform vec2 pixel;
 uniform float strength;
 uniform float screenLight;
+uniform float budget;
 uniform vec2 frustum;
 uniform highp sampler2D depthMap;
 vec3 cameraPoint(vec2 uv){
@@ -128,6 +130,7 @@ vec3 bounceLight(vec3 color,float ice){
  vec2 stepUV=vec2(.045,.023)/frustum/clamp(p.z,.88,14.);
  float occ=0.;vec3 bleed=vec3(0.);
  for(int i=0;i<8;i++){
+  if(budget<.75&&i>=5)break;
   vec2 uv=vUV+stepUV*(1.+float(i)*.82);
   vec3 d=cameraPoint(uv)-p;
   float range=length(d);
@@ -141,6 +144,7 @@ vec3 bounceLight(vec3 color,float ice){
  if(ice>.09){
   vec3 ray=reflect(normalize(p),N);
   for(int i=1;i<=10;i++){
+   if(budget<.75&&i>6)break;
    vec3 q=p+N*.055+ray*(float(i*i)*.042);
    if(q.z<.1)break;
    vec2 uv=.5+q.xy/(frustum*q.z);
@@ -177,6 +181,20 @@ void main(){
  if(screenLight>.5)color=bounceLight(color,1.-source.a);
  gl_FragColor=vec4(color,1.);
 }`
+// Accumulate subpixel samples while stationary. Reject history on camera
+// movement and avoid carrying samples between loads or view changes.
+function temporalMode(){
+ if(!quality){
+  if(temporal)temporal.isEnabled=false
+  return
+ }
+ if(!engine.getCaps().texelFetch||!B.TAARenderingPipeline)return
+ if(!temporal){
+  temporal=new B.TAARenderingPipeline('Summit AA',scene,[cam])
+  temporal.samples=8;temporal.disableOnCameraMove=true
+ }
+ temporal.isEnabled=true
+}
 function configureDepth(){
  const caps=engine.getCaps()
  if(quality&&(caps.textureFloatRender||caps.textureHalfFloatRender)){
@@ -185,14 +203,15 @@ function configureDepth(){
  }else if(depth){scene.disableDepthRenderer(cam);depth=null}
 }
 function installResolve(){
- depth=null;configureDepth()
+ frameCost=16;lightBudget=1;temporal=null;depth=null;configureDepth()
  // One full-resolution pass for both modes. Switching quality never destroys
  // or rebuilds a camera pipeline, and the scene owns its lifetime.
  // WebGPU validates every declared binding, including disabled shader paths.
  // Always bind a real texture on startup and after disabling cinematic mode.
  const neutralDepth=B.RawTexture.CreateRGBATexture(new Uint8Array([255,255,255,255]),1,1,scene,false,false,B.Texture.NEAREST_SAMPLINGMODE)
- const resolve=new B.PostProcess('Screen detail','everestResolve',['pixel','strength','frustum','screenLight'],['depthMap'],1,cam,B.Texture.BILINEAR_SAMPLINGMODE,engine)
+ const resolve=new B.PostProcess('Screen detail','everestResolve',['pixel','strength','frustum','screenLight','budget'],['depthMap'],1,cam,B.Texture.BILINEAR_SAMPLINGMODE,engine)
  resolve.onApply=effect=>{
+  effect.setFloat('budget',lightBudget)
   effect.setFloat('screenLight',depth?1:0)
   effect.setTexture('depthMap',depth||neutralDepth)
   const y=2*Math.tan(cam.fov*.5)
@@ -200,11 +219,12 @@ function installResolve(){
   effect.setFloat2('pixel',1/resolve.width,1/resolve.height)
   effect.setFloat('strength',quality ? .32 : .11)
  }
+ temporalMode()
 }
 $('quality').onchange=()=>{
  if(!scene||busy)return
  quality=$('quality').checked
- configureDepth();resize()
+ configureDepth();resize();temporalMode()
 }
 function lighting(){
  const power=lamp?1-day:0
@@ -216,9 +236,9 @@ function lighting(){
  kit.flutter(clock,wind)
 }
 function weather(){
- ;({storm,wind,day,angle,hour}=climate(clock,r.id))
+ ;({storm,wind,day,angle,hour}=climate(clock,r.id,sim.p.z))
  sun.intensity=day*(1.08-.83*storm)
- fx.update(storm,wind,clock,day,active)
+
 }
 function pause(){
  if(!active)return
@@ -226,7 +246,7 @@ function pause(){
  $('hud').hidden=true;$('menu').hidden=false;$('reset').hidden=false
  select.hidden=false;select.value=done?(r.id+1)%8:r.id
  $('title').innerHTML=done?(r.id===7?'Summit<br>reached':'Stage<br>complete'):'Climb<br>paused'
- $('desc').textContent=done?(r.id===7?'8,849 m · You made it to the summit. Total climbing time '+Math.floor(elapsed/60)+' min '+Math.floor(elapsed%60)+' sec.':legs[r.id+1][7]):'V change view · Mouse or arrows to look · Q / C left and right axes · Space assisted climb · F arrest · E clip · R reset · H drink · B oxygen · K repair · L headlamp · T resupply at camp.'
+ $('desc').textContent=done?(r.id===7?'8,849 m · You made it to the summit. Total climbing time '+Math.floor(elapsed/60)+' min '+Math.floor(elapsed%60)+' sec.':legs[r.id+1][7]):'V view · Alt + mouse orbit · J hide HUD · Mouse or arrows to look · Q / C left and right axes · Space assisted climb · F arrest · E clip · R reset · H drink · B oxygen · K repair · L headlamp · T resupply at camp.'
  $('strain').style.opacity=0
  if(!done)save()
  else if(r.id<7){
@@ -260,7 +280,7 @@ async function play(restart){
   save()
  }
  done=paused=false;active=true;hudAt=-1
- $('menu').hidden=true;$('hud').hidden=false
+ $('menu').hidden=true;$('hud').hidden=clean
  canvas.focus()
  requestLook()
 }
@@ -289,7 +309,8 @@ canvas.onmousedown=e=>{
 window.onmouseup=()=>drag=false
 document.onmousemove=e=>{
  if(!active||(!locked&&!drag&&e.target!==canvas))return
- yaw+=e.movementX*.002
+ if(third&&e.altKey)orbit+=e.movementX*.003
+ else yaw+=e.movementX*.002
  pitch=clamp(pitch+e.movementY*.002,-1.46,1.54)
 }
 window.onblur=()=>pause()
@@ -301,7 +322,8 @@ window.onkeydown=e=>{
  keys.add(e.code)
  if(e.code==='KeyP'||e.code==='Escape')pause()
  const s=sim.state
- if(e.code==='KeyV'){third=!third;tell(third?'View · Third person':'View · First person')}
+ if(e.code==='KeyJ'){clean=!clean;$('hud').hidden=clean}
+ if(e.code==='KeyV'){orbit=0;third=!third;tell(third?'View · Third person':'View · First person')}
  if(e.code==='KeyL'){lamp=!lamp;tell(lamp?'Headlamp auto':'Headlamp off')}
  const message=use(s.vitals,e.code)
  if(message)tell(message)
@@ -338,7 +360,7 @@ function advance(dt){
  const breath=.004+.009*(1-s.energy/100)+r.id*.00055
  const shift=.017*swing+.009*s.balance+.006*pull
  eyeY+=(p.y+.715-eyeY)*(1-Math.exp(-dt*13))
- eye.set(p.x+Math.cos(yaw)*shift,eyeY+.023*lift+breath*Math.sin(clock*2.9),p.z-Math.sin(yaw)*shift)
+ eye.set(p.x+Math.cos(yaw)*shift,eyeY+.023*lift+breath*Math.sin(s.breath),p.z-Math.sin(yaw)*shift)
  cam.rotation.set(pitch,yaw,.007*swing+.006*storm*Math.sin(clock*4)+s.balance*.095+s.vitals.sickness*.0006*Math.sin(clock))
 }
 function hud(){
@@ -384,8 +406,9 @@ function view(){
   return
  }
  const p=sim.p,a=clamp(.23+pitch*.65,-.48,1.16)
- const dx=Math.sin(yaw),dz=Math.cos(yaw),range=2.92*Math.cos(a)
- const x=p.x+.41*dz,z=p.z-.41*dx,y=p.y-.06
+ const orbitAngle=yaw+orbit
+ const dx=Math.sin(orbitAngle),dz=Math.cos(orbitAngle),range=2.92*Math.cos(a)
+ const x=p.x+.41*dz,z=p.z-.41*dx,y=p.y-.06+.55*(eyeY-p.y-.715)
  let lift=2.92*Math.sin(a)
  for(let i=1;i<=10;i++){
   const t=i/10,u=x-dx*range*t,v=z-dz*range*t
@@ -393,23 +416,30 @@ function view(){
   lift=Math.max(lift,(floor+.32-y)/t)
  }
  cam.position.set(x-dx*range,y+lift,z-dz*range)
- cam.rotation.set(Math.atan2(lift,range),yaw,0)
+ cam.rotation.set(Math.atan2(lift,range),orbitAngle,0)
 }
 let firstFrame=true
 function renderFrame(){
  if(busy||(!active&&!paint)||failed)return
  paint=false
  if(active){
-  carry+=Math.min(.12,engine.getDeltaTime()/1000)
+  // Hysteresis prevents oscillation between budgets on 60 Hz displays.
+  // Reduce secondary rays first, keeping the native pixel grid and physics.
+  const ms=engine.getDeltaTime()
+  if(ms>0&&ms<250)frameCost+=(ms-frameCost)*.035
+  lightBudget=frameCost>21?.6:frameCost<17.5?1:lightBudget
+  carry+=Math.min(.12,ms/1000)
   while(active&&carry>=1/60){carry-=1/60;advance(1/60)}
   // Apply mouse input even on display frames between two physics ticks.
   view()
+  if(temporal?.isEnabled)temporal.factor=sim.state.motion>.04||sim.state.hand?1:.48
   cam.getViewMatrix(true)
   kit.second.setEnabled(sim.state.hand===-1)
   kit.pose(sim.p,sim.state,third?heading:yaw,cover,Math.min(.05,engine.getDeltaTime()*.001),wind,clock,feet.motion,third,pitch)
   if(clock>=hudAt||clock<hudAt-.09){hud();hudAt=clock+.08}
  }
  for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(active&&(item===kit.second?sim.state.hand===-1:item!==kit.left||sim.state.hand!==-1))
+ fx.update(storm,wind,clock,day,active,sim.state,sim.p,heading,third)
  lighting();sound(wind,yaw,sim.state,active,r.id,clock,cover);scene.render()
  if(firstFrame){
   firstFrame=false

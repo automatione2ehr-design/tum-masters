@@ -52,3 +52,23 @@ and Sentinel COGs. Reuses ../flightsimulator/summits.webp at 20 m per
 pixel to estimate snow and exposed rock on distant Mapzen terrain.
 https://registry.opendata.aws/sentinel-2-l2a-cogs/
 The foreground and traversable route are artist-designed, not surveyed.
+
+Climber and movement update
+Mountaineer Character from Mint, CC0
+https://mint.gg/free-3d-models/mountaineer-character
+Remapped, adjusted, weighted and rigged for the game. expedition.bin
+contains vertex data and four joint weights per vertex. The 2K material
+maps are repacked as shell*.webp. The 4K fabric normal layer is adapted
+from Poly Haven fabric_pattern_07, CC0.
+https://polyhaven.com/a/fabric_pattern_07
+Additional decimated CC0 scans (not surveyed Himalayan formations)
+https://polyhaven.com/a/rock_09
+https://polyhaven.com/a/rock_face_02
+
+Motion data obtained from mocap.cs.cmu.edu. The database was created
+with funding from NSF EIA-0196217. CMU Graphics Lab clips 02_01, 74_16,
+83_27 and 113_19 via the una-dinosauria/cmu-mocap BVH collection.
+https://mocap.cs.cmu.edu/
+https://github.com/una-dinosauria/cmu-mocap
+Derived gait curves only. Tool handling, balance recovery, climbing and
+foot contacts are procedural. No original motion files are distributed.

@@ -1,3 +1,4 @@
+import {alpine} from './alpine.js?v=14'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder
 export function gear(scene,cam,r,casters,contact){
  const {line,ground,height,gap,spans,id,end}=r
@@ -415,6 +416,7 @@ export function gear(scene,cam,r,casters,contact){
    const pivot=a.add(d.scale(along)).add(hint.scale(Math.sqrt(Math.max(.0009,l1*l1-along*along))))
    joint.position.copyFrom(pivot);joint.rotation.y=yaw
    upper(a,pivot);lower(pivot,b)
+   return pivot
   }
  }
  const legs=[limb(false),limb(false)],arms=[limb(true),limb(true)]
@@ -488,20 +490,70 @@ export function gear(scene,cam,r,casters,contact){
  let tether=M.CreateTube('dynamic lanyard',{path,radius:.012,tessellation:7,updatable:true},scene)
  tether.material=mat('ff9524');tether.parent=body
  const snowCaps=[axe,second,left].map(tool=>ball(new V(0,.012,-.014),.101,.024,.088,'e6edf4',tool))
+ const shellParts=[...body.getChildMeshes(),...boots.flatMap(b=>b.getChildMeshes()),...reach.getChildMeshes()].filter(m=>m!==tether&&m!==clip)
+ // Webbing sits over the imported pack. The lashings and oxygen bottles
+ // share the damped load pivot while crampon teeth follow the boot soles.
+ const hardware=new B.TransformNode('pack hardware',scene);hardware.parent=pack
+ for(const s of [-1,1]){
+  const x=s*.171
+  rod(new V(x,.185,-.244),new V(x,.494,-.244),.048,metal,hardware)
+  for(const h of [.185,.494])ball(new V(x,h,-.244),.096,.097,.096,metal,hardware)
+  rod(new V(x,.524,-.244),new V(x,.562,-.244),.016,black,hardware)
+  rod(new V(x-.026,.555,-.244),new V(x+.026,.555,-.244),.012,gold,hardware)
+  trim(hardware,s*.076,.35,-.332,.028,.43,.018,black)
+  for(const y of [.241,.463]){
+   rod(new V(x,y-.019,-.244),new V(x,y+.019,-.244),.052,black,hardware)
+   trim(hardware,s*.109,y,-.325,.139,.026,.025,black)
+   trim(hardware,s*.079,y,-.346,.041,.034,.012,tape)
+   trim(hardware,s*.079,y,-.353,.025,.016,.004,black)
+  }
+  for(let i=0;i<4;i++)rod(new V(s*.071,.249+i*.051,-.347),new V(-s*.071,.30+i*.051,-.347),.0035,'f18116',hardware)
+  trim(hardware,s*.082,.538,-.341,.035,.013,.008,tape)
+ }
+ trim(hardware,0,.512,-.338,.092,.05,.01,'ba491c')
+ for(let k=0;k<3;k++)trim(hardware,(k-1)*.019,.512,-.346,.009,.022,.006,tape).rotation.z=-.53
+ batch(hardware)
+ const spikes=boots.map(boot=>{
+  const node=new B.TransformNode('steel points',scene);node.parent=boot
+  for(const s of [-1,1]){
+   rod(new V(s*.064,.039,-.11),new V(s*.064,.039,.171),.012,metal,node)
+   for(let k=0;k<5;k++)rod(new V(s*.064,.039,-.107+.067*k),new V(s*.078,-.012,-.107+.074*k),.009,metal,node)
+   rod(new V(s*.064,.039,.17),new V(s*.069,.017,.229),.011,metal,node)
+  }
+  batch(node);return node
+ })
+ for(const part of [hardware,...spikes])part.setEnabled(false)
+ // The imported pick is on the right. Keep the manual left pick
+ // separate so it is only visible during a Q stroke.
+ const pick=new B.TransformNode('left ice pick',scene);pick.parent=second
+ rod(new V(0,-.3,0),new V(0,.24,0),.017,gold,pick)
+ rod(new V(0,-.25,0),new V(0,-.1,0),.021,black,pick)
+ rod(new V(-.165,.19,.028),new V(-.07,.24,0),.014,metal,pick)
+ rod(new V(-.07,.24,0),new V(.085,.24,0),.018,metal,pick)
+ batch(pick);pick.setEnabled(false)
+ let rig,wearing=false
+ const ready=alpine(scene,waist).then(result=>rig=result).catch(e=>console.warn('Using local expedition suit',e))
  let drift=0,velocity=0,sag=.2
  function pose(p,s,yaw,amount,dt,wind,time,motion,third,pitch){
   const forward=new V(sin(yaw),0,cos(yaw)),right=new V(cos(yaw),0,-sin(yaw))
   // Head pitch can exceed the arms' range. Keep wrists in front of
   // the chest when looking at the crampons or straight into the sky.
   const {transfer,flex,lean,twist}=motion
+  const dressed=!!(third&&rig)
+  if(wearing!==dressed){
+   wearing=dressed
+   for(const part of shellParts)part.isVisible=!dressed
+   rig.mesh.setEnabled(dressed);pick.setEnabled(dressed)
+   for(const part of [hardware,...spikes])part.setEnabled(dressed)
+  }
   head.setEnabled(third);pack.setEnabled(third)
   reach.parent=third?null:cam
   if(third){
    sway+=(transfer-sway)*(1-Math.exp(-dt*7))
-   pack.rotation.set(.018*sin(time*2.9),-.42*twist,sway*.9)
+   pack.rotation.set(.018*sin(s.breath),-.42*twist,sway*.9)
    head.rotation.set(.32*Math.tanh(pitch)-lean*.45,-twist,.55*transfer)
    reach.position.copyFrom(p).addInPlace(right.scale(transfer))
-   reach.position.y+=.65-flex+.006*sin(time*2.9)
+   reach.position.y+=.65-flex+.006*sin(s.breath)
    reach.rotation.set(.45*Math.tanh(pitch),yaw+.55*twist,0)
   }else{
    reach.position.setAll(0)
@@ -512,17 +564,20 @@ export function gear(scene,cam,r,casters,contact){
   waist.position.y-=flex
   waist.rotation.set(lean*.65,yaw+twist,-transfer*.84)
   const matrix=waist.computeWorldMatrix(true)
+  if(dressed)rig.start(head,pack,amount)
   const harness=V.TransformCoordinates(new V(0,.016,.171),matrix)
   clip.position.copyFrom(harness)
   for(let i=0;i<2;i++){
    const side=i?1:-1,tool=i?axe:second.isEnabled()?second:left
-   const ankle=V.TransformCoordinates(new V(0,.177,-.052),boots[i].computeWorldMatrix(true))
+   const ankle=V.TransformCoordinates(new V(0,dressed?.142:.177,dressed?-.037:-.052),boots[i].computeWorldMatrix(true))
    const hip=V.TransformCoordinates(new V(side*.102,-.019,0),matrix)
-   legs[i](hip,ankle,forward.add(right.scale(side*.19)),yaw)
-   const shoulder=V.TransformCoordinates(new V(side*.199,.448,0),matrix)
+   const knee=legs[i](hip,ankle,forward.add(right.scale(side*.19)),yaw)
+   const shoulder=V.TransformCoordinates(new V(side*.199,dressed?.494:.448,0),matrix)
    tool.computeWorldMatrix(true)
    const wrist=V.TransformCoordinates(new V(side*.08,-.127,-.106),tool.getWorldMatrix())
-   arms[i](shoulder,wrist,right.scale(side).add(new V(0,-1,0)),yaw)
+   if(dressed&&tool===left){wrist.y-=.23;wrist.subtractInPlace(forward.scale(.20))}
+   const elbow=arms[i](shoulder,wrist,right.scale(side*.58).add(new V(0,-1,0)),yaw)
+   if(dressed)rig.side(i,hip,knee,ankle,shoulder,elbow,wrist,boots[i],tool)
   }
   for(const cap of snowCaps)cap.scaling.y=.024*amount
   tether.isVisible=clip.isVisible=s.clip
@@ -561,6 +616,6 @@ export function gear(scene,cam,r,casters,contact){
    mesh.updateVerticesData('normal',normals)
   }
  }
- return {axe,left,boots,second,body,pose,flutter}
+ return {ready,axe,left,boots,second,body,pose,flutter}
 
 }

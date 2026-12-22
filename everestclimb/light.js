@@ -178,7 +178,10 @@ vec3 clouds(vec3 col,vec3 v,float dist){
   float opacity=(1.-exp(-rho*ds*.025))*(1.-acc.a);
   float beam=1.;
   if(cinematic>.5&&rho>.001)beam=clamp(.84+2.4*(f-noise3(q+sun*.34)),.26,1.);
+  // Forward scattering along the sunlit cloud rim.
+  float rim=pow(max(0.,dot(v,sun)),9.)*max(0.,1.-rho*4.)*beam;
   vec3 mist=mix(vec3(.33,.46,.64),mix(vec3(1.18,.68,.41),vec3(1.14,1.11,1.07),smoothstep(.07,.42,sun.y)),k*beam);
+  mist+=vec3(.48,.38,.28)*rim*(1.-storm);
   acc+=vec4(mist,1.)*opacity;
   if(acc.a>.96)break;
  }
@@ -445,7 +448,12 @@ void main(){
   float wrap=max(0.,(dot(N,sun)+.36)/1.36);
   float transmissionGlow=fill*wrap*light*(.08+.14*pow(facing,4.));
   c=frost*vec3(.048,.091,.098)+albedo*(indirect+warmth*direct)+direct*(spec+glitter*.64)+fresnel*frost*vec3(.11,.18,.235);
-  c+=vec3(.84,.95,1.)*transmissionGlow;
+  // Fit a short blue-green transmission path through compact ice.
+  float thickness=mix(.18,1.55,clamp(slab.b*.7+hr.r*.3,0.,1.));
+  vec3 through=exp(-vec3(2.8,1.05,.56)*thickness);
+  float back=pow(max(0.,dot(v,sun)),3.)+.16;
+  c+=through*frost*back*light*.24;
+  c+=vec3(.84,.95,1.)*transmissionGlow*(1.+.65*max(0.,.55-hr.r));
   c+=frost*(scatter+skyLight*fresnel*air*.31);
   // On polished ice reflect the sky gradient in the perturbed normal.
   float sheen=(1.-rough)*closeUp*cinematic*day;
@@ -462,11 +470,29 @@ void main(){
  }
 #endif
  c=clouds(c,v,dist);
+ // Single scattering in wind-blown ice between the camera and the ridgeline.
+ if(cinematic>.5&&dist>32.&&day>.05&&facing>.36){
+  float lengthM=min(dist,1600.);
+  float hazeBeam=0.;
+  for(int j=0;j<5;j++){
+   vec3 rayP=eye+v*(lengthM*(float(j)+.5)*.2);
+   vec3 adv=(rayP+vec3(time*5.,0.,time))*vec3(.0018,.004,.0018);
+   float veil=noise3(adv);
+   hazeBeam+=veil*smoothstep(.24,.72,noise3(adv+sun*.53));
+  }
+  c+=vec3(1.,.82,.6)*day*(1.-storm)*pow(facing,10.)*(1.-exp(-lengthM*.0018))*hazeBeam*.072;
+ }
  // Local scud crosses the line of ascent even above the distant cloud deck.
  if(storm>.38&&dist>3.){
   vec3 q=(eye+v*min(64.,dist*.6)+vec3(-time*5.,0.,time*.72))*.019;
-  float veil=smoothstep(.38,.97,storm)*smoothstep(3.,52.,dist);
+  float veil=smoothstep(.38,.97,storm)*smoothstep(3.,mix(52.,18.,storm),dist);
   c=mix(c,air,veil*clamp(.95*noise3(q)+.31*noise3(q*3.),0.,1.));
+ }
+ // The moon traverses the opposite half of the sky after sunset.
+ if(mode>1.5&&mode<2.5&&day<.55){
+  vec3 moon=normalize(vec3(-sun.x,.37+.18*cos(time*.006),-.32));
+  float disc=length(v-moon);
+  c+=vec3(.76,.86,1.)*(1.-day)*(1.-storm)*(16.*(1.-smoothstep(.008,.0095,disc))+1.8*exp(-disc*16.));
  }
  c*=mix(vec3(.021,.041,.092),vec3(1.,.96,.91),day);
  float cone=smoothstep(.78,.982,dot(gaze,v))*lamp;

@@ -48,12 +48,14 @@ async function run(){
    tick("",.3);assert(s.sliding && s.dz<-.1,"steep ice should accelerate an unprotected slide")
    tick("KeyF",.65);assert(!s.sliding && s.motion<.05,"axe should stop the slide")
    sim.reset(54,true);tick('KeyW KeyQ',1);assert.equal(s.hand,-1)
+   assert(s.bite>.4 && s.loadRight>=0 && s.loadRight<=1 && s.breath>1)
    tick('KeyW KeyC',1);assert.equal(s.hand,1)
    tick('KeyF',1);assert(s.arrest);assert(s.motion<.05)
   }
   console.log('Passed',r.name)
   scene.dispose()
  }
+ assert.notEqual(climate(0,4,10).wind,climate(0,4,95).wind)
  assert.equal(climate(0,0).day,1)
  assert.equal(climate(480,0).day,0)
  engine.dispose()
