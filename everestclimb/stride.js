@@ -1,6 +1,6 @@
-import {capture} from './capture.js?v=22'
-import {clamp} from './route.js?v=22'
-import {step} from './audio.js?v=22'
+import {capture} from './capture.js?v=23'
+import {clamp} from './route.js?v=23'
+import {step} from './audio.js?v=23'
 const {sin,cos,atan,hypot,abs,PI,floor,exp,min,max}=Math
 // The support boot stays in world space. Only the swing boot moves to
 // the next contact. The exact same contact drives sound and the imprint.
@@ -20,7 +20,7 @@ export function stride(r,kit,fx,sim){
   const swing=weight*sin(phase),lift=swing*sin(phase)
   const slope=clamp(s.rise*.62,0,1),effort=1-s.energy/100
   const vertical=clamp((s.rise-.75)*1.4)
-  const brace=follow('brace',s.arrest||s.taut?1:0,12)
+  const brace=follow('brace',s.arrest?1:0,12)
   const pull=axeBlend*cos(phase-1.2)
   const surge=s.accelX*sin(yaw)+s.accelZ*cos(yaw)
   const lateral=s.accelX*cos(yaw)-s.accelZ*sin(yaw)

@@ -1,4 +1,4 @@
-import {clamp} from './route.js?v=22'
+import {clamp} from './route.js?v=23'
 // Settings, records and gamepad input. Storage can be blocked, so every
 // access is guarded and falls back to defaults.
 function read(key,base){
@@ -22,9 +22,9 @@ export function record(id,level,time){
 }
 export const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 // Standard mapping: sticks move and look, triggers assist and careful steps,
-// bumpers swing the axes, face buttons brace, clip and drink.
+// bumpers swing the axes, face buttons brace and drink.
 const hold={4:'KeyQ',5:'KeyC',0:'Space',7:'Space',6:'ShiftLeft',1:'KeyF'}
-const tap={2:'KeyE',3:'KeyH',8:'KeyV',9:'KeyP',12:'KeyL',13:'KeyT',14:'KeyK',15:'KeyB',10:'KeyR'}
+const tap={3:'KeyH',8:'KeyV',9:'KeyP',12:'KeyL',13:'KeyT',14:'KeyK',15:'KeyB',10:'KeyR'}
 let before=[]
 export function gamepad(){
  const pad=[...(navigator.getGamepads?.()||[])].find(p=>p?.connected&&p.mapping==='standard')

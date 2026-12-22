@@ -1,14 +1,14 @@
 // Each chapter compresses the approach between two landmarks.
 // Metres in the foreground are physical. The altimeter follows the itinerary.
 export const legs=[
- ['Base Camp',5364,180,.12,-6900,1470,1.96,'Leave the tents and follow the orange fixed line.'],
- ['Khumbu Icefall',5540,200,.46,-5650,90,1.83,'Stay clipped in. Line up with the ladders and cross the crevasses.'],
+ ['Base Camp',5364,180,.12,-6900,1470,1.96,'Leave the tents and follow the orange flags.'],
+ ['Khumbu Icefall',5540,200,.46,-5650,90,1.83,'Line up with the ladders and cross the crevasses. A slip costs you a fall.'],
  ['Western Cwm',6065,240,.17,-4140,-490,1.81,'Cross the glacier past Camp I. Save your strength for the face.'],
- ['Lhotse Face',6400,200,1.17,-1790,-1380,2.18,'Hold Space to front-point on steep ice. Stop to recover at the anchors.'],
+ ['Lhotse Face',6400,200,1.17,-1790,-1380,2.18,'Hold Space to front-point on steep ice. Stop to recover on flatter ice.'],
  ['South Col',7906,180,.42,945,-2180,-.23,'Cross the exposed saddle. Watch your footing in the gusts.'],
- ['The Balcony',8400,200,.66,644,-1110,-.5,'Follow the crest toward the South Summit. Clip in before the traverse.'],
+ ['The Balcony',8400,200,.66,644,-1110,-.5,'Follow the crest toward the South Summit. Watch your step on the traverse.'],
  ['Hillary Step',8749,140,.84,260,-442,-.5,'Plant your axe and pull up the rock band. Rest between pitches.'],
- ['Summit Ridge',8790,160,.35,105,-166,-.55,'Follow the last stretch of rope to the summit flags.']
+ ['Summit Ridge',8790,160,.35,105,-166,-.55,'Follow the last flags to the summit.']
 ]
 export const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
 const {sin,cos,abs,max,min,exp}=Math
@@ -36,11 +36,16 @@ export function route(id){
  // stages, and the ridges fall away on both sides.
  const width=[28,17,30,16,22,11,9,10][id],ridge=id>4,wall=[6,8,5,7,3,0,0,0][id]
  const reach=z=>width*(1+.2*sin(z*.13))
+ // Flags mark the way and are the places a fall returns to. One also stands
+ // at both ends of every ladder, beside the only way across.
+ const flags=spans.flatMap(([a,b])=>[{z:a-1.7,side:1.15},{z:b+1.7,side:1.15}])
+ for(let z=0;z<=end;z+=20)if((z%40===0||z===end)&&!spans.some(([a,b])=>z>a-6&&z<b+6))flags.push({z,side:0})
+ flags.sort((a,b)=>a.z-b.z)
  const solids=[]
  // Something the climber has to walk around: an ellipse with a top height.
  const block=(x,z,a,b,yaw,top)=>solids.push({x,z,a,b,c:cos(yaw),s:sin(yaw),top})
  // Eroded lateral moraines and wind-sculpted flutes. The snow, the boots and
- // the harness all use this one surface.
+ // the climber all use this one surface.
  function flank(d,z,far){
   const u=abs(d);if(u<3)return 0
   const t=clamp((far-2)/39)
@@ -59,5 +64,5 @@ export function route(id){
   return r-edge*(drop+.12*sin(.071*z+.039*x))-.006*edge*edge-(id===3?.28*clamp(d,-40,40):0)+flank(d,z,far)-(ridge?.011*min(u,width)**2:0)
  }
  const altitude=z=>alt+((legs[id+1]?.[1]??8849)-alt)*clamp(z/(end-1))
- return {id,name,alt,end,east,north,bearing,brief,spans,gap,line,ground,height,altitude,reach,solids,block}
+ return {id,name,alt,end,east,north,bearing,brief,spans,gap,line,ground,height,altitude,reach,flags,solids,block}
 }

@@ -13,8 +13,8 @@
 <!-- End Google Tag Manager -->
 <meta name=viewport content="width=device-width,initial-scale=1">
 <title>Everest Climb · Southeast Ridge</title>
-<meta name=description content="Climb from Base Camp to the summit of Mount Everest in this first-person 3D browser game. Manage stamina, use an ice axe and follow fixed ropes to the summit.">
-<link rel="modulepreload" href="./game.js?v=22">
+<meta name=description content="Climb from Base Camp to the summit of Mount Everest in this first-person 3D browser game. Manage stamina, use an ice axe and follow the flags to the summit.">
+<link rel="modulepreload" href="./game.js?v=23">
 <style>
 @font-face{font-family:Barlow;src:url(barlow.ttf);font-display:swap}
 *{box-sizing:border-box}body{margin:0;background:#132539;color:white;font:16px Arial,sans-serif;overflow:hidden}canvas,#shade{position:fixed;inset:0;width:100%;height:100%;outline:none}#shade{background:linear-gradient(90deg,#041427d9,transparent 73%),linear-gradient(0deg,#07162b88,transparent 35%);pointer-events:none}
@@ -62,9 +62,9 @@ h1{font-size:clamp(58px,min(12vw,15vh),161px)}
 <main><small><b>NEPAL &nbsp; / &nbsp; 27°59′ N &nbsp; 86°55′ E</b></small>
 <h1 id="title">Everest<br>Climb</h1><p id="desc">Climb from Base Camp to the summit. Cross the Khumbu Icefall, scale the Lhotse Face and follow the ridge to 8,849 m.</p>
 <label><input type=checkbox id=quality> Cinematic graphics · Sharp detail</label><label>Difficulty <select id="level"><option value="0">Trekker · 4 rescues</option><option value="1">Climber · 2 rescues</option><option value="2">Alpinist · No rescues</option></select></label><select aria-label="Choose expedition stage" id="select" hidden></select><div id="record"></div><button id="go" disabled>Loading expedition…</button><button id="reset" hidden>Restart</button><p id="phone">Open on a PC with a keyboard and mouse to climb.</p></main>
-<footer><div>South Col route <span id="engine"></span></div><div>V &nbsp; View · Alt + Mouse &nbsp; Orbit · J &nbsp; HUD　 /　 Mouse or arrows &nbsp; Look　 /　 WASD &nbsp; Move　 /　 Shift &nbsp; Careful steps　 /　 Q / C &nbsp; Swing axes　 /　 Space &nbsp; Assist or breathe　 /　 F &nbsp; Brace　 /　 E &nbsp; Clip in　 /　 Gamepad supported</div></footer></div>
+<footer><div>South Col route <span id="engine"></span></div><div>V &nbsp; View · Alt + Mouse &nbsp; Orbit · J &nbsp; HUD　 /　 Mouse or arrows &nbsp; Look　 /　 WASD &nbsp; Move　 /　 Shift &nbsp; Careful steps　 /　 Q / C &nbsp; Swing axes　 /　 Space &nbsp; Assist or breathe　 /　 F &nbsp; Brace　 /　 Gamepad supported</div></footer></div>
 <div id="hud" hidden><div id="strain"></div><div id="frost"></div><div id="top"><div><small id="zone"></small><strong id="alt"></strong><progress id="route" max="620"></progress></div><div style="text-align:right"><small id="weather"></small><strong id="wind"></strong><small id=time></small></div></div>
-<div id="bottom"><div><div id="stats"><div class="vital" id="v-oxygen" title="Oxygen"><svg viewBox="0 0 24 24"><rect x="8" y="7" width="8" height="14" rx="4"/><path d="M12 7V3M9 3h6"/></svg><span></span></div><div class="vital" id="v-water" title="Water"><svg viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg><span></span></div><div class="vital" id="v-warmth" title="Heat"><svg viewBox="0 0 24 24"><path d="M10 14V5a2 2 0 0 1 4 0v9a4.500 4.500 0 1 1-4 0zM12 9v8"/></svg><span></span></div><div class="vital" id="v-gear" title="Crampons"><svg viewBox="0 0 24 24"><path d="M4 9h16M6 9v7M10 9v9M14 9v9M18 9v7"/></svg><span></span></div><div class="vital" id="v-health" title="Health"><svg viewBox="0 0 24 24"><path d="M12 20C5 15 3 11.500 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500c0 3-2 6.500-9 11.500z"/></svg><span></span></div></div><small id="energy">Stamina</small><progress id="bar" max="100"></progress><small id="clip"></small></div><small> M　Music　 /　 P　Controls</small></div>
+<div id="bottom"><div><div id="stats"><div class="vital" id="v-oxygen" title="Oxygen"><svg viewBox="0 0 24 24"><rect x="8" y="7" width="8" height="14" rx="4"/><path d="M12 7V3M9 3h6"/></svg><span></span></div><div class="vital" id="v-water" title="Water"><svg viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg><span></span></div><div class="vital" id="v-warmth" title="Heat"><svg viewBox="0 0 24 24"><path d="M10 14V5a2 2 0 0 1 4 0v9a4.500 4.500 0 1 1-4 0zM12 9v8"/></svg><span></span></div><div class="vital" id="v-gear" title="Crampons"><svg viewBox="0 0 24 24"><path d="M4 9h16M6 9v7M10 9v9M14 9v9M18 9v7"/></svg><span></span></div><div class="vital" id="v-health" title="Health"><svg viewBox="0 0 24 24"><path d="M12 20C5 15 3 11.500 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500c0 3-2 6.500-9 11.500z"/></svg><span></span></div></div><small id="energy">Stamina</small><progress id="bar" max="100"></progress></div><small> M　Music　 /　 P　Controls</small></div>
 <meter id=balance hidden min=0 max=1 low=.22 high=.78 optimum=.5></meter><div id="rhythm" hidden><div id="ring"><div id="beat"></div></div><span id="rhythmText"></span></div><div id="hint"></div><div id="notice"></div></div>
 <div id="finale" hidden><b>8,849 m</b><span>Top of the world</span></div>
 <div id="load">
@@ -137,7 +137,7 @@ h1{font-size:clamp(58px,min(12vw,15vh),161px)}
   update(3+9*(++loaded),window.BABYLON?'Loading physics':'Loading 3D engine')
  }))).then(()=>{
   update(24,'Loading game code')
-  return import('./game.js?v=22')
+  return import('./game.js?v=23')
  }).catch(error=>{
   console.error(error)
   fail('Game files could not load. Check your connection and retry.')

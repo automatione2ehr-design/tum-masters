@@ -1,4 +1,4 @@
-import {clamp} from './route.js?v=22'
+import {clamp} from './route.js?v=23'
 const {abs,hypot,min,max}=Math
 // Pure event director. It reads the climber's fixed-step state and reports
 // what happened. Rendering, sound and messages live elsewhere.
@@ -8,9 +8,8 @@ export function hazards(r,state,rate=1,random=Math.random){
  const timer={slide:wait(34,60),rock:wait(14,26),white:wait(28,55)}
  const out={slide:null,rocks:[],white:0,gust:0,shake:0}
  let white=null,crossing=null,broken=false
- // A rope turns a deadly event into an expensive one.
- function hit(cost,events,sweep=true){
-  if(sweep&&!state.clip){events.push('fall');return}
+ // Knocked off the feet: costly, but the climber stays where they are.
+ function hit(cost,events){
   const v=state.vitals
   state.energy=max(0,state.energy-cost)
   v.damage=clamp(v.damage+cost*.45,0,100);v.warmth=clamp(v.warmth-cost*.4,0,100)
@@ -30,9 +29,8 @@ export function hazards(r,state,rate=1,random=Math.random){
     a.t+=dt;a.front=p.z+(1-a.t/a.warn)*70
     out.shake=max(out.shake,.25+.75*clamp(a.t/a.warn))
     if(was<a.warn&&a.t>=a.warn){
-     if(s.arrest&&s.clip)events.push('braced')
-     else if(s.arrest)hit(28,events,false)
-     else hit(42,events)
+     // Only a buried axe holds against an avalanche.
+     events.push(s.arrest?'braced':'fall')
     }
     if(a.t>a.warn+3)out.slide=null
    }else if(clear&&!out.rocks.length&&(timer.slide-=dt)<=0){
@@ -51,7 +49,7 @@ export function hazards(r,state,rate=1,random=Math.random){
     const was=k.t;k.t+=dt
     if(was<k.fall&&k.t>=k.fall){
      events.push('land');out.shake=max(out.shake,.5)
-     if(hypot(p.x-k.x,p.z-k.z)<.85)hit(24,events,false)
+     if(hypot(p.x-k.x,p.z-k.z)<.85)hit(24,events)
     }
    }
    while(out.rocks[0]?.t>3.2)out.rocks.shift()

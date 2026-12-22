@@ -3,7 +3,7 @@
 // counter-rotates, and each hand has a job: swing, lean on the axe, slide
 // along a ladder rope or hang from a planted pick. Nothing here feeds back
 // into the physics.
-import {clamp} from './route.js?v=22'
+import {clamp} from './route.js?v=23'
 const B=BABYLON,V=B.Vector3,Q=B.Quaternion,{sin,cos,atan,atan2,exp,hypot,sqrt,min,max,abs,PI,floor}=Math
 const X=V.Right(),Y=V.Up(),Z=V.Forward()
 const turn=(axis,a)=>Q.RotationAxis(axis,a)

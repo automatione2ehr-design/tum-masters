@@ -1,4 +1,4 @@
-import {clamp} from './route.js?v=22'
+import {clamp} from './route.js?v=23'
 const {sin,cos,PI,max,min}=Math
 // Drain scales consumption, rescues are evacuations before the climb ends.
 export const levels=[
@@ -28,7 +28,7 @@ export function conditions(r,s,z,wind,dt){
  const heat=.16+effort*.115-wind*.0052-thin*.17-(gas||thin<.38?0:.08)
  change('warmth',heat<0?heat*k:heat)
  change('sickness',thin*(gas?.036:.24)*effort+(v.water<20?.18:0)-(effort?0:gas||thin<.38?.68:-.1*thin))
- change('gear',-(s.sliding?.8:0)-(s.taut?.44:0)-(s.plant?.042:0))
+ change('gear',-(s.sliding?.8:0)-(s.plant?.042:0))
  change('damage',v.warmth<12?.62*k:v.water<=0?.3*k:-.18)
  s.output=clamp(1-.19*thin*(gas?.21:1)-.003*v.sickness-.002*v.damage-.002*max(0,50-v.water),.38,1)
 }

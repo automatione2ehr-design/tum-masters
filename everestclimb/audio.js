@@ -12,7 +12,7 @@ const surfaces=['snow','ice','rock','ladder','axe','skid']
 const samples=fetch(new URL('./boots.mp3',import.meta.url))
  .then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).catch(()=>null)
 const lastTake=new Map()
-let mask,echo,depth=0,loaded=false,crackAt=12,bank,crunch,breath,space,previousClip=true
+let mask,echo,depth=0,crackAt=12,bank,crunch,breath,space
 const recording=fetch(new URL('./crunch.mp3',import.meta.url)).then(r=>r.arrayBuffer()).catch(()=>null)
 export function step(type,side=0,weight=1){
  if(!ctx||ctx.state!=='running')return
@@ -77,9 +77,6 @@ export function sound(speed,yaw,state,active,id,clock,cover){
  breath.gain.setTargetAtTime(active?(.019+.13*strain+id*.004)*cycle**2:0,t,.06)
  const oxygen=state.vitals.oxygen>0&&id>=4
  mask.gain.setTargetAtTime(active&&oxygen?(.027+.043*strain)*(1-cycle)**3:0,t,.047)
- if(state.clip&&state.taut&&!loaded)step('ladder',.65,.37)
- loaded=state.clip&&state.taut
- if(state.clip!==previousClip){step('ladder',-.5,.46);previousClip=state.clip}
  if(!active)return
  if((id===1||id===3)&&t>crackAt){
   crackAt=t+13+Math.random()*15

@@ -1,4 +1,4 @@
-// Leave the rope on every stage: walk out to both sides, along the edge,
+// Leave the route on every stage: walk out to both sides, along the edge,
 // around an obstacle and back. The climber must stay on the snow throughout.
 const assert=require('node:assert/strict'),fs=require('node:fs')
 const B=global.BABYLON=require('../../racecar/vendor/babylon.js')
@@ -25,23 +25,21 @@ async function run(){
   }
   const start=id===1?62:id===2?60:id===3?20:40
   for(const side of [-1,1]){
-   sim.reset(start,true);if(id===3||id===6)s.clip=false
+   sim.reset(start,true)
    go(side*PI/2,45)
-   assert(!s.clip,r.name+' stays tied to the rope')
    go(side*PI/3,12);go(-side*PI/2,1)
   }
   const wide=far.map(x=>x.toFixed(1)).join(' / ')
   assert(min(...far)>r.reach(start)*.7,r.name+' stops short '+wide)
-  // Walk straight at a rock, then return to the rope.
-  sim.reset(start,true);s.clip=false
+  // Walk straight at a rock, then walk away.
+  sim.reset(start,true)
   const x=p.x-3.2;r.block(x,p.z,.9,.6,.7,p.y+1);go(-PI/2,5)
   assert(deep<.12,r.name+' walked into the rock '+deep.toFixed(2))
-  s.roam=true;go(PI/2+.3,9)
-  if(id!==3&&id!==6)assert(seen.has('unclip')&&seen.has('clip'),r.name+' rope '+[...seen])
+  go(PI/2+.3,9)
   const line=[r.name.padEnd(14),'reached',wide,'past edge',over.toFixed(2),'boot gap',sink.toFixed(3),'falls',falls].join(' ')
   assert(falls===0&&over<1.5&&sink<.35,line)
   console.log(line);scene.dispose()
  }
  engine.dispose()
 }
-run().then(()=>console.log('Passed off-rope walking, stage edges and obstacles'),e=>{console.error(e.message||e);process.exitCode=1})
+run().then(()=>console.log('Passed open walking, stage edges and obstacles'),e=>{console.error(e.message||e);process.exitCode=1})

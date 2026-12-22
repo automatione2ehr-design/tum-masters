@@ -1,17 +1,17 @@
-import {resolution} from './detail.js?v=22'
-import {use,climate,levels,supplies,evacuate,lastCamp} from './expedition.js?v=22'
-import {hazards} from './hazards.js?v=22'
-import {events} from './events.js?v=22'
-import {settings,keep,medal,medals,best,record,clock as mmss,gamepad} from './play.js?v=22'
-import {expedition} from './team.js?v=22'
+import {resolution} from './detail.js?v=23'
+import {use,climate,levels,supplies,evacuate,lastCamp} from './expedition.js?v=23'
+import {hazards} from './hazards.js?v=23'
+import {events} from './events.js?v=23'
+import {settings,keep,medal,medals,best,record,clock as mmss,gamepad} from './play.js?v=23'
+import {expedition} from './team.js?v=23'
 let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=false
-import {route,legs,clamp} from './route.js?v=22'
-import {build} from './world.js?v=22'
-import {gear} from './gear.js?v=22'
-import {physics,havok} from './physics.js?v=22'
-import {effects} from './effects.js?v=22'
-import {start,toggle,sound,volume,rumble,step} from './audio.js?v=22'
-import {stride} from './stride.js?v=22'
+import {route,legs,clamp} from './route.js?v=23'
+import {build} from './world.js?v=23'
+import {gear} from './gear.js?v=23'
+import {physics,havok} from './physics.js?v=23'
+import {effects} from './effects.js?v=23'
+import {start,toggle,sound,volume,rumble,step} from './audio.js?v=23'
+import {stride} from './stride.js?v=23'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const canvas=$('view'),keys=new Set(),select=$('select')
 // The render page drives this module frame by frame with its own camera. It
@@ -92,7 +92,7 @@ async function load(id,z=0){
  sun=new B.DirectionalLight('sun',new V(.75,-.52,-.34),scene)
  sun.diffuse=new B.Color3(1,.87,.73)
  const world=await build(scene,r,loader.update,()=>paint=true)
- loader.update(66,"Fitting ropes and equipment")
+ loader.update(66,"Fitting flags and equipment")
  await new Promise(f=>requestAnimationFrame(f))
  gfx=world.gfx
  kit=gear(scene,cam,r,world.casters,world.contact)
@@ -301,7 +301,7 @@ function pause(){
  select.hidden=false;select.value=lost?lastCamp(r.id):done?(r.id+1)%8:r.id
  $('level').disabled=!(lost||done&&r.id===7)
  $('title').innerHTML=lost?'Climb<br>over':done?(r.id===7?'Summit<br>reached':'Stage<br>complete'):'Climb<br>paused'
- $('desc').textContent=lost?'No rescues left. Recover at '+legs[lastCamp(r.id)][0]+' and try again with full supplies.':done?result+(r.id===7?'8,849 m · Total climbing time '+mmss(elapsed)+'.':legs[r.id+1][7]):'V first or third person · Alt + mouse orbit · J hide HUD · Mouse or arrows to look · Alternate Q / C to climb · Space assisted climb, or breathe in time at rest · F brace · E clip or unclip · Turn away from the rope to explore · R reset · H drink · B oxygen · K repair · L headlamp · T resupply at camp. Falling, exposure and altitude injure you: '+rescues+' rescues left.'
+ $('desc').textContent=lost?'No rescues left. Recover at '+legs[lastCamp(r.id)][0]+' and try again with full supplies.':done?result+(r.id===7?'8,849 m · Total climbing time '+mmss(elapsed)+'.':legs[r.id+1][7]):'V first or third person · Alt + mouse orbit · J hide HUD · Mouse or arrows to look · Alternate Q / C to climb · Space assisted climb, or breathe in time at rest · F brace · R reset · H drink · B oxygen · K repair · L headlamp · T resupply at camp. Falling, exposure and altitude injure you: '+rescues+' rescues left.'
  $('strain').style.opacity=0
  if(!done&&!lost)save()
  else{
@@ -416,17 +416,11 @@ function press(e){
   if(s.vitals.cached)tell('Cache already used')
   else{s.vitals.cached=true;s.vitals.spare=1;s.vitals.drinks=Math.max(2,s.vitals.drinks);tell('Cache · Took a cylinder and a flask')}
  }
- if(e.code==='KeyR'){s.vitals.warmth=Math.max(0,s.vitals.warmth-5);sim.reset(s.checkpoint);face(s.checkpoint);tell('Back at the last marker · Lost heat')}
- if(e.code==='KeyE'){
-  s.roam=false
-  if(s.clip)s.clip=false
-  else if(Math.abs(sim.p.x-r.line(sim.p.z))<2.1){s.clip=true;s.anchor=sim.p.z}
-  else tell('Move closer to the orange rope')
- }
+ if(e.code==='KeyR'){s.vitals.warmth=Math.max(0,s.vitals.warmth-5);sim.reset(s.checkpoint);face(s.checkpoint);tell('Back at the last flag · Lost heat')}
 }
 window.onkeyup=e=>keys.delete(e.code)
 const down=k=>+keys.has(k)
-const alerts={avalanche:'AVALANCHE · Stop and hold F',braced:'Held on · The slide has passed',rock:'FALLING DEBRIS · Stop',whiteout:'Whiteout · Hold F when a gust comes',gust:'GUST · Hold F',rung:'A rung slipped · Steer back to centre',hit:'Knocked down · The rope held',fall:'Swept off the route · Returned to anchor'}
+const alerts={avalanche:'AVALANCHE · Stop and hold F',braced:'Held on · The slide has passed',rock:'FALLING DEBRIS · Stop',whiteout:'Whiteout · Hold F when a gust comes',gust:'GUST · Hold F',rung:'A rung slipped · Steer back to centre',hit:'Knocked down · Get back up',fall:'Swept away · Back at the last flag'}
 function hazard(dt){
  for(const event of danger.update(dt,sim.p)){
   if(alerts[event])tell(alerts[event],event==='avalanche'?5:2.4)
@@ -470,11 +464,9 @@ function advance(dt){
  pitch=clamp(pitch+(down('ArrowDown')-down('ArrowUp'))*dt*1.25,-1.46,1.54)
  cover=clamp(cover+dt*(storm*.009-.0016*day))
  const event=sim.tick(dt,padKeys.length?new Set([...keys,...padKeys]):keys,yaw,wind,clock)
- if(event==='anchor'){save();tell('Anchor secured　·　'+Math.round(r.altitude(p.z))+' m')}
- if(event==='unclip')tell('Off the rope · Return to it to clip in',3)
- if(event==='clip')tell('Clipped in')
+ if(event==='flag'){save();tell('Flag reached　·　'+Math.round(r.altitude(p.z))+' m')}
  if(event==='collapse'){collapse();if(lost)return}
- if(event==='fall'){clean0=false;danger.reset();face(p.z);tell('Lost footing · Returned to anchor')}
+ if(event==='fall'){clean0=false;danger.reset();face(p.z);tell('You fell · Back at the last flag')}
  if(event==='finish'){finish();return}
  team.update(clock)
  // From outside, the climber turns to walk where they are going. Backing up,
@@ -495,7 +487,6 @@ function hud(){
  $('zone').textContent=(r.id+1)+' / 8　'+r.name
  $('alt').textContent=Math.round(r.altitude(p.z)).toLocaleString('en-US')+' m'
  $('route').max=r.end-1;$('route').value=p.z;$('bar').value=s.energy
- $('clip').textContent=s.taut?'● Tether '+s.tension.toFixed(1)+' kN':s.clip?'● Clipped in':'○ Free climbing'
  $('weather').textContent=(storm>.6?'Blizzard':storm>.21?'Flurries':'Clear')+'　−'+Math.round(6+(r.altitude(p.z)-5364)*.006+storm*8)+'°C'
  $('wind').textContent=Math.round(wind)+' km/h'
  $('notice').hidden=notice<=0
@@ -508,7 +499,7 @@ function hud(){
   el.lastElementChild.textContent=Math.round(amount)
  }
  // One ring serves both rhythms: pick swings on steep ground, breaths at rest.
- const resting=s.motion<.08&&s.energy<99&&!s.ladder&&!s.taut&&!s.arrest,climbing=s.swing<1.6
+ const resting=s.motion<.08&&s.energy<99&&!s.ladder&&!s.arrest,climbing=s.swing<1.6
  $('rhythm').hidden=!(resting||climbing)
  if(resting||climbing){
   $('beat').style.transform='scale('+(climbing?.35+.65*s.flow:.55+.45*Math.sin(s.breath)).toFixed(2)+')'
@@ -518,7 +509,7 @@ function hud(){
  $('time').textContent=String(Math.floor(hour)).padStart(2,'0')+' : '+String(Math.floor(hour%1*60)).padStart(2,'0')+(day<.5&&lamp?' · Lamp':'')
  $('frost').style.opacity=clamp(cover*.54+(100-v.warmth)*.008+v.damage*.005)
  $('strain').style.opacity=clamp((v.sickness-25)*.009)
- const hint=danger.out.slide&&!s.arrest&&danger.out.slide.t<danger.out.slide.warn?'Hold F · Brace':!s.ladder&&Math.abs(p.x-r.line(p.z))>1.3&&(r.gap(p.z+3)||r.gap(p.z-3))?'Crevasse · Cross on the ladder':s.edge?'Too steep beyond here · Turn back toward the rope':s.taut&&s.clip&&Math.abs(p.x-r.line(p.z))>1.3&&!s.ladder?'E · Unclip to leave the rope':s.taut?'Tether loaded · Hold Space to recover or R to reset':s.sliding?'F · Arrest slide':s.arrest?'Bracing':v.warmth<12?'Frostbite · Keep moving to stay warm':v.sickness>25?'Altitude sickness · Stop and rest':v.water<25&&v.drinks?'H · Drink':v.oxygen<20&&v.spare?'B · Change oxygen':v.gear<60&&v.repairs?'K · Repair':p.z<6&&r.id===0?'WASD · Move　 /　 Mouse · Look　 /　 Shift · Careful steps　 /　 V · View':needs(v)&&team.camp(p)?'T · Rest and resupply':team.cache(p)&&!v.cached?'T · Take oxygen from the cache':s.exhausted?'Stop to catch your breath':s.hard&&!s.plant?'Hold W and alternate Q / C to climb · Space assists':!s.clip?'E · Clip to rope':s.ladder?'Ladder · Steer A / D · Shift for balance':s.careful?'Careful footing':p.z<6?'Q / C　Climb　 /　 F　Brace　 /　 Shift　Careful steps　 /　 V　View':''
+ const hint=danger.out.slide&&!s.arrest&&danger.out.slide.t<danger.out.slide.warn?'Hold F · Brace':!s.ladder&&Math.abs(p.x-r.line(p.z))>1.3&&(r.gap(p.z+3)||r.gap(p.z-3))?'Crevasse · Cross on the ladder':s.edge?'Too steep beyond here · Turn back toward the flags':s.sliding?'F · Arrest slide':s.arrest?'Bracing':v.warmth<12?'Frostbite · Keep moving to stay warm':v.sickness>25?'Altitude sickness · Stop and rest':v.water<25&&v.drinks?'H · Drink':v.oxygen<20&&v.spare?'B · Change oxygen':v.gear<60&&v.repairs?'K · Repair':p.z<6&&r.id===0?'WASD · Move　 /　 Mouse · Look　 /　 Shift · Careful steps　 /　 V · View':needs(v)&&team.camp(p)?'T · Rest and resupply':team.cache(p)&&!v.cached?'T · Take oxygen from the cache':s.exhausted?'Stop to catch your breath':s.hard&&!s.plant?'Hold W and alternate Q / C to climb · Space assists':s.ladder?'Ladder · Steer A / D · Shift for balance':s.careful?'Careful footing':p.z<6?'Q / C　Climb　 /　 F　Brace　 /　 Shift　Careful steps　 /　 V　View':''
  if($('hint').textContent!==hint)$('hint').innerHTML=hint?'<span>'+hint+'</span>':''
 }
 const needs=v=>Math.min(v.oxygen,v.water,v.warmth,v.gear)<92||v.drinks<3||v.spare<1||v.repairs<2||v.damage>3
@@ -540,7 +531,7 @@ async function init(){
  })
 }
 // Keep the chase camera above the terrain, including when looking uphill.
-// The view never drives the harness or changes movement input.
+// The view never drives the climber or changes movement input.
 let boom=1
 function view(){
  if(reel){reel.camera?.(cam,sim.p,r);return}

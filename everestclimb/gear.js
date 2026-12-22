@@ -1,5 +1,5 @@
-import {alpine} from './alpine.js?v=22'
-import {body} from './body.js?v=22'
+import {alpine} from './alpine.js?v=23'
+import {body} from './body.js?v=23'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder
 export function gear(scene,cam,r,casters,contact){
  const {line,ground,height,gap,spans,id,end}=r
@@ -28,10 +28,6 @@ export function gear(scene,cam,r,casters,contact){
  const scuff=(x,y,r)=>202+31*r()+12*Math.sin(x*1.92)+9*Math.sin(x*.12+y*.04)-(r()<.005?55:0)
  const steel=pattern('brushed alloy',256,scuff,1,1)
  const knurl=pattern('dry grip',256,(x,y,r)=>180+r()*45+31*sin((x+y)*.78)*sin((x-y)*.78),1,1,true)
- const rope=pattern('braided sheath',128,(x,y,r)=>{
-  const a=(x+y)%32,b=(x-y+128)%32
-  return 176+r()*30+35*cos(.39*(a<16?b:a))+(b<4?45:0)
- },1,5)
  const stamp=pattern('block printed cotton',256,(x,y,r)=>{
   const edge=Math.min(x,y,255-x,255-y),u=x-128,v=y-128,d=Math.hypot(u,v)
   const ring=d<65&&Math.cos(d*.43+4*Math.sin(Math.atan2(v,u)*8))>.27
@@ -45,7 +41,7 @@ export function gear(scene,cam,r,casters,contact){
    m.diffuseColor=B.Color3.FromHexString('#'+hex)
    const metal=['929fa9','b0bbc6','b1bcbe','c7cbd2','a4adb5','98a6af','8797a8'].includes(hex)
    const glove=['18212c','1a2028','303844','303845','3a3d40'].includes(hex)
-   m.diffuseTexture=metal?steel:banners.includes(hex)?stamp:hex==='ff4813'?rope:fabric
+   m.diffuseTexture=metal?steel:banners.includes(hex)?stamp:fabric
    if(glove)m.bumpTexture=knurl
    if(['17283a','293950','ba491c','ee941c','d89e1d','cc4c16','d94e12','28303a'].includes(hex))m.bumpTexture=twill
    if(metal)m.diffuseColor.scaleInPlace(.89)
@@ -68,26 +64,14 @@ export function gear(scene,cam,r,casters,contact){
   const o=M.CreateSphere('form',{segments:parent?8:4},scene);o.scaling.set(x,y,z)
   return attach(o,p,col,parent)
  }
- const point=z=>{
-  const offset=spans.reduce((o,[a,b])=>Math.max(o,.36*Math.max(0,Math.min(1,z-a+1.5,b-z+1.5))),0)
-  const y=[-1,-.5,0,.5,1].reduce((sum,t)=>sum+ground(line(z+t),z+t),0)/5
-  return new V(line(z)+offset,y+.65,z)
- }
- let prev=point(0)
- for(let z=0;z<=end;z+=.5){
-  const p=point(z);p.y-=.17*Math.sin(Math.PI*(z%10)/10)
-  if(z)rod(prev,p,.016,'ff4813')
-  prev=p
-  if(z%10===0&&!gap(z)){
-   rod(p.add(new V(0,-.86,0)),p.add(new V(0,.32,0)),.041,'303a4a')
-   rod(p.add(new V(0,.1,0)),p.add(new V(0,.33,0)),.047,'ff9524')
-   ball(p,.15,.1,.11,'c7cbd2')
-   if(z%40===0||z===end){
-    rod(p,p.add(new V(0,1.5,0)),.022,'222431')
-    const flag=M.CreatePlane('marker',{width:.65,height:.37},scene)
-    attach(flag,p.add(new V(.32,1.27,0)),'ff5720');flag.material.backFaceCulling=false
-   }
-  }
+ for(const {z,side} of r.flags){
+  const x=line(z)+side,p=new V(x,ground(x,z),z)
+  rod(p.add(new V(0,-.35,0)),p.add(new V(0,.97,0)),.041,'303a4a')
+  rod(p.add(new V(0,.75,0)),p.add(new V(0,.98,0)),.047,'ff9524')
+  ball(p.add(new V(0,.65,0)),.15,.1,.11,'c7cbd2')
+  rod(p.add(new V(0,.65,0)),p.add(new V(0,2.15,0)),.022,'222431')
+  const flag=M.CreatePlane('marker',{width:.65,height:.37},scene)
+  attach(flag,p.add(new V(.32,1.92,0)),'ff5720');flag.material.backFaceCulling=false
  }
  let seed=39
  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -288,7 +272,7 @@ export function gear(scene,cam,r,casters,contact){
  rod(new V(0,.185,0),new V(0,.226,0),.0225,metal,axe)
  rod(new V(-.035,.2145,.0109),new V(.05,.215,-.0155),.0115,metal,axe)
  ball(new V(.036,-.045,-.024),.072,.142,.092,black,axe)
- // Ferrule, adze, ribbed grip, stitched knuckles and a second hand on the ascender.
+ // Ferrule, adze, ribbed grip, stitched knuckles and the free hand.
  // The adze flares from the head to a thin, downturned cutting edge.
  const adze=M.CreateRibbon('adze',{pathArray:[1,-1].map(face=>Array.from({length:9},(_,i)=>i/8).map(t=>[t,face])).flatMap(row=>[-1,1].map(edge=>row.map(([t,face])=>
   new V(.04+.088*t,.216-.03*t*t+face*.0055*(1-.8*t),-.0124-.0273*t+edge*face*(.009+.021*t))))),closeArray:true,sideOrientation:B.Mesh.DOUBLESIDE},scene)
@@ -296,7 +280,7 @@ export function gear(scene,cam,r,casters,contact){
  for(const y of [.059,.17,.179,.188])rod(new V(0,y,0),new V(0,y+.006,0),.021,black,axe)
  for(let i=0;i<6;i++)rod(new V(0,.077+i*.01,0),new V(0,.081+i*.01,0),.0194,'faac45',axe)
  ball(new V(.003,.212,-.029),.019,.019,.012,metal,axe)
- const left=new B.TransformNode('ascender',scene);left.parent=reach
+ const left=new B.TransformNode('free hand',scene);left.parent=reach
  for(const hand of [left,axe]){
   const sign=hand===left?-1:1
   // Curled fingers wrap the shaft as tapered tubes, with padded knuckles.
@@ -328,10 +312,6 @@ export function gear(scene,cam,r,casters,contact){
   }
  }
  ball(new V(-.036,-.045,-.024),.072,.142,.092,black,left)
- rod(new V(0,-.13,0),new V(0,.06,0),.021,'feb033',left)
- rod(new V(0,.03,0),new V(.052,.055,0),.015,metal,left)
- rod(new V(.052,.05,0),new V(.052,-.08,0),.011,metal,left)
- rod(new V(.052,-.08,0),new V(0,-.11,0),.011,metal,left)
  const boots=[-1,1].map(dir=>{
   const foot=new B.TransformNode('crampon',scene)
   ball(new V(0,.13,0),.183,.175,.334,'252a30',foot)
@@ -496,19 +476,14 @@ export function gear(scene,cam,r,casters,contact){
  attach(M.CreateTube('regulator',{path:B.Curve3.CreateCatmullRomSpline(hose.map(v=>new V(...v)),5).getPoints(),radius:.012,tessellation:8},scene),V.Zero(),black,pack)
  batch(head);batch(pack)
  let sway=0,packSpeed=0,packPitch=0
- const clip=ball(V.Zero(),.065,.089,.064,'feb033',suit)
- const path=Array.from({length:13},(_,i)=>new V(0,0,i/12))
- let tether=M.CreateTube('dynamic lanyard',{path,radius:.012,tessellation:7,updatable:true},scene)
- tether.material=mat('ff9524');tether.parent=suit
  const snowCaps=[axe,second,left].map(tool=>ball(new V(0,.012,-.014),.101,.024,.088,'e6edf4',tool))
- const shellParts=[...suit.getChildMeshes(),...boots.flatMap(b=>b.getChildMeshes()),...reach.getChildMeshes()].filter(m=>m!==tether&&m!==clip)
+ const shellParts=[...suit.getChildMeshes(),...boots.flatMap(b=>b.getChildMeshes()),...reach.getChildMeshes()]
  let person,wearing=false
  // Keep the local suit available while the detailed character streams.
  scene.onAfterRenderObservable.addOnce(()=>{
   alpine(scene).then(rig=>{if(rig&&!scene.isDisposed)person=Object.assign(body(rig,r),{mesh:rig.mesh})})
    .catch(e=>console.warn('Using local expedition suit',e))
  })
- let drift=0,velocity=0,sag=.2
  function pose(p,s,yaw,amount,dt,wind,time,motion,third,pitch,look=yaw,cheer=0){
   const forward=new V(sin(yaw),0,cos(yaw)),right=new V(cos(yaw),0,-sin(yaw))
   // Head pitch can exceed the arms' range. Keep wrists in front of
@@ -523,8 +498,7 @@ export function gear(scene,cam,r,casters,contact){
    person.mesh.setEnabled(dressed)
    if(dressed)person.reset()
   }
-  let harness
-  if(dressed)harness=person.pose({p,s,yaw,look,pitch,dt,boots,motion,cover:amount,cheer})
+  if(dressed)person.pose({p,s,yaw,look,pitch,dt,boots,motion,cover:amount,cheer})
   else{
   head.setEnabled(third);pack.setEnabled(third)
   reach.parent=third?null:cam
@@ -548,7 +522,6 @@ export function gear(scene,cam,r,casters,contact){
   waist.position.y-=flex
   waist.rotation.set(lean*.65,yaw+twist,-transfer*.84)
   const matrix=waist.computeWorldMatrix(true)
-  harness=V.TransformCoordinates(new V(0,.016,.171),matrix)
   for(let i=0;i<2;i++){
    const side=i?1:-1,tool=i?axe:second.isEnabled()?second:left
    const ankle=V.TransformCoordinates(new V(0,.177,-.052),boots[i].computeWorldMatrix(true))
@@ -560,25 +533,6 @@ export function gear(scene,cam,r,casters,contact){
    const elbow=arms[i](shoulder,wrist,right.scale(side*.58).add(new V(0,-1,0)),yaw)
   }
   for(const cap of snowCaps)cap.scaling.y=.024*amount
-  }
-  clip.position.copyFrom(harness)
-  tether.isVisible=clip.isVisible=s.clip
-  if(s.clip){
-   const end=point(s.anchor)
-   end.y-=.17*sin(PI*(s.anchor%10)/10)
-   // Damped crosswind response. Tension shortens the sag and suppresses flutter.
-   const slack=1/(1+s.tension*5)
-   const target=slack*(wind*.0017*(.62+.38*sin(time*3.7))-.05*s.dx)
-   velocity+=((target-drift)*58-velocity*11)*dt
-   drift+=velocity*dt
-   sag+=(.23*slack-sag)*(1-Math.exp(-dt*15))
-   for(let i=0;i<path.length;i++){
-    const t=i/12
-    V.LerpToRef(harness,end,t,path[i])
-    path[i].y-=sag*sin(t*PI)
-    path[i].x+=drift*sin(t*PI)
-   }
-   M.CreateTube('dynamic lanyard',{path,instance:tether},scene)
   }
  }
  let lastWave=-1

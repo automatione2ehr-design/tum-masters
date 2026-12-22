@@ -17,7 +17,8 @@ async function run(){
    const keys=new Set(cmd.split(' '))
    for(let j=0;j<sec*60;j++){
     const a=r.gap(p.z)
-    const yaw=a?Math.atan((r.line(a[1])-r.line(a[0]))/(a[1]-a[0])+(r.line(p.z)-p.x)*2):0
+    // Look along the route, as a player heading for the next flag does.
+    const yaw=a?Math.atan((r.line(a[1])-r.line(a[0]))/(a[1]-a[0])+(r.line(p.z)-p.x)*2):Math.atan((r.line(p.z+2.5)-p.x-(r.gap(p.z+5)||r.gap(p.z+2.5)?0:.49))/2.5)
     const e=sim.tick(1/60,keys,yaw,12,j/60)
     if(e==='fall'||e==='finish')return e
    }
@@ -37,11 +38,17 @@ async function run(){
    assert(s.dz>0 && s.dz<before*.75)
   }
   if(id===1){
-   sim.reset(35,true);tick('KeyD',1)
-   assert(s.taut)
-   tick('Space',2);assert(!s.taut)
-   sim.reset(35);s.clip=false
-   assert.equal(tick('KeyD',3),'fall')
+   // Boots line up with a ladder from a little to either side.
+   for(const side of ['KeyA','KeyD']){
+    sim.reset(28,true);while(Math.abs(p.x-r.line(p.z))<.75)sim.tick(1/60,new Set([side]),0,0,0)
+    for(let n=0;n<1800&&p.z<42;n++)assert.notEqual(sim.tick(1/60,new Set(['KeyW']),0,5,n/60),'fall',side+' of the ladder')
+    assert(p.z>=42)
+   }
+   // Stepping off a ladder is a fall back to the flag at its foot.
+   sim.reset(28,true);let z=0
+   while(p.z<36&&z++<900)tick('KeyW',1/60)
+   assert(p.z>=36);assert.equal(tick('KeyD',3),'fall')
+   assert(Math.abs(p.z-31.3)<.2&&!r.gap(p.z),'back at the ladder flag')
   }
   // Going back to a marker must not refill stamina.
   s.energy=20;sim.reset(10);assert.equal(s.energy,20)
@@ -61,8 +68,9 @@ async function run(){
     return s.energy
    }
    assert(recover(true)>recover(false)+8)
-   sim.reset(60,true);s.clip=false
-   tick("",.3);assert(s.sliding && s.dz<-.1,"steep ice should accelerate an unprotected slide")
+   sim.reset(60,true)
+   tick("",1);assert(!s.sliding&&s.motion<.05,"front points hold a resting climber")
+   tick("KeyS",.6);tick("",.3);assert(s.sliding && s.dz<-.1,"walking down steep ice should start a slide")
    tick("KeyF",.65);assert(!s.sliding && s.motion<.05,"axe should stop the slide")
    sim.reset(54,true);tick('KeyW KeyQ',1);assert.equal(s.hand,-1)
    assert(s.bite>.4 && s.loadRight>=0 && s.loadRight<=1 && s.breath>1)

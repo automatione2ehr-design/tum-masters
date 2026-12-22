@@ -31,7 +31,7 @@ or Mac. Add `?frames=6` for a quick check of all ten scenes.
 CC0 MakeHuman base mesh (needs numpy, scipy, trimesh and embreex, plus the
 `data/mpfb2` folder of the `anny` Python package). `body.js` poses it and
 `tests/body.cjs` checks planted boots, ice axe placements and limb reach.
-`tests/roam.cjs` walks off the rope to both edges of every stage.
+`tests/roam.cjs` walks out to both edges of every stage.
 
 ## [Shadow Boxer](https://www.arpitkarwasara.in/shadowboxer/)
 

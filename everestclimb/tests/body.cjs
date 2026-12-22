@@ -23,7 +23,7 @@ async function run(){
   let slide=0,sink=0,stretch=0,jump=0,step=0,pick=0,n=0,last={},planted=[],knees=0,steps=0,bent=[],snaps=[],flare=[],cocked=[]
   for(let i=0;i<60*70;i++){
    const span=r.gap(p.z),t=i/60
-   const yaw=span?Math.atan((r.line(span[1])-r.line(span[0]))/(span[1]-span[0])+(r.line(p.z)-p.x)*2):0
+   const yaw=span?Math.atan((r.line(span[1])-r.line(span[0]))/(span[1]-span[0])+(r.line(p.z)-p.x)*2):Math.atan((r.line(p.z+2.5)-p.x-(r.gap(p.z+5)||r.gap(p.z+2.5)?0:.49))/2.5)
    const keys=new Set(t%19>16?[]:id===3||id===6?['KeyW',i%90<45?'KeyQ':'KeyC']:['KeyW','Space'])
    s.energy=Math.max(s.energy,40)
    const event=sim.tick(1/60,keys,yaw,12,t);if(event==='fall'||event==='finish')break

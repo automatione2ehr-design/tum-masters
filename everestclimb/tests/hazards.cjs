@@ -4,7 +4,7 @@ async function test(){
  const {hazards}=await import('../hazards.js'),{route}=await import('../route.js')
  const {supplies,conditions,evacuate,lastCamp,camp}=await import('../expedition.js')
  const {medal,medals}=await import('../play.js')
- const climber=o=>({vitals:supplies(),energy:100,clip:true,arrest:false,careful:false,ladder:false,balance:0,flow:0,down:0,dx:0,dz:1,...o})
+ const climber=o=>({vitals:supplies(),energy:100,arrest:false,careful:false,ladder:false,balance:0,flow:0,down:0,dx:0,dz:1,...o})
  const play=(id,o,sec,z=60,setup)=>{
   const r=route(id),s=climber(o),h=hazards(r,s,1,()=>.5),p={x:r.line(z),y:r.height(z),z},all=[]
   setup?.(h)
@@ -15,8 +15,7 @@ async function test(){
  let t=play(2,{arrest:true},6,60,slide)
  assert.deepEqual(t.all,['braced']);assert.equal(t.s.energy,100)
  t=play(2,{},6,60,slide)
- assert.deepEqual(t.all,['hit']);assert(t.s.energy<70&&t.s.vitals.damage>10&&t.s.down>0)
- assert.deepEqual(play(2,{clip:false},6,60,slide).all,['fall'],'no rope and no brace is a fall')
+ assert.deepEqual(t.all,['fall'],'an avalanche sweeps away a climber who does not brace')
  // A climber who stops, or was already resting, is never under the rock.
  for(const dz of [0,.5,1.8]){
   const rock=play(6,{dz},32)

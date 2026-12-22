@@ -1,8 +1,8 @@
-import {streamMaps,simplify,tileRelief} from './detail.js?v=22'
-import {constrained} from './profile.js?v=22'
-import {snowpack} from './snow.js?v=22'
-import {lighting} from './light.js?v=22'
-import {clamp} from './route.js?v=22'
+import {streamMaps,simplify,tileRelief} from './detail.js?v=23'
+import {constrained} from './profile.js?v=23'
+import {snowpack} from './snow.js?v=23'
+import {lighting} from './light.js?v=23'
+import {clamp} from './route.js?v=23'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder,{sin,cos,abs,min,max,floor}=Math
 const cache=new Map()
 function data(url){
@@ -167,14 +167,14 @@ export async function build(scene,r,progress=()=>{},repaint=()=>{}){
  const casters=[],floor=[]
  let seed=id*110+53
  function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
- // Columns are dense at the rope, half a metre apart across the walkable
+ // Columns are dense along the route, half a metre apart across the walkable
  // width and long beyond it.
  const COLS=192,column=i=>{
   const k=abs(i-96),d=k<22?.05*k+.0085*k*k:5.21+(k-22)*.52
   return Math.sign(i-96)*(d+max(0,k-80)**3*.087)
  }
  for(let k=-20;k<=end;k+=20){
-  // Tighten the grid around the rope to resolve individual crampon dents.
+  // Tighten the grid around the route to resolve individual crampon dents.
   const strip=grid(scene,'pitch',COLS,160,(i,j)=>{
    const z=k+j*.125,d=column(i)
    const x=line(z)+d
