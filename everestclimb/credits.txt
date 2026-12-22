@@ -72,3 +72,25 @@ https://mocap.cs.cmu.edu/
 https://github.com/una-dinosauria/cmu-mocap
 Derived gait curves only. Tool handling, balance recovery, climbing and
 foot contacts are procedural. No original motion files are distributed.
+
+Terrain detail and streaming
+Copernicus Digital Elevation Model (DEM) GLO-30 Public, accessed
+22 December 2026 from https://registry.opendata.aws/copernicus-dem/
+N27–28 E086–087, cropped to the Everest region and rounded to metres.
+Produced using Copernicus WorldDEM™-30 © DLR e.V. 2010-2014 and
+© Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS
+by the European Union and ESA, all rights reserved.
+The compressed trail, weathering and surface cover are artistic.
+Mapzen relief is retained as a fallback.
+
+KTX2 terrain packs derived from the same CC0 firn, gneiss and glacier
+sources listed above, using Basis Universal 1.16.3. The local decoder
+is from https://cdn.babylonjs.com/babylon.ktx2Decoder.js and the MSC
+Basis transcoder from https://cdn.babylonjs.com/ktx2Transcoders/1/
+(msc_basis_transcoder.js and .wasm, renamed basis.js and basis.wasm).
+Babylon.js Contributors and Basis Universal (Binomial LLC).
+Apache 2.0, see ../racecar/vendor/APACHE.txt.
+
+Additional vertical reach and weight transfer curves derived from CMU
+Graphics Lab clip 13_33 (ladder climb), credited above. Ice axe actions
+are driven by procedural IK, not footage of an Everest expedition.

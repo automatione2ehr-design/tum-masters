@@ -1,6 +1,7 @@
-import {constrained} from './profile.js?v=9'
+import {streamMaps,simplify,tileRelief} from './detail.js?v=16'
+import {constrained} from './profile.js?v=16'
 import {snowpack} from './snow.js?v=14'
-import {lighting} from './light.js?v=14'
+import {lighting} from './light.js?v=16'
 import {clamp} from './route.js?v=5'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder,{sin,cos,abs,min,max}=Math
 const cache=new Map()
@@ -11,15 +12,18 @@ function data(url){
 let cachedDEM
 async function relief(){
  if(cachedDEM)return cachedDEM
- const im=new Image();im.src='relief.png';await im.decode()
- const c=document.createElement('canvas');c.width=c.height=1024
+ const im=new Image()
+ im.src='himalaya.png'
+ try{await im.decode()}catch{im.src='relief.png';await im.decode()}
+ const w=im.width,rows=im.height,legacy=w===1024
+ const c=document.createElement('canvas');c.width=w;c.height=rows
  const g=c.getContext('2d');g.drawImage(im,0,0)
- const d=g.getImageData(0,0,1024,1024).data
+ const d=g.getImageData(0,0,w,rows).data
  return cachedDEM=(e,n)=>{
-  const x=clamp(516+e/33.75,0,1022.99),y=clamp(529-n/33.75,0,1022.99)
-  const i=4*((y|0)*1024+(x|0)),tx=x%1,ty=y%1
+  const x=clamp(legacy?516+e/33.75:640+e/27.32,0,w-1.01),y=clamp(legacy?529-n/33.75:576-n/30.78,0,rows-1.01)
+  const i=4*((y|0)*w+(x|0)),tx=x%1,ty=y%1
   const h=p=>256*d[p]+d[p+1]
-  return (1-ty)*((1-tx)*h(i)+tx*h(i+4))+ty*((1-tx)*h(i+4096)+tx*h(i+4100))
+  return (1-ty)*((1-tx)*h(i)+tx*h(i+4))+ty*((1-tx)*h(i+4*w)+tx*h(i+4*w+4))
  }
 }
 function mesh(scene,name,positions,indices,material){
@@ -82,7 +86,7 @@ function textures(scene,r){
  result.cloudNoise.wrapU=result.cloudNoise.wrapV=B.Texture.WRAP_ADDRESSMODE
  return result
 }
-export async function build(scene,r,progress=()=>{}){
+export async function build(scene,r,progress=()=>{},repaint=()=>{}){
  progress(38,"Loading elevation and rock scans")
  const {line,ground,height,gap,spans,id,end}=r
  const pack=snowpack(scene,r),maps=textures(scene,r)
@@ -94,14 +98,7 @@ export async function build(scene,r,progress=()=>{}){
  scene.onAfterRenderObservable.addOnce(()=>{
   // Replace the small startup maps in place without holding the first
   // frame for 4K downloads. A failed upgrade leaves the preview intact.
-  for(const [id,file] of Object.entries({snow:'firn',rock:'gneiss',glacier:'glacier'})){
-   if(scene.getEngine().getCaps().maxTextureSize<4096)break
-   const full=new B.Texture(file+'.webp',scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE,()=>{
-    if(scene.isDisposed)return
-    for(const m of gfx.mats)m.setTexture(id,full)
-   },()=>console.warn('Retaining preview for '+file))
-   full.anisotropicFilteringLevel=maps[id].anisotropicFilteringLevel
-  }
+  streamMaps(scene,gfx.mats,maps,repaint)
   const sat=new B.Texture('../flightsimulator/summits.webp',scene,false,false,B.Texture.TRILINEAR_SAMPLINGMODE,()=>{
    if(!scene.isDisposed)ridge.setTexture('satellite',sat).setFloat('survey',1)
   },()=>console.warn('Using elevation-only ridge shading'))
@@ -129,7 +126,7 @@ export async function build(scene,r,progress=()=>{}){
   })
  }
  const co=cos(r.bearing),si=sin(r.bearing)
- const coord=k=>{const a=abs(k);return Math.sign(k)*33.75*(a+max(0,a-100)**2*.025)}
+ const coord=k=>{const a=abs(k);return Math.sign(k)*27.4*(a+max(0,a-94)**2*.033)}
  // The distant landscape is outside the two live shadow cascades. Trace
  // the DEM toward the sun to recover the relief of distant spurs and bowls.
  // Preserve surveyed elevations at the large scale and break up smooth
@@ -163,6 +160,7 @@ export async function build(scene,r,progress=()=>{}){
  },far)
  land.setVerticesData('photoUV',photoUV,false,2)
  land.metadata={layer:2}
+ tileRelief(land,404)
  land.setVerticesData("sunlit",reliefLight,false,1)
  progress(59,"Shaping the climbing route")
  await new Promise(requestAnimationFrame)
@@ -186,12 +184,14 @@ export async function build(scene,r,progress=()=>{}){
    return [x,y,z]
   },snow,(i,j)=>!!gap(k+(j-.5)*.125))
   // Keep the full contact mesh in Havok and simplify distant pitches for rendering.
-  const low=grid(scene,'distant pitch',56,20,(i,j)=>{
-   const z=k+j,q=(i-28)/28,d=q*7+q**9*392,x=line(z)+d
-   return [x,ground(x,z)+flank(d,z)-max(0,-z-6,z-end-6)**2*1.64-max(0,abs(d)-145)*1.67,z]
-  },snow,(i,j)=>!!gap(k+j-.5))
-  strip.metadata=low.metadata={layer:-1}
-  strip.addLODLevel(60,low)
+  strip.metadata={layer:-1}
+  const mid=simplify(scene,strip,2,gap,k),low=simplify(scene,strip,8,gap,k)
+  strip.addLODLevel(20,mid);strip.addLODLevel(54,low)
+  // The bounds include cliffs hundreds of metres below the trail. Measure
+  // camera distance to the route centre instead of that bounding sphere.
+  const ref={centerWorld:new V(line(k+10),height(k+10),k+10)}
+  const pick=strip.getLOD.bind(strip)
+  strip.getLOD=camera=>pick(camera,ref)
   casters.push(strip)
   if(k<end)floor.push(strip)
  }
@@ -216,10 +216,16 @@ export async function build(scene,r,progress=()=>{}){
  }
  const stone=scan(rock),cliff=scan(wall)
  const chip=scan(small),block=scan(slab),crag=scan(outcrop)
- const batches=new Map()
+ const batches=new Map(),rubble=new Map()
  function place(template,x,y,z,sx,sy,sz,yaw,mat,tilt=0){
   const rotation=B.Quaternion.RotationYawPitchRoll(yaw,tilt,rand()*.22-.11)
   const matrix=B.Matrix.Compose(new V(sx,sy,sz),rotation,new V(x,y,z))
+  if(template===chip){
+   const cell=Math.floor(z/32)
+   if(!rubble.has(cell))rubble.set(cell,{mat,transforms:[]})
+   rubble.get(cell).transforms.push(...matrix.m)
+   return
+  }
   const m={template,matrix,z}
   if(!batches.has(mat))batches.set(mat,[])
   batches.get(mat).push(m)
@@ -277,6 +283,13 @@ export async function build(scene,r,progress=()=>{}){
   chasm.position.set(0,height(a)-25,(a+b)*.5)
   const dark=new B.StandardMaterial('blue',scene);dark.diffuseColor=B.Color3.FromHexString('#092037');chasm.material=dark
  }
+ // Share one vertex buffer per spatial cell and submit per-rock matrices.
+ for(const {mat,transforms} of rubble.values()){
+  const stones=mesh(scene,'scree',chip.vertices,chip.indices,mat)
+  stones.thinInstanceSetBuffer('matrix',new Float32Array(transforms),16,true)
+  stones.addLODLevel(54,null)
+  casters.push(stones)
+ }
  for(const [material,list] of batches){
   list.sort((a,b)=>a.z-b.z)
   while(list.length){
@@ -293,6 +306,10 @@ export async function build(scene,r,progress=()=>{}){
    const batch=mesh(scene,'scan_merged',positions,indices,material)
    // Distant rubble and ice blocks cost far more fragments than the glacier.
    batch.addLODLevel(constrained(scene.getEngine())?65:178,null)
+   if(!constrained(scene.getEngine())&&scene.getEngine().getCaps().supportOcclusionQuery){
+    batch.occlusionType=B.AbstractMesh.OCCLUSION_TYPE_OPTIMISTIC
+    batch.occlusionRetryCount=2
+   }
    casters.push(batch)
   }
  }

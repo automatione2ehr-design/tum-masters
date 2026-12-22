@@ -1,4 +1,4 @@
-import {capture} from './capture.js?v=14'
+import {capture} from './capture.js?v=16'
 import {clamp} from './route.js?v=5'
 import {step} from './audio.js?v=14'
 const {sin,cos,atan,hypot,abs,PI,floor,exp}=Math
@@ -11,7 +11,7 @@ export function stride(r,kit,fx,sim){
  // animated pose back into Havok, route progress or grip calculations.
  const motion={}
  function neutral(){
-  Object.assign(motion,{transfer:0,flex:0,lean:0,twist:0,brace:0,right:0,left:0})
+  Object.assign(motion,{transfer:0,flex:0,grade:0,lean:0,twist:0,brace:0,right:0,left:0})
  }
  neutral()
  function animate(dt,yaw,sample){
@@ -19,6 +19,7 @@ export function stride(r,kit,fx,sim){
   const [lateralHip,heave,pelvis,shoulders,leftArm,rightArm]=sample
   const swing=weight*sin(phase),lift=swing*sin(phase)
   const slope=clamp(s.rise*.62,0,1),effort=1-s.energy/100
+  const vertical=clamp((s.rise-.75)*1.4)
   const brace=follow('brace',s.arrest||s.taut?1:0,12)
   const pull=axeBlend*cos(phase-1.2)
   const surge=s.accelX*sin(yaw)+s.accelZ*cos(yaw)
@@ -33,15 +34,19 @@ export function stride(r,kit,fx,sim){
   const bob=weight*cos(phase),spread=weight*(s.ladder?.047:0)
   function reach(tool,side,drive){
    const arc=Math.max(0,drive)
-   tool.position.set(side*(.333+spread-.095*drive-.044*brace)+.02*swing,
-    -.272+.021*side*bob+.106*drive+.04*arc*arc-.05*brace,
-    .505+.096*weight*(side>0?rightArm:leftArm)+.106*drive+.045*brace)
+   const extension=weight*(side>0?rightArm:leftArm)
+   const lock=s.bite*arc*(1-brace)
+   // Hold a high pick nearer the centreline and carry the shoulders
+   // through the contact. Manual strokes still control tool placement.
+   tool.position.set(side*(.333+spread-.095*drive-.044*brace-.043*lock)+.02*swing,
+    -.272+.021*side*bob+.106*drive+.04*arc*arc-.05*brace+.085*vertical*extension+.055*lock,
+    .505+.096*(1-vertical)*extension+.106*drive+.045*brace-.059*lock)
    tool.rotation.set(.28+.76*drive+.31*brace+.052*side*bob,
     -.15*side+.065*swing,side*(.2+.1*drive)+.05*swing)
   }
   reach(kit.axe,1,right)
   reach(kit.second,-1,left)
-  kit.left.position.set(-.34-spread+.015*swing,-.322-.025*bob-.06*pull-.04*brace,.56-.077*pull+.09*weight*leftArm)
+  kit.left.position.set(-.34-spread+.015*swing,-.322-.025*bob-.06*pull-.04*brace+.115*vertical*weight*leftArm,.56-.077*pull+.09*weight*leftArm)
   kit.left.rotation.set(.4-.34*pull-.06*bob,.17-.04*swing,-.25+.08*swing)
   return {swing,lift,pull}
  }
@@ -55,7 +60,8 @@ export function stride(r,kit,fx,sim){
  }
  function update(dt,yaw){
   const was=phase;phase=s.phase
-  const sample=capture(phase,s.rise)
+  motion.grade+=(s.rise-motion.grade)*(1-exp(-dt*9))
+  const sample=capture(phase,motion.grade)
   const walking=s.distance>0
   weight+=((walking?1:0)-weight)*(1-exp(-dt*12))
   axeBlend+=((s.plant?1:0)-axeBlend)*(1-exp(-dt*11))

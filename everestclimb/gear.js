@@ -1,4 +1,4 @@
-import {alpine} from './alpine.js?v=15'
+import {alpine} from './alpine.js?v=16'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder
 export function gear(scene,cam,r,casters,contact){
  const {line,ground,height,gap,spans,id,end}=r
@@ -59,12 +59,12 @@ export function gear(scene,cam,r,casters,contact){
   return o
  }
  function rod(a,b,r,col,parent){
-  const d=b.subtract(a),o=M.CreateCylinder('shaft',{diameter:r*2,height:d.length(),tessellation:10},scene)
+  const d=b.subtract(a),o=M.CreateCylinder('shaft',{diameter:r*2,height:d.length(),tessellation:parent?10:7},scene)
   o.rotationQuaternion=B.Quaternion.FromUnitVectorsToRef(V.Up(),d.normalize(),new B.Quaternion())
   return attach(o,V.Center(a,b),col,parent)
  }
  function ball(p,x,y,z,col,parent){
-  const o=M.CreateSphere('form',{segments:8},scene);o.scaling.set(x,y,z)
+  const o=M.CreateSphere('form',{segments:parent?8:4},scene);o.scaling.set(x,y,z)
   return attach(o,p,col,parent)
  }
  const point=z=>{
@@ -484,7 +484,7 @@ export function gear(scene,cam,r,casters,contact){
  const hose=[[-.19,.53,-.24],[-.212,.584,-.162],[-.192,.574,.034],[-.145,.465,.149],[-.062,.443,.223],[0,.516,.247]]
  attach(M.CreateTube('regulator',{path:B.Curve3.CreateCatmullRomSpline(hose.map(v=>new V(...v)),5).getPoints(),radius:.012,tessellation:8},scene),V.Zero(),black,pack)
  batch(head);batch(pack)
- let sway=0
+ let sway=0,packSpeed=0,packPitch=0
  const clip=ball(V.Zero(),.065,.089,.064,'feb033',body)
  const path=Array.from({length:13},(_,i)=>new V(0,0,i/12))
  let tether=M.CreateTube('dynamic lanyard',{path,radius:.012,tessellation:7,updatable:true},scene)
@@ -553,8 +553,12 @@ export function gear(scene,cam,r,casters,contact){
   head.setEnabled(third);pack.setEnabled(third)
   reach.parent=third?null:cam
   if(third){
-   sway+=(transfer-sway)*(1-Math.exp(-dt*7))
-   pack.rotation.set(.018*sin(s.breath),-.42*twist,sway*.9)
+   const target=transfer-.002*(s.accelX*cos(yaw)-s.accelZ*sin(yaw))
+   packSpeed+=(145*(target-sway)-18*packSpeed)*dt
+   sway+=packSpeed*dt
+   const fore=s.accelX*sin(yaw)+s.accelZ*cos(yaw)
+   packPitch+=(.005*fore-packPitch)*(1-Math.exp(-dt*6))
+   pack.rotation.set(packPitch+.018*sin(s.breath),-.42*twist,sway*1.24)
    head.rotation.set(.32*Math.tanh(pitch)-lean*.45,-twist,.55*transfer)
    reach.position.copyFrom(p).addInPlace(right.scale(transfer))
    reach.position.y+=.65-flex+.006*sin(s.breath)
@@ -579,7 +583,7 @@ export function gear(scene,cam,r,casters,contact){
    const shoulder=V.TransformCoordinates(new V(side*.199,dressed?.494:.448,0),matrix)
    tool.computeWorldMatrix(true)
    const wrist=V.TransformCoordinates(new V(side*.08,-.127,-.106),tool.getWorldMatrix())
-   if(dressed&&tool===left){wrist.y-=.23;wrist.subtractInPlace(forward.scale(.20))}
+   if(dressed&&tool===left){wrist.y-=.23-.115*s.bite;wrist.subtractInPlace(forward.scale(.20-.12*s.bite))}
    const elbow=arms[i](shoulder,wrist,right.scale(side*.58).add(new V(0,-1,0)),yaw)
    if(dressed)rig.side(i,hip,knee,ankle,shoulder,elbow,wrist,boots[i],tool)
   }

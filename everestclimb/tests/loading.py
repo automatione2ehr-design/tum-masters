@@ -23,6 +23,7 @@ def check(browser, url):
     page.route("**/expedition.bin", lambda r: r.abort())
     for f in ("firn", "glacier", "gneiss"):
         page.route("**/"+f+".webp", lambda r: r.abort())
+        page.route("**/"+f+".ktx2", lambda r: r.abort())
     page.locator('#retry').click()
     page.wait_for_url("**/*renderer=webgl*",timeout=15000)
     page.locator('#load').wait_for(state='hidden', timeout=100000)

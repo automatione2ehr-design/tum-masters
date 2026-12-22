@@ -35,6 +35,7 @@ uniform vec3 eye;
 uniform vec3 sun;
 uniform float daylight;
 uniform float frost;
+uniform float tension;
 uniform float storm;
 void main(){
  vec3 n=normalize(N),v=normalize(eye-P);
@@ -43,15 +44,21 @@ void main(){
  vec3 u=cross(dy,n),w=cross(n,dx);
  vec3 t=u*a.x+w*b.x,h=u*a.y+w*b.y;
  vec3 d=texture2D(relief,tex).xyz*2.-1.;
- float cloth=smoothstep(.08,.36,texture2D(fabric,tex).r-texture2D(fabric,tex).b);
+ vec3 dye=texture2D(fabric,tex).rgb;
+ float cloth=smoothstep(.08,.36,dye.r-dye.b);
  vec2 threads=texture2D(weave,tex*2.).xy*2.-1.;
  d.xy+=.41*threads*cloth;
  float fold=rest.y*86.+.57*sin(23.*rest.x+7.*rest.z)+.26*sin(rest.y*37.+14.*rest.z);
+ float crease=abs(rest.x)>.235?rest.y-.26:rest.y+.44;
+ float joint=exp(-132.*crease*crease);
+ fold+=joint*(.83+.52*tension)*sin(116.*crease+28.*rest.z+22.*rest.x);
  float ridge=pow(.5+.5*cos(fold),9.)*cloth;
  n=normalize(n+vec3(0.,.24*sin(fold)*cloth-.67*ridge,0.));
  n=normalize(n+(t*d.x+h*d.y)*inversesqrt(max(1.e-17,max(dot(t,t),dot(h,h)))));
- vec3 c=texture2D(fabric,tex).rgb,m=texture2D(finish,tex).rgb;
- c*=1.-.24*ridge;
+ vec3 c=dye,m=texture2D(finish,tex).rgb;
+ float seam=1.-smoothstep(.001,.006,abs(abs(rest.x)-.185+.018*sin(rest.y*18.)));
+ c*=1.-.21*ridge-.16*cloth*seam;
+ c+=cloth*vec3(.058,.028,.016)*pow(1.-abs(clamp(dot(n,v),-1.,1.)),3.);
  float grain=fract(sin(dot(floor(tex*2048.),vec2(12.99,78.23)))*43758.54);
  float powder=smoothstep(.35,.94,n.y+grain*.32)*min(1.,frost*1.8);
  c=mix(c,vec3(.78,.87,.97),powder);
@@ -92,7 +99,7 @@ export async function alpine(scene,waist){
  const bones=['spine','load','hood',...['left','right'].flatMap(s=>['thigh','shin','boot','arm','elbow','mitt'].map(k=>s+' '+k))]
   .map(name=>new B.Bone(name,skeleton,null,B.Matrix.Identity()))
  const mat=mesh.material=new B.ShaderMaterial('ripstop shell',scene,{vertexSource,fragmentSource},{
-  attributes:['position','normal','uv'],uniforms:['world','viewProjection','eye','sun','frost','daylight','storm'],
+  attributes:['position','normal','uv'],uniforms:['world','viewProjection','eye','sun','frost','tension','daylight','storm'],
   samplers:['fabric','relief','finish','weave']})
  mat.backFaceCulling=false
  for(const [slot,file] of [['fabric','shell'],['relief','shell-n'],['finish','shell-mr']]){
@@ -123,6 +130,7 @@ export async function alpine(scene,waist){
   const hood=new V(0,.54,0),pack=new V(0,.23,-.21)
   bind(1,pack,pack,Q.FromEulerVector(load.rotation))
   bind(2,hood,hood,Q.FromEulerVector(head.rotation))
+  mat.setFloat('tension',Math.min(1,Math.abs(waist.rotation.x)*7))
   mat.setVector3('eye',scene.activeCamera.position).setVector3('sun',scene.getLightByName('sun').direction.scale(-1))
    .setFloat('daylight',Math.min(1,scene.getLightByName('sky light').intensity)).setFloat('frost',cover)
    .setFloat('storm',1-Math.min(1,scene.getLightByName('sun').intensity))

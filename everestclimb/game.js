@@ -1,13 +1,14 @@
+import {resolution} from './detail.js?v=16'
 import {use,climate} from './expedition.js?v=14'
 import {expedition} from './team.js?v=12'
 let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=false
 import {route,legs,clamp} from './route.js?v=5'
-import {build} from './world.js?v=15'
-import {gear} from './gear.js?v=15'
+import {build} from './world.js?v=16'
+import {gear} from './gear.js?v=16'
 import {physics,havok} from './physics.js?v=14'
 import {effects} from './effects.js?v=14'
 import {start,toggle,sound} from './audio.js?v=14'
-import {stride} from './stride.js?v=14'
+import {stride} from './stride.js?v=16'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const canvas=$('view'),keys=new Set(),select=$('select'),saveKey='everest-expedition-2'
 let frameCost=16,lightBudget=1,temporal,depth,engine,scene,cam,r,sim,kit,fx,gfx,sun,sky
@@ -25,8 +26,9 @@ function save(){
 legs.forEach(([name,alt],i)=>select.add(new Option((i+1)+' / 8  ·  '+name+'   ·   '+alt.toLocaleString('en-US')+' m',i)))
 select.value=saved.id
 function tell(message){notice=2.7;$('notice').innerHTML='<span>'+message+'</span>'}
+let pixelScale=1,adapt
 function resize(){
- engine.setHardwareScalingLevel(Math.max(1/Math.min(devicePixelRatio||1,quality?1.5:1),innerWidth/(quality?3840:2560),innerHeight/(quality?2160:1440)))
+ engine.setHardwareScalingLevel(Math.max(1/Math.min(devicePixelRatio||1,quality?1.5:1),innerWidth/(quality?3840:2560),innerHeight/(quality?2160:1440))/pixelScale)
  engine.resize();paint=true
 }
 const webglOnly=new URLSearchParams(location.search).get('renderer')==='webgl'
@@ -80,7 +82,7 @@ async function load(id,z=0){
  sky=new B.HemisphericLight('sky light',V.Up(),scene);sky.intensity=.88;sky.groundColor=new B.Color3(.46,.54,.68)
  sun=new B.DirectionalLight('sun',new V(.75,-.52,-.34),scene)
  sun.diffuse=new B.Color3(1,.87,.73)
- const world=await build(scene,r,loader.update)
+ const world=await build(scene,r,loader.update,()=>paint=true)
  loader.update(66,"Fitting ropes and equipment")
  await new Promise(f=>requestAnimationFrame(f))
  gfx=world.gfx
@@ -206,6 +208,18 @@ function configureDepth(){
  const caps=engine.getCaps()
  if(quality&&(caps.textureFloatRender||caps.textureHalfFloatRender)){
   depth=scene.enableDepthRenderer(cam,false,false,B.Texture.NEAREST_SAMPLINGMODE,true).getDepthMap()
+  // Screen-space lighting only reads depths inside 32 m. Exclude the
+  // mountain panorama, sky and distant objects from this second draw.
+  depth.getCustomRenderList=(_,list,count)=>{
+   const near=[]
+   for(let i=0;i<count;i++){
+    const m=list[i]
+    if(m===undefined||m.metadata?.layer>=2||m.name==='apron')continue
+    const b=m.getBoundingInfo().boundingSphere
+    if(V.DistanceSquared(cam.position,b.centerWorld)<(b.radiusWorld+38)**2)near.push(m)
+   }
+   return near
+  }
   depth.clearColor=new B.Color4(48,0,0,1)
  }else if(depth){scene.disableDepthRenderer(cam);depth=null}
 }
@@ -397,6 +411,7 @@ async function init(){
  engine=await renderer()
  if(failed)return
  $('engine').textContent=engine.isWebGPU?'WebGPU':'WebGL 2'
+ adapt=resolution(engine,s=>{pixelScale=s;resize()})
  resize();window.onresize=resize
  await load(saved.id,saved.z)
  if(failed)return
@@ -435,13 +450,14 @@ function renderFrame(){
   // Hysteresis prevents oscillation between budgets on 60 Hz displays.
   // Reduce secondary rays first, keeping the native pixel grid and physics.
   const ms=engine.getDeltaTime()
+  adapt(ms,quality)
   if(ms>0&&ms<250)frameCost+=(ms-frameCost)*.035
   lightBudget=frameCost>21?.6:frameCost<17.5?1:lightBudget
   carry+=Math.min(.12,ms/1000)
   while(active&&carry>=1/60){carry-=1/60;advance(1/60)}
   // Apply mouse input even on display frames between two physics ticks.
   view()
-  if(temporal?.isEnabled)temporal.factor=sim.state.motion>.04||sim.state.hand?1:.48
+  if(temporal?.isEnabled)temporal.factor=sim.state.motion>.04||sim.state.hand||sim.state.stumble>.08?1:.48
   cam.getViewMatrix(true)
   kit.second.setEnabled(sim.state.hand===-1)
   kit.pose(sim.p,sim.state,third?heading:yaw,cover,Math.min(.05,engine.getDeltaTime()*.001),wind,clock,feet.motion,third,pitch)
