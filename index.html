@@ -76,12 +76,14 @@ a.boxer:before{background:url(/shadowboxer/cover.webp) center/cover;transform:no
 a.boxer:hover:before{transform:scale(1.04)}
 .boxer em{color:#ff6a55}.boxer span{background:#e8412f;color:#fff}
 a.boxer:hover span{background:#ff5a45}
+.plays{position:absolute;top:24px;right:24px;padding:9px 15px;border-radius:40px;background:#0a0d16c7;box-shadow:inset 0 0 0 1px #ffffff2e;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.plays[hidden]{display:none}
 </style>
 </head>
 <body>
 <header><svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M10 3h12q5 0 6 6l2 9q0 6-5 3l-5-5h-8l-5 5q-5 3-5-3l2-9q1-6 6-6Z"/><path d="M8 10h5m-2.5-2.5v5M21 11h.1m3-3h.1"/></svg>Arpit Karwasara</header>
 <main><h1>Games</h1>
-<ul><li><a class="boxer" href="/shadowboxer/">
+<ul><li><a class="boxer" data-count="click" href="/shadowboxer/">
 <small>PC · WEBCAM BOXING</small>
 <h2>Shadow <em>Boxer</em></h2>
 <p>Punch at your webcam and your gloves punch in the ring. Slip, block and hit back against three fighters.</p>
@@ -134,4 +136,5 @@ a.boxer:hover span{background:#ff5a45}
 <p>Leave Base Camp, cross the Khumbu Icefall and climb the southeast ridge to 8,849 m.</p>
 <span>Begin ascent &nbsp; ▶</span>
 </a></li></ul></main>
+<script src="/plays.js"></script>
 </body></html>

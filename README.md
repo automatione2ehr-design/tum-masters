@@ -1,5 +1,12 @@
 # [Games](https://www.arpitkarwasara.in/)
 
+### Play counts
+
+`plays.js` counts plays with the free [Abacus](https://abacus.jasoncameron.dev)
+service and sorts the home page by them. Each game page loads it. Shadow Boxer
+is counted from its home page card, because its camera page may only contact
+this site. Counts only change on the live domain.
+
 ## [Mumbai Majnu](https://www.arpitkarwasara.in/mumbaimajnu/)
 
 PC-only WebGL 2 free roam with one Ultra profile, up to a 4K drawing buffer, 4096px shadows and 1280px reflections. Use WASD, F to enter or leave a car, M for the map and Esc for controls. Gamepads are supported.
