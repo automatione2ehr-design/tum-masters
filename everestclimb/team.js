@@ -1,3 +1,4 @@
+import {camp,cacheStage} from './expedition.js?v=17'
 const B=BABYLON,M=B.MeshBuilder,{sin}=Math
 export function expedition(scene,r){
  const materials={}
@@ -20,6 +21,12 @@ export function expedition(scene,r){
   piece(tank,0,0,.24,.17,.17,.16,gold)
   piece(tank,0,0,.38,.064,.073,.1,black,true)
  }
+ // Stacked bottles mark the oxygen cache below the Step.
+ if(r.id===cacheStage)for(let i=0;i<6;i++){
+  const x=r.line(5)-1.5+(i%3)*.21+(i>2?.1:0),z=5,tank=group('oxygen cache')
+  tank.position.set(x,r.ground(x,z)+.1+(i>2?.18:0),z)
+  piece(tank,0,0,0,.19,.19,.78,'e8861e');piece(tank,0,0,.4,.07,.07,.12,black,true)
+ }
  const heli=group('rescue flight')
  let rotor
  if(r.id<3){
@@ -41,5 +48,5 @@ export function expedition(scene,r){
   heli.rotation.y=1.43
   if(rotor)rotor.rotation.y=t*42
  }
- return {update,camp:p=>[0,2,4].includes(r.id)&&p.z<(r.id===0?30:12)}
+ return {update,camp:p=>camp(r.id,p.z),cache:p=>r.id===cacheStage&&p.z<14}
 }

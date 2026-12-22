@@ -46,6 +46,8 @@ void main(){
  vec3 d=texture2D(relief,tex).xyz*2.-1.;
  vec3 dye=texture2D(fabric,tex).rgb;
  float cloth=smoothstep(.08,.36,dye.r-dye.b);
+ // Match the orange down suit worn in first person. Keep the scan's shading.
+ dye=mix(dye,vec3(1.32,.60,.16)*dye.r,cloth);
  vec2 threads=texture2D(weave,tex*2.).xy*2.-1.;
  d.xy+=.41*threads*cloth;
  float fold=rest.y*86.+.57*sin(23.*rest.x+7.*rest.z)+.26*sin(rest.y*37.+14.*rest.z);

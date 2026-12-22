@@ -1,31 +1,35 @@
-import {resolution} from './detail.js?v=16'
-import {use,climate} from './expedition.js?v=14'
-import {expedition} from './team.js?v=12'
+import {resolution} from './detail.js?v=17'
+import {use,climate,levels,supplies,evacuate,lastCamp} from './expedition.js?v=17'
+import {hazards} from './hazards.js?v=17'
+import {events} from './events.js?v=17'
+import {settings,keep,medal,medals,best,record,clock as mmss,gamepad} from './play.js?v=17'
+import {expedition} from './team.js?v=17'
 let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=false
-import {route,legs,clamp} from './route.js?v=5'
-import {build} from './world.js?v=16'
-import {gear} from './gear.js?v=16'
-import {physics,havok} from './physics.js?v=14'
-import {effects} from './effects.js?v=14'
-import {start,toggle,sound} from './audio.js?v=14'
-import {stride} from './stride.js?v=16'
+import {route,legs,clamp} from './route.js?v=17'
+import {build} from './world.js?v=17'
+import {gear} from './gear.js?v=17'
+import {physics,havok} from './physics.js?v=17'
+import {effects} from './effects.js?v=17'
+import {start,toggle,sound,volume,rumble,step} from './audio.js?v=17'
+import {stride} from './stride.js?v=17'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const canvas=$('view'),keys=new Set(),select=$('select'),saveKey='everest-expedition-2'
 let frameCost=16,lightBudget=1,temporal,depth,engine,scene,cam,r,sim,kit,fx,gfx,sun,sky
 let busy=true,active=false,paused=false,done=false,paint=true,drag=false,locked=false
 let clock=0,yaw=0,pitch=0,eyeY=0,feet,notice=0,wind=0,storm=0,carry=0,elapsed=0
+let danger,show,entry,lost=false,finale=0,rescues=2,stageTime=0,timed=true,clean0=true,padKeys=[],result='',level=settings.level
 let third=false,heading=0,orbit=0,clean=false
 const eye=V.Zero(),hiddenPose=new V(0,-5000,0)
 let saved
 try{saved=JSON.parse(localStorage.getItem(saveKey))}catch{}
 if(!Number.isInteger(saved?.id)||!legs[saved.id])saved={id:0,z:0,time:0}
 function save(){
- saved={id:r.id,z:sim.state.checkpoint,time:elapsed,vitals:sim.state.vitals,clock,cover}
+ saved={id:r.id,z:sim.state.checkpoint,time:elapsed,vitals:sim.state.vitals,clock,cover,rescues,stageTime:timed?stageTime:undefined,entry,level,clean:clean0}
  try{localStorage.setItem(saveKey,JSON.stringify(saved))}catch{}
 }
 legs.forEach(([name,alt],i)=>select.add(new Option((i+1)+' / 8  ·  '+name+'   ·   '+alt.toLocaleString('en-US')+' m',i)))
 select.value=saved.id
-function tell(message){notice=2.7;$('notice').innerHTML='<span>'+message+'</span>'}
+function tell(message,time=2.7){notice=time;$('notice').innerHTML='<span>'+message+'</span>'}
 let pixelScale=1,adapt
 function resize(){
  engine.setHardwareScalingLevel(Math.max(1/Math.min(devicePixelRatio||1,quality?1.5:1),innerWidth/(quality?3840:2560),innerHeight/(quality?2160:1440))/pixelScale)
@@ -99,7 +103,8 @@ async function load(id,z=0){
  resize()
  fx=effects(scene,cam,r,world.pack)
  feet=stride(r,kit,fx,sim)
- sim.reset(clamp(z,0,r.end-2));face(sim.p.z);notice=0;done=false
+ show=events(scene,r)
+ sim.reset(clamp(z,0,r.end-2));face(sim.p.z);difficulty();notice=0;done=false
  cam.position.set(-6.8,r.ground(-6.8,-3)+3.7,-4.9)
  cam.rotation.set(-.22,.4,0)
  if(id===0){cam.position.set(-2.5,2.45,-3.2);cam.rotation.set(-.12,.32,0)}
@@ -132,7 +137,11 @@ vec3 cameraPoint(vec2 uv){
 // Depth is in view-space metres, independent of viewport resolution.
 vec3 bounceLight(vec3 color,float ice){
  vec3 p=cameraPoint(vUV);
- vec3 rawN=cross(dFdy(p),dFdx(p));
+ // Difference across two texels on the nearer side of any depth edge.
+ vec2 ex=vec2(2.*pixel.x,0.),ey=vec2(0.,2.*pixel.y);
+ vec3 xl=p-cameraPoint(vUV-ex),xr=cameraPoint(vUV+ex)-p;
+ vec3 yl=p-cameraPoint(vUV-ey),yr=cameraPoint(vUV+ey)-p;
+ vec3 rawN=cross(abs(yl.z)<abs(yr.z)?yl:yr,abs(xl.z)<abs(xr.z)?xl:xr);
  vec3 N=rawN*inversesqrt(max(1.e-20,dot(rawN,rawN)));
  if(p.z<=.08||p.z>32.||abs(N.z)<.001)return color;
  if(dot(N,p)>0.)N=-N;
@@ -159,9 +168,21 @@ vec3 bounceLight(vec3 color,float ice){
    vec2 uv=.5+q.xy/(frustum*q.z);
    float edge=min(.5-abs(uv.x-.5),.5-abs(uv.y-.5));
    if(edge<=0.)break;
-   float dz=q.z-cameraPoint(uv).z;
-   if(dz>0.&&dz<.16+.033*float(i)){
-    color=mix(color,textureLod(textureSampler,uv,0.).rgb,.36*ice*smoothstep(0.,.1,edge));
+   vec3 surface=cameraPoint(uv);
+   float dz=q.z-surface.z,reach=.16+.033*float(i);
+   if(dz>0.&&dz<reach){
+    // Bisect back to the contact so coarse steps do not leave gaps.
+    vec3 lo=p+N*.055+ray*(float((i-1)*(i-1))*.042),hi=q;
+    for(int k=0;k<4;k++){
+     vec3 m=.5*(lo+hi);
+     if(m.z>cameraPoint(.5+m.xy/(frustum*m.z)).z)hi=m;else lo=m;
+    }
+    uv=.5+hi.xy/(frustum*hi.z);surface=cameraPoint(uv);
+    // The reflecting plane itself is not a hit. Rounding there showed up
+    // as rings of dots across smooth ice.
+    float clear=smoothstep(.10+.012*p.z,.24+.02*p.z,dot(N,surface-p));
+    float contact=1.-smoothstep(.03,.14,abs(hi.z-surface.z));
+    color=mix(color,textureLod(textureSampler,uv,0.).rgb,.36*ice*clear*contact*smoothstep(0.,.1,edge));
     break;
    }
   }
@@ -247,9 +268,13 @@ $('quality').onchange=()=>{
  quality=$('quality').checked
  configureDepth();resize();temporalMode()
 }
+function difficulty(){
+ sim.state.drain=levels[level].drain
+ danger=hazards(r,sim.state,levels[level].hazard)
+}
 function lighting(){
  const power=lamp?1-day:0
- beam.intensity=power*4;sky.intensity=.14+(.81+.14*storm)*day
+ beam.intensity=power*4;sky.intensity=.25+(.70+.14*storm)*day
  gfx.update(cam.position,clock,storm,day,angle,cover,power,cam.getForwardRay().direction,quality)
  for(const m of gfx.mats)m.setVector3('pelvis',active?sim.p:hiddenPose)
   .setVector3('bootL',kit.boots[0].position).setVector3('bootR',kit.boots[1].position)
@@ -258,6 +283,8 @@ function lighting(){
 }
 function weather(){
  ;({storm,wind,day,angle,hour}=climate(clock,r.id,sim.p.z))
+ if(finale){storm=.03;wind=17}
+ else if(danger){storm=Math.max(storm,.97*danger.out.white);wind+=28*danger.out.white+24*danger.out.gust}
  sun.intensity=day*(1.08-.83*storm)
 
 }
@@ -265,42 +292,64 @@ function pause(){
  if(!active)return
  active=false;paused=true;keys.clear();drag=false;paint=true;document.exitPointerLock?.()
  $('hud').hidden=true;$('menu').hidden=false;$('reset').hidden=false
- select.hidden=false;select.value=done?(r.id+1)%8:r.id
- $('title').innerHTML=done?(r.id===7?'Summit<br>reached':'Stage<br>complete'):'Climb<br>paused'
- $('desc').textContent=done?(r.id===7?'8,849 m · You made it to the summit. Total climbing time '+Math.floor(elapsed/60)+' min '+Math.floor(elapsed%60)+' sec.':legs[r.id+1][7]):'V view · Alt + mouse orbit · J hide HUD · Mouse or arrows to look · Q / C left and right axes · Space assisted climb · F arrest · E clip · R reset · H drink · B oxygen · K repair · L headlamp · T resupply at camp.'
+ select.hidden=false;select.value=lost?lastCamp(r.id):done?(r.id+1)%8:r.id
+ $('level').disabled=!(lost||done&&r.id===7)
+ $('title').innerHTML=lost?'Climb<br>over':done?(r.id===7?'Summit<br>reached':'Stage<br>complete'):'Climb<br>paused'
+ $('desc').textContent=lost?'No rescues left. Recover at '+legs[lastCamp(r.id)][0]+' and try again with full supplies.':done?result+(r.id===7?'8,849 m · Total climbing time '+mmss(elapsed)+'.':legs[r.id+1][7]):'V view · Alt + mouse orbit · J hide HUD · Mouse or arrows to look · Alternate Q / C to climb · Space assisted climb, or breathe in time at rest · F brace · E clip · R reset · H drink · B oxygen · K repair · L headlamp · T resupply at camp. Falling, exposure and altitude injure you: '+rescues+' rescues left.'
  $('strain').style.opacity=0
- if(!done)save()
- else if(r.id<7){
-  saved={id:r.id+1,z:0,time:elapsed,vitals:sim.state.vitals,clock,cover}
+ if(!done&&!lost)save()
+ else{
+  // A finished or failed expedition must not resume beside the finish line.
+  saved=lost?{id:lastCamp(r.id),z:0,time:elapsed}:r.id<7?{id:r.id+1,z:0,time:elapsed,vitals:sim.state.vitals,clock,cover,rescues,level}:{id:0,z:0,time:0}
   try{localStorage.setItem(saveKey,JSON.stringify(saved))}catch{}
  }
  button()
 }
 function button(){
  const same=+select.value===r?.id
- const msg=paused&&!done&&same?'Resume':done&&r.id===7&&+select.value===0?'New expedition':done&&+select.value===r.id+1?'Next stage':!paused&&+select.value===saved.id&&(saved.z||saved.id)?'Continue':+select.value===0?'Begin ascent':'Start stage'
+ const msg=lost&&+select.value===lastCamp(r.id)?'Return to camp':paused&&!done&&!lost&&same?'Resume':done&&r.id===7&&+select.value===0?'New expedition':done&&+select.value===r.id+1?'Next stage':!paused&&+select.value===saved.id&&(saved.z||saved.id)&&(saved.level??level)===level?'Continue':+select.value===0?'Begin ascent':'Start stage'
  $('go').innerHTML=msg+' <span>→</span>'
 }
-select.onchange=()=>{button();$('desc').textContent=legs[+select.value][7]}
+select.onchange=()=>{button();$('desc').textContent=legs[+select.value][7];records()}
+function records(){
+ const id=+select.value,t=best(id,level)
+ $('record').textContent=(t?'Best '+mmss(t)+(medal(id,t)?' · '+medal(id,t):''):'No time set')+' · Gold '+mmss(medals[id][0])
+}
+$('level').value=level;$('look').value=settings.look;$('volume').value=settings.volume;volume(settings.volume)
+$('level').onchange=()=>{settings.level=level=+$('level').value;keep();button();records()}
+$('look').oninput=()=>{settings.look=+$('look').value;keep()}
+$('volume').oninput=()=>{settings.volume=+$('volume').value;volume(settings.volume);keep()}
 async function play(restart){
  if(busy)return
  start();const id=restart?r.id:+select.value
- const resume=!restart&&paused&&!done&&id===r.id
- const fromSave=!restart&&!paused&&saved.id===id
+ const resume=!restart&&paused&&!done&&!lost&&id===r.id
+ const fromSave=!restart&&!paused&&saved.id===id&&(saved.level===undefined||saved.level===level)
+ const again=restart&&!lost&&entry
  if(!resume){
   if(!paused)elapsed=fromSave?saved.time:0
   if(done&&r.id===7&&id===0)elapsed=0
-  const next=done&&id===r.id+1
+  const next=done&&!lost&&id===r.id+1
   const z=fromSave?saved.z:0
   if(id!==r.id)await load(id,z)
   else {sim.reset(z,true);face(z)}
   if(fromSave||next){
    if(saved.vitals)Object.assign(sim.state.vitals,saved.vitals)
-   clock=saved.clock||0;cover=saved.cover||0
-  }else if(restart||id===0){clock=0;cover=0}
+   clock=saved.clock||0;cover=saved.cover||0;rescues=saved.rescues??levels[level].rescues
+  }else if(again){
+   // Restarting returns the supplies you arrived with, not a full pack.
+   Object.assign(sim.state.vitals,entry.vitals);clock=entry.clock;cover=entry.cover;rescues=entry.rescues
+  }else{
+   Object.assign(sim.state.vitals,supplies());rescues=levels[level].rescues
+   if(restart||id===0){clock=0;cover=0}
+  }
+  difficulty();sim.state.energy=100
+  // Saves from before stage timing resume untimed and set no record.
+  timed=!(fromSave&&saved.z&&!Number.isFinite(saved.stageTime))
+  stageTime=fromSave&&saved.stageTime||0;clean0=fromSave&&saved.z?saved.clean===true:true
+  entry=fromSave&&saved.entry||{vitals:{...sim.state.vitals},clock,cover,rescues}
   save()
  }
- done=paused=false;active=true;hudAt=-1
+ lost=done=paused=false;finale=0;active=true;hudAt=-1;$('level').disabled=true
  $('menu').hidden=true;$('hud').hidden=clean
  canvas.focus()
  requestLook()
@@ -331,9 +380,9 @@ canvas.onmousedown=e=>{
 window.onmouseup=()=>drag=false
 document.onmousemove=e=>{
  if(!active||(!locked&&!drag&&e.target!==canvas))return
- if(third&&e.altKey)orbit+=e.movementX*.003
- else yaw+=e.movementX*.002
- pitch=clamp(pitch+e.movementY*.002,-1.46,1.54)
+ if(third&&e.altKey)orbit+=e.movementX*.003*settings.look
+ else yaw+=e.movementX*.002*settings.look
+ pitch=clamp(pitch+e.movementY*.002*settings.look,-1.46,1.54)
 }
 window.onblur=()=>pause()
 window.onkeydown=e=>{
@@ -342,6 +391,10 @@ window.onkeydown=e=>{
  if(e.code==='KeyM')$('sound').click()
  if(!active)return
  keys.add(e.code)
+ press(e)
+}
+function press(e){
+ if(finale){if(finale>1.2)endFinale();return}
  if(e.code==='KeyP'||e.code==='Escape')pause()
  const s=sim.state
  if(e.code==='KeyJ'){clean=!clean;$('hud').hidden=clean}
@@ -352,8 +405,11 @@ window.onkeydown=e=>{
  if(e.code==='KeyT'&&team.camp(sim.p)){
   Object.assign(s.vitals,{gear:100,oxygen:100,water:100,warmth:100,drinks:3,spare:1,repairs:2,sickness:0,damage:0})
   s.energy=100;tell('Camp · Warmed up and resupplied')
+ }else if(e.code==='KeyT'&&team.cache(sim.p)){
+  if(s.vitals.cached)tell('Cache already used')
+  else{s.vitals.cached=true;s.vitals.spare=1;s.vitals.drinks=Math.max(2,s.vitals.drinks);tell('Cache · Took a cylinder and a flask')}
  }
- if(e.code==='KeyR'){sim.reset(s.checkpoint);face(s.checkpoint);tell('Back at the last marker')}
+ if(e.code==='KeyR'){s.vitals.warmth=Math.max(0,s.vitals.warmth-5);sim.reset(s.checkpoint);face(s.checkpoint);tell('Back at the last marker · Lost heat')}
  if(e.code==='KeyE'){
   if(s.clip)s.clip=false
   else if(Math.abs(sim.p.x-r.line(sim.p.z))<2.1){s.clip=true;s.anchor=sim.p.z}
@@ -362,19 +418,53 @@ window.onkeydown=e=>{
 }
 window.onkeyup=e=>keys.delete(e.code)
 const down=k=>+keys.has(k)
+const alerts={avalanche:'AVALANCHE · Stop and hold F',braced:'Held on · The slide has passed',rock:'FALLING DEBRIS · Stop',whiteout:'Whiteout · Hold F when a gust comes',gust:'GUST · Hold F',rung:'A rung slipped · Steer back to centre',hit:'Knocked down · The rope held',fall:'Swept off the route · Returned to anchor'}
+function hazard(dt){
+ for(const event of danger.update(dt,sim.p)){
+  if(alerts[event])tell(alerts[event],event==='avalanche'?5:2.4)
+  if(event==='avalanche')rumble(danger.out.slide.side)
+  if(event==='land')step('axe',0,1.4)
+  if(event==='rung')step('ladder',0,1.5)
+  if(event==='hit'){clean0=false;step('skid',0,1.2)}
+  if(event==='fall'){clean0=false;sim.fall();danger.reset();face(sim.p.z)}
+ }
+}
+function collapse(){
+ clean0=false
+ if(rescues<=0){lost=true;pause();return}
+ rescues--;evacuate(sim.state.vitals);sim.state.energy=60
+ sim.reset(sim.state.checkpoint);danger.reset();face(sim.p.z);save()
+ tell('You collapsed · Rescued · '+rescues+' left',5)
+}
+function finish(){
+ done=true
+ const t=stageTime,fresh=timed&&record(r.id,level,t),m=medal(r.id,t)
+ result=!timed?'':'Stage time '+mmss(t)+(m?' · '+m+' medal':'')+(fresh?' · New best':'')+(clean0?' · Clean climb':'')+'. '
+ if(r.id<7){yaw=Math.PI+.4;pitch=.24;cam.rotation.set(pitch,yaw,0);pause();return}
+ // Clear the weather and circle the summit in low morning light.
+ finale=.001;keys.clear();clock=13;danger.reset();$('hud').hidden=true;$('finale').hidden=false
+}
+function endFinale(){finale=0;$('finale').hidden=true;pause()}
+function summit(dt){
+ finale+=dt;clock+=dt*.25;weather()
+ heading+=dt*.05;feet.update(dt,heading)
+ const a=heading+Math.PI*.8+finale*.24,d=4.6+finale*.22,x=sim.p.x+Math.sin(a)*d,z=sim.p.z+Math.cos(a)*d
+ cam.position.set(x,Math.max(sim.p.y+.9+finale*.06,r.ground(x,z)+.6),z)
+ cam.setTarget(sim.p.add(new V(0,.35,0)))
+ if(finale>17)endFinale()
+}
 function advance(dt){
  const {p,state:s}=sim
- clock+=dt;elapsed+=dt;notice-=dt;weather()
+ if(finale){summit(dt);return}
+ clock+=dt;elapsed+=dt;stageTime+=dt;notice-=dt;hazard(dt);weather()
  yaw+=(down('ArrowRight')-down('ArrowLeft'))*dt*1.7
  pitch=clamp(pitch+(down('ArrowDown')-down('ArrowUp'))*dt*1.25,-1.46,1.54)
  cover=clamp(cover+dt*(storm*.009-.0016*day))
- const event=sim.tick(dt,keys,yaw,wind,clock)
+ const event=sim.tick(dt,padKeys.length?new Set([...keys,...padKeys]):keys,yaw,wind,clock)
  if(event==='anchor'){save();tell('Anchor secured　·　'+Math.round(r.altitude(p.z))+' m')}
- if(event==='fall'){face(p.z);tell('Lost footing · Returned to anchor')}
- if(event==='finish'){
-  done=true;yaw=Math.PI+.4;pitch=.24
-  cam.rotation.set(pitch,yaw,0);pause();return
- }
+ if(event==='collapse'){collapse();if(lost)return}
+ if(event==='fall'){clean0=false;danger.reset();face(p.z);tell('Lost footing · Returned to anchor')}
+ if(event==='finish'){finish();return}
  team.update(clock)
  const turn=yaw-heading
  heading+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*14))
@@ -397,13 +487,26 @@ function hud(){
  const v=s.vitals
  $('balance').hidden=!s.ladder
  $('balance').value=clamp(.5+(p.x-r.line(p.z))/.82)
- $('stats').textContent='O₂ '+Math.round(v.oxygen)+'%  ·  Water '+Math.round(v.water)+'%  ·  Heat '+Math.round(v.warmth)+'%  ·  Gear '+Math.round(v.gear)+'%'
+ for(const [key,amount] of [['oxygen',v.oxygen],['water',v.water],['warmth',v.warmth],['gear',v.gear],['health',100-Math.max(v.damage,v.sickness)]]){
+  const el=$('v-'+key),low=amount<(key==='health'?60:30)
+  el.style.setProperty('--n',Math.round(amount));el.classList.toggle('low',low);el.classList.toggle('mid',!low&&amount<60)
+  el.lastElementChild.textContent=Math.round(amount)
+ }
+ // One ring serves both rhythms: pick swings on steep ground, breaths at rest.
+ const resting=s.motion<.08&&s.energy<99&&!s.ladder&&!s.taut&&!s.arrest,climbing=s.swing<1.6
+ $('rhythm').hidden=!(resting||climbing)
+ if(resting||climbing){
+  $('beat').style.transform='scale('+(climbing?.35+.65*s.flow:.55+.45*Math.sin(s.breath)).toFixed(2)+')'
+  $('rhythm').className=climbing?(s.flow>.55?'good':''):s.calm>.25?'good':s.calm<-.25?'bad':Math.sin(s.breath)>.45?'ready':''
+  $('rhythmText').textContent=climbing?'Flow '+Math.round(s.flow*100)+'%':'Breathe · Space on the inhale'
+ }
  $('time').textContent=String(Math.floor(hour)).padStart(2,'0')+' : '+String(Math.floor(hour%1*60)).padStart(2,'0')+(day<.5&&lamp?' · Lamp':'')
  $('frost').style.opacity=clamp(cover*.54+(100-v.warmth)*.008+v.damage*.005)
  $('strain').style.opacity=clamp((v.sickness-25)*.009)
- const hint=s.taut?'Tether loaded · Hold Space to recover or R to reset':s.sliding?'F · Arrest slide':s.arrest?'Bracing':v.warmth<12?'Frostbite · Reach camp':v.sickness>25?'Altitude sickness · Stop and rest':v.water<25&&v.drinks?'H · Drink':v.oxygen<20&&v.spare?'B · Change oxygen':v.gear<60&&v.repairs?'K · Repair':team.camp(p)?'T · Rest and resupply':s.exhausted?'Stop to catch your breath':s.hard&&!s.plant?'Hold SPACE + W · Plant ice axe':!s.clip?'E · Clip to rope':s.ladder?'Ladder · Steer A / D · Shift for balance':s.careful?'Careful footing':p.z<6?'V　View　 /　 WASD　Move　 /　 Shift　Careful steps　 /　 Space　Ice axe':''
+ const hint=danger.out.slide&&!s.arrest&&danger.out.slide.t<danger.out.slide.warn?'Hold F · Brace':s.taut?'Tether loaded · Hold Space to recover or R to reset':s.sliding?'F · Arrest slide':s.arrest?'Bracing':v.warmth<12?'Frostbite · Keep moving to stay warm':v.sickness>25?'Altitude sickness · Stop and rest':v.water<25&&v.drinks?'H · Drink':v.oxygen<20&&v.spare?'B · Change oxygen':v.gear<60&&v.repairs?'K · Repair':p.z<6&&r.id===0?'WASD · Move　 /　 Mouse · Look　 /　 Shift · Careful steps　 /　 V · View':needs(v)&&team.camp(p)?'T · Rest and resupply':team.cache(p)&&!v.cached?'T · Take oxygen from the cache':s.exhausted?'Stop to catch your breath':s.hard&&!s.plant?'Hold W and alternate Q / C to climb · Space assists':!s.clip?'E · Clip to rope':s.ladder?'Ladder · Steer A / D · Shift for balance':s.careful?'Careful footing':p.z<6?'Q / C　Climb　 /　 F　Brace　 /　 Shift　Careful steps　 /　 V　View':''
  if($('hint').textContent!==hint)$('hint').innerHTML=hint?'<span>'+hint+'</span>':''
 }
+const needs=v=>Math.min(v.oxygen,v.water,v.warmth,v.gear)<92||v.drinks<3||v.spare<1||v.repairs<2||v.damage>3
 let hudAt=-1
 async function init(){
  startupTimer=setTimeout(()=>recover(new Error('Graphics initialization timed out')),60000)
@@ -423,10 +526,12 @@ async function init(){
 // Keep the chase camera above the terrain, including when looking uphill.
 // The view never drives the harness or changes movement input.
 function view(){
+ if(finale)return
  cam.fov=third?1.02:1.2
+ const shake=danger.out.shake*.012
  if(!third){
   cam.position.copyFrom(eye)
-  cam.rotation.x=pitch;cam.rotation.y=yaw
+  cam.rotation.x=pitch+shake*Math.sin(clock*47);cam.rotation.y=yaw
   return
  }
  const p=sim.p,a=clamp(.23+pitch*.65,-.48,1.16)
@@ -440,10 +545,22 @@ function view(){
   lift=Math.max(lift,(floor+.32-y)/t)
  }
  cam.position.set(x-dx*range,y+lift,z-dz*range)
- cam.rotation.set(Math.atan2(lift,range),orbitAngle,0)
+ cam.rotation.set(Math.atan2(lift,range)+shake*Math.sin(clock*47),orbitAngle,0)
 }
 let firstFrame=true
+function pollPad(){
+ const pad=gamepad(),dt=Math.min(.05,engine.getDeltaTime()*.001)
+ if(!active){
+  padKeys=[]
+  if(pad.start&&!$('go').disabled&&!busy&&!failed)$('go').click()
+  return
+ }
+ padKeys=pad.keys
+ yaw+=pad.x*dt*2.6*settings.look;pitch=clamp(pitch+pad.y*dt*1.9*settings.look,-1.46,1.54)
+ for(const code of pad.taps){if(!active)break;press({code})}
+}
 function renderFrame(){
+ pollPad()
  if(busy||(!active&&!paint)||failed||loader.stopped)return
  paint=false
  if(active){
@@ -460,11 +577,13 @@ function renderFrame(){
   if(temporal?.isEnabled)temporal.factor=sim.state.motion>.04||sim.state.hand||sim.state.stumble>.08?1:.48
   cam.getViewMatrix(true)
   kit.second.setEnabled(sim.state.hand===-1)
-  kit.pose(sim.p,sim.state,third?heading:yaw,cover,Math.min(.05,engine.getDeltaTime()*.001),wind,clock,feet.motion,third,pitch)
-  if(clock>=hudAt||clock<hudAt-.09){hud();hudAt=clock+.08}
+  const outside=third||finale>0
+  kit.pose(sim.p,sim.state,outside?heading:yaw,cover,Math.min(.05,engine.getDeltaTime()*.001),wind,clock,feet.motion,outside,finale?0:pitch)
+  if(clock>=hudAt||clock<hudAt-.09){hud();hudAt=clock+.04}
  }
  for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(active&&(item===kit.second?sim.state.hand===-1:item!==kit.left||sim.state.hand!==-1))
- fx.update(storm,wind,clock,day,active,sim.state,sim.p,heading,third)
+ fx.update(storm,wind,clock,day,active,sim.state,sim.p,heading,third||finale>0)
+ show.update(danger.out,day)
  lighting();sound(wind,yaw,sim.state,active,r.id,clock,cover);scene.render()
  if(loading){loading=false;loader.done()}
  if(firstFrame){
@@ -472,7 +591,7 @@ function renderFrame(){
   clearTimeout(startupTimer)
   select.hidden=false
   if(saved.id||saved.z)$('desc').textContent='Resume at '+r.name+' or choose a different stage.'
-  $('go').disabled=false;button()
+  $('go').disabled=false;button();records()
  }
 }
 init().catch(recover)

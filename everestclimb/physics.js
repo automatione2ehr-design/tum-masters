@@ -1,5 +1,5 @@
-import {clamp} from './route.js'
-import {conditions,supplies} from './expedition.js?v=14'
+import {clamp} from './route.js?v=17'
+import {conditions,supplies} from './expedition.js?v=17'
 const B=BABYLON,V=B.Vector3,{abs,min,max,hypot,exp,cos,sin}=Math
 export const havok=HavokPhysics({locateFile:f=>new URL('../racecar/vendor/'+f,document.baseURI).href})
 export function physics(scene,r,terrain,hk){
@@ -49,13 +49,20 @@ export function physics(scene,r,terrain,hk){
   }
  }
  const p=pelvis.position
-const resting=()=>({breath:0,bite:0,loadRight:.5,stumble:0,accelX:0,accelZ:0,tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:false,motion:0,exhausted:false,plant:false,careful:false,grounded:true,dx:0,dz:0,rise:0,distance:0,phase:0,hard:false,ladder:false,sliding:false,taut:false,fall:0})
- const state={vitals:supplies(),output:1,...resting(),clip:true,energy:100,anchor:0,checkpoint:0}
+const resting=()=>({breath:0,down:0,flow:0,swing:9,lastHand:0,calm:0,breathMark:-1,pressed:false,bite:0,loadRight:.5,stumble:0,accelX:0,accelZ:0,tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:false,motion:0,exhausted:false,plant:false,careful:false,grounded:true,dx:0,dz:0,rise:0,distance:0,phase:0,hard:false,ladder:false,sliding:false,taut:false,fall:0})
+ const state={vitals:supplies(),output:1,drain:1,...resting(),clip:true,energy:100,anchor:0,checkpoint:0}
  function reset(z=0,fresh=false){
   if(fresh)state.vitals=supplies()
   const x=line(z)-(gap(z)?0:.48)
   teleport(pelvis,body,new V(x,(gap(z)?height(z)+.14:ground(x,z))+.91,z))
-  Object.assign(state,{...resting(),anchor:z,checkpoint:z,energy:100,clip:true})
+  // Returning to a marker never restores stamina.
+  Object.assign(state,{...resting(),anchor:z,checkpoint:z,energy:fresh?100:state.energy,clip:true})
+ }
+ function fall(){
+  const v=state.vitals
+  v.gear=max(0,v.gear-12);v.damage=min(100,v.damage+14);v.warmth=max(0,v.warmth-10)
+  state.energy=clamp(state.energy,30,70)
+  reset(state.checkpoint);return 'fall'
  }
  reset()
  function tick(dt,keys,yaw,wind,clock){
@@ -71,7 +78,7 @@ const resting=()=>({breath:0,bite:0,loadRight:.5,stumble:0,accelX:0,accelZ:0,ten
    const sign=Math.sign(dz),ahead=approach?1.05:1.65
    const aim=(line(z+sign*ahead)-x-(approach?0:.49))/ahead
    // Allow the player to steer through turns, but follow the narrow ladder rails.
-   const assist=approach?1:clamp(.63+abs(off+.49)*.37,.63,.96)
+   const assist=approach?1:clamp(.42+abs(off+.49)*.6,.42,.96)
    dx=dx*(1-assist)+aim*assist;dz=dz*(1-assist)+sign*assist
   }
   const l=hypot(dx,dz)||1;dx/=l;dz/=l
@@ -83,16 +90,27 @@ const resting=()=>({breath:0,bite:0,loadRight:.5,stumble:0,accelX:0,accelZ:0,ten
   const hard=rise>(state.hard?.94:1.12)&&!approach,thin=clamp((r.altitude(z)-5364)/3485)
   const tired=state.energy<(state.exhausted?19:2.5),miss=on&&abs(off)>.41
   const hand=keys.has('KeyQ')?-1:keys.has('KeyC')?1:0
-  state.strike=!!hand&&(state.hand!==hand||state.stroke>=.9)
+  // Alternate the picks in tempo to build flow. Repeating a side breaks it.
+  state.swing+=dt;state.down=max(0,state.down-dt)
+  const swung=!!hand&&state.hand!==hand
+  if(swung){
+   if(state.lastHand){
+    const tempo=hand===-state.lastHand&&state.swing>.32&&state.swing<1.4
+    state.flow=clamp(state.flow+(tempo?.2:-.3))
+   }
+   state.lastHand=hand;state.swing=0
+  }else if(state.swing>1.6)state.flow=max(0,state.flow-dt*.4)
+  const manual=!!hand||state.swing<1.1
+  state.strike=!!hand&&(swung||state.stroke>=.9)
   state.stroke=state.strike||!hand?0:(state.stroke||0)+dt;state.hand=hand
-  const arrest=keys.has('KeyF')&&!on&&!tired
-  const plant=(keys.has('Space')||keys.has('KeyQ')||keys.has('KeyC')||arrest)&&!approach&&!tired
-  const engaged=walk&&!arrest&&(!hard||plant)&&!tired
+  const arrest=keys.has('KeyF')&&!on
+  const plant=(keys.has('Space')||walk&&manual||hand||arrest)&&!approach&&(!tired||arrest)
+  const engaged=walk&&!arrest&&(!hard||plant)&&!tired&&!state.down
   const power=state.output*(1-.12*thin)*(.81+.19*state.energy/100)
-  const speed=approach?.91:plant?(hand?1.23+.24*cos(state.stroke*7):1.23):1.87
+  const speed=approach?.91:plant?(manual?.98+.82*state.flow+(hand?.2*cos(state.stroke*7):0):1.2):1.87
   const direction=f<0?.7:s?.81:1
   const downhill=1/(1+.29*max(0,-rise))
-  const pace=speed*direction*power*downhill*(careful?.56:1)/hypot(1,rise)
+  const pace=speed*direction*power*downhill*(careful?.56:1)*(state.clip?1:1.15)/hypot(1,rise)
   // Transfer weight after each axe placement instead of pulsing on a wall clock.
   const stride=engaged?pace*(plant?1-.14*cos(state.phase-.5):1-.045*cos(state.phase*2)):0
   // Transfer the load between crampons over the stride. Sample the grade
@@ -115,7 +133,7 @@ const resting=()=>({breath:0,bite:0,loadRight:.5,stumble:0,accelX:0,accelZ:0,ten
   const grip=arrest?6:tired?.73:plant?(2.95+1.7*state.bite)*traction:(1.54-wind*.002+(careful?.22:0))*traction
   state.breath+=dt*(1.74+thin*.85+(1-state.energy/100)*1.32+(engaged?.67:0))
   const slip=grade>grip&&(!state.clip||engaged)&&!on
-  state.stumble+=((slip?1:state.taut?.68:0)-state.stumble)*(1-exp(-dt*9))
+  state.stumble+=((slip||state.down?1:state.taut?.68:0)-state.stumble)*(1-exp(-dt*9))
   const pullingBack=state.clip&&(miss||abs(off)>1.56||y<h-.17)
   const foot=!miss&&y>h-.21&&y<h+1.67
   const support=foot
@@ -179,8 +197,17 @@ const resting=()=>({breath:0,bite:0,loadRight:.5,stumble:0,accelX:0,accelZ:0,ten
   // On ladders place a foot every other rung.
   const length=on?V.Distance(uz(on[0]),uz(on[1])):0
   const strideLength=on?length/Math.ceil(length/.26)*(careful?1:2):stepLength
-  const drain=(.81+max(0,rise)*1.21+plant*.55+wind*.009)*(1+thin*.59)
-  const change=(miss&&state.clip&&keys.has("Space"))?-6:tired?6:engaged?-drain*(careful?.45:1):walk?0:(9-2.5*thin)*state.output*(.4+.006*state.vitals.water)
+  const drain=(.81+max(0,rise)*1.21*(1-.35*state.flow)+(plant?(manual?.55-.5*state.flow:.6):0)+wind*.009)*(1+thin*.59)*(state.clip?1:.88)
+  // Resting breaths: press Space near the top of each inhale.
+  const press=keys.has('Space')&&!state.pressed;state.pressed=keys.has('Space')
+  state.calm*=exp(-dt*2.5)
+  if(press&&!walk&&foot&&!approach&&state.energy<99){
+   const cycle=Math.floor(state.breath/(2*Math.PI))
+   const good=sin(state.breath)>.45&&cycle!==state.breathMark
+   state.breathMark=cycle;state.calm=good?1:-1
+   if(good){state.energy=min(100,state.energy+10);state.vitals.sickness=max(0,state.vitals.sickness-1.5)}
+  }
+  const change=(miss&&state.clip&&keys.has("Space"))?-6:tired?6:engaged?-drain*(careful?.45:1):walk?0:(11-2.5*thin)*state.output*(.4+.006*state.vitals.water)
   state.energy=clamp(state.energy+dt*change,0,100)
   Object.assign(state,{arrest,motion,grounded,distance,plant:plant&&moving,exhausted:tired,careful,
    strideLength,phase:state.phase+Math.PI*distance/strideLength,dx:(p.x-x)/dt,dz:(p.z-z)/dt,rise:actualRise,
@@ -188,11 +215,13 @@ const resting=()=>({breath:0,bite:0,loadRight:.5,stumble:0,accelX:0,accelZ:0,ten
   if(!state.clip&&(miss||abs(off)>5.4||y<h-.25))state.fall+=dt
   else state.fall=0
   if(state.fall>.42||y<h-2.8||z< -2||abs(off)>8){
-   state.vitals.gear=max(0,state.vitals.gear-12);reset(state.checkpoint);return 'fall'
+   return fall()
   }
+  // Recovery runs earlier in the tick, so allow for one step of it.
+  if(state.vitals.damage>=99.5||state.vitals.sickness>=99.5)return 'collapse'
   if(p.z>=end-1&&!state.fall)return 'finish'
   const mark=Math.floor(p.z/40)*40
   if(mark>state.checkpoint&&!gap(mark)&&!state.fall){state.checkpoint=mark;return 'anchor'}
  }
- return {p,state,reset,tick,scatter,body}
+ return {p,state,reset,fall,tick,scatter,body}
 }

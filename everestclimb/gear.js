@@ -1,4 +1,4 @@
-import {alpine} from './alpine.js?v=16'
+import {alpine} from './alpine.js?v=17'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder
 export function gear(scene,cam,r,casters,contact){
  const {line,ground,height,gap,spans,id,end}=r
@@ -42,7 +42,7 @@ export function gear(scene,cam,r,casters,contact){
   if(!mats[hex]){
    const m=mats[hex]=new B.StandardMaterial(hex,scene)
    m.diffuseColor=B.Color3.FromHexString('#'+hex)
-   const metal=['929fa9','b0bbc6','b1bcbe','c7cbd2','98a6af','8797a8'].includes(hex)
+   const metal=['929fa9','b0bbc6','b1bcbe','c7cbd2','a4adb5','98a6af','8797a8'].includes(hex)
    const glove=['18212c','1a2028','303844','303845','3a3d40'].includes(hex)
    m.diffuseTexture=metal?steel:banners.includes(hex)?stamp:hex==='ff4813'?rope:fabric
    if(glove)m.bumpTexture=knurl
@@ -153,12 +153,12 @@ export function gear(scene,cam,r,casters,contact){
   mesh.material.backFaceCulling=false;mesh.material.twoSidedLighting=true
   return mesh
  }
- if([0,2,4].includes(id)){
-  for(let i=0;i<(id===0?16:6);i++){
-   const z=-4+Math.floor(i/2)*4.7+(rnd()-.5)*.65
-   const x=line(z)+(i%2?1:-1)*(4.4+rnd()*3)
+ if([0,2,4,5].includes(id)){
+  for(let i=0;i<(id===0?16:id===5?2:6);i++){
+   const z=(id===5?7:-4)+Math.floor(i/2)*4.7+(rnd()-.5)*.65
+   const x=line(z)+(i%2?1:-1)*(id===5?3.1:4.4+rnd()*3)
    const y=ground(x,z)-.16
-   const radius=1.7+rnd()*.53,H=1.48+rnd()*.41,rot=(i%2?PI:0)+.47*(rnd()-.5)
+   const radius=(id===5?1.25:1.7)+rnd()*.53,H=1.48+rnd()*.41,rot=(i%2?PI:0)+.47*(rnd()-.5)
    const shell=['ba491c','ee941c','d89e1d','cc4c16'][i%4]
    contact(x,z,radius*1.36,radius*1.16,1)
    const point=(a,t,lift=0)=>{
@@ -281,28 +281,37 @@ export function gear(scene,cam,r,casters,contact){
   const x=-.042-i*.023
   ball(new V(x,.215-.004*i,-x*.31-.009),.011,.011,.005,'202732',axe)
  }
- ball(new V(0,.21,0),.065,.058,.058,black,axe)
- ball(new V(.02,-.055,-.021),.126,.145,.127,black,axe)
- ball(new V(.018,-.017,-.059),.057,.102,.058,black,axe).rotation.z=.74
+ // Slim forged head, wedged onto the shaft.
+ rod(new V(0,.185,0),new V(0,.226,0),.0225,metal,axe)
+ rod(new V(-.035,.2145,.0109),new V(.05,.215,-.0155),.0115,metal,axe)
+ ball(new V(.036,-.045,-.024),.072,.142,.092,black,axe)
  // Ferrule, adze, ribbed grip, stitched knuckles and a second hand on the ascender.
- const adze=M.CreateBox('adze',{width:.087,height:.011,depth:.06},scene)
- attach(adze,new V(.098,.217,-.04),'a4adb5',axe);adze.rotation.z=-.12
+ // The adze flares from the head to a thin, downturned cutting edge.
+ const adze=M.CreateRibbon('adze',{pathArray:[1,-1].map(face=>Array.from({length:9},(_,i)=>i/8).map(t=>[t,face])).flatMap(row=>[-1,1].map(edge=>row.map(([t,face])=>
+  new V(.04+.088*t,.216-.03*t*t+face*.0055*(1-.8*t),-.0124-.0273*t+edge*face*(.009+.021*t))))),closeArray:true,sideOrientation:B.Mesh.DOUBLESIDE},scene)
+ attach(adze,V.Zero(),metal,axe)
  for(const y of [.059,.17,.179,.188])rod(new V(0,y,0),new V(0,y+.006,0),.021,black,axe)
  for(let i=0;i<6;i++)rod(new V(0,.077+i*.01,0),new V(0,.081+i*.01,0),.0194,'faac45',axe)
  ball(new V(.003,.212,-.029),.019,.019,.012,metal,axe)
  const left=new B.TransformNode('ascender',scene);left.parent=reach
  for(const hand of [left,axe]){
   const sign=hand===left?-1:1
+  // Curled fingers wrap the shaft as tapered tubes, with padded knuckles.
+  const curl=(k,from,to,rad,thick,y,drop)=>{
+   const path=[]
+   for(let i=0;i<=10;i++){
+    const a=from+(to-from)*i/10
+    path.push(new V(sign*rad*cos(a),y-drop*i/10,rad*sin(a)))
+   }
+   return attach(M.CreateTube('finger',{path,tessellation:12,cap:B.Mesh.CAP_ALL,
+    radiusFunction:i=>thick*(1-.2*i/10)*(1+.07*sin(i*2.1))*Math.sqrt(Math.min(1,(10.35-i)/1.4))},scene),V.Zero(),k,hand)
+  }
   for(let k=0;k<4;k++){
-   ball(new V(-sign*.031,.001-k*.029,.004),.069,.035,.075,'303844',hand)
-   ball(new V(-sign*.045,.004-k*.029,-.013),.048,.03,.046,'1a2028',hand)
-   rod(new V(-sign*.06,.01-k*.029,-.023),new V(-sign*.031,.01-k*.029,-.035),.0024,'b49764',hand)
+   const y=.004-k*.0305,size=[.0168,.0176,.0168,.0148][k]
+   curl('18212c',-.55,3.75,.036,size,y,.005)
+   const pad=ball(new V(sign*.049,y,.012),.022,.026,.036,'303844',hand);pad.rotation.y=-sign*.3
   }
-  for(let k=0;k<3;k++){
-   const pad=ball(new V(sign*.027,-.012-.023*k,-.075),.083,.026,.025,'303845',hand)
-   pad.rotation.z=sign*.19
-   rod(new V(sign*.006,-.019-.023*k,-.086),new V(sign*.046,-.011-.023*k,-.086),.0014,'a8976e',hand)
-  }
+  curl('303845',-1.0,-3.35,.040,.0185,.024,.018)
   // The wrist seal follows the glove. The forearm bends independently.
   const palm=new V(sign*.033,-.068,-.047),cuff=new V(sign*.084,-.137,-.116)
   rod(palm,cuff,.074,'18212c',hand)
@@ -315,8 +324,7 @@ export function gear(scene,cam,r,casters,contact){
    rod(p,p.add(new V(sign*.008,-.005,.001)),.0016,'b49764',hand)
   }
  }
- ball(new V(-.02,-.054,-.019),.129,.15,.126,black,left)
- ball(new V(-.011,-.018,-.055),.071,.11,.068,'3a3d40',left).rotation.z=-.6
+ ball(new V(-.036,-.045,-.024),.072,.142,.092,black,left)
  rod(new V(0,-.13,0),new V(0,.06,0),.021,'feb033',left)
  rod(new V(0,.03,0),new V(.052,.055,0),.015,metal,left)
  rod(new V(.052,.05,0),new V(.052,-.08,0),.011,metal,left)
@@ -543,7 +551,8 @@ export function gear(scene,cam,r,casters,contact){
   // Head pitch can exceed the arms' range. Keep wrists in front of
   // the chest when looking at the crampons or straight into the sky.
   const {transfer,flex,lean,twist}=motion
-  const dressed=!!(third&&rig)
+  // Swap suits only once the detailed one can draw, never leaving a gap.
+  const dressed=!!(third&&rig?.mesh.isReady(true))
   if(wearing!==dressed){
    wearing=dressed
    for(const part of shellParts)part.isVisible=!dressed

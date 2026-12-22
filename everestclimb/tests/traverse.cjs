@@ -43,7 +43,24 @@ async function run(){
    sim.reset(35);s.clip=false
    assert.equal(tick('KeyD',3),'fall')
   }
+  // Going back to a marker must not refill stamina.
+  s.energy=20;sim.reset(10);assert.equal(s.energy,20)
   if(id===3){
+   // Alternating in tempo builds flow and outpaces repeating one side.
+   const swing=order=>{
+    sim.reset(60,true);const z=p.z
+    for(let n=0;n<16;n++){tick('KeyW '+order[n%2],.35);tick('KeyW',.25)}
+    return [p.z-z,s.flow]
+   }
+   const pair=swing(['KeyQ','KeyC']),same=swing(['KeyQ','KeyQ'])
+   assert(pair[1]>.9&&same[1]<.1&&pair[0]>same[0]*1.2)
+   // Breathing on the inhale recovers faster than waiting.
+   const recover=breathe=>{
+    sim.reset(60,true);s.energy=10
+    for(let n=0;n<300;n++)tick(breathe&&Math.sin(s.breath)>.8?'Space':'',1/60)
+    return s.energy
+   }
+   assert(recover(true)>recover(false)+8)
    sim.reset(60,true);s.clip=false
    tick("",.3);assert(s.sliding && s.dz<-.1,"steep ice should accelerate an unprotected slide")
    tick("KeyF",.65);assert(!s.sliding && s.motion<.05,"axe should stop the slide")

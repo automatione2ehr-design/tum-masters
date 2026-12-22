@@ -1,9 +1,10 @@
-let ctx,bus,wind,music=true,next=0,note=0,buffer
+let ctx,out,level=.8,bus,wind,music=true,next=0,note=0,buffer
+export function volume(v){level=v*v;out?.gain.setTargetAtTime(level,ctx.currentTime,.05)}
 export function toggle(){music=!music;if(bus)bus.gain.setTargetAtTime(music?.18:0,ctx.currentTime,.16);return music}
 function noise(freq){
  const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain()
  n.buffer=buffer;n.loop=true;f.type='bandpass';f.frequency.value=freq;f.Q.value=.7
- n.connect(f).connect(g).connect(ctx.destination);n.start()
+ n.connect(f).connect(g).connect(out);n.start()
  return [n,g]
 }
 // Five distinct takes for each contact, on a 600 ms grid.
@@ -32,7 +33,7 @@ export function step(type,side=0,weight=1){
  source.playbackRate.value=(field&&type==='ice'?1.11:type==='snow'?.99-.14*depth:.947)+Math.random()*.092+side*.012
  pan.pan.value=side*.17
  g.gain.value=(type==='axe'?.64:.51)*weight*(.93+Math.random()*.12)
- source.connect(g).connect(pan).connect(ctx.destination)
+ source.connect(g).connect(pan).connect(out)
  if(type==='axe'||type==='ladder')pan.connect(echo)
  if(type==='snow'&&depth>.18){
   const [crust,level]=noise(540-250*depth)
@@ -47,6 +48,7 @@ export function step(type,side=0,weight=1){
 export function start(){
  if(ctx)return ctx.resume()
  ctx=new AudioContext({latencyHint:'interactive'})
+ out=ctx.createGain();out.gain.value=level;out.connect(ctx.destination)
  recording.then(async bytes=>{if(bytes)crunch=await ctx.decodeAudioData(bytes)}).catch(console.warn)
  samples.then(async bytes=>{if(bytes)bank=await ctx.decodeAudioData(bytes)}).catch(console.warn)
  buffer=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate)
@@ -55,11 +57,11 @@ export function start(){
  echo=ctx.createDelay(1);echo.delayTime.value=.27
  const wall=ctx.createBiquadFilter(),wet=ctx.createGain()
  wall.frequency.value=940;wet.gain.value=.13
- echo.connect(wall).connect(wet).connect(ctx.destination)
+ echo.connect(wall).connect(wet).connect(out)
  mask=noise(2180)[1];mask.gain.value=0
  breath=noise(1060)[1];breath.gain.value=0
  space=ctx.createPanner();space.panningModel='HRTF';space.rolloffFactor=0
- wind=noise(370)[1];wind.disconnect();wind.connect(space).connect(ctx.destination);wind.gain.value=.05;bus=ctx.createGain();bus.gain.value=music?.18:0;bus.connect(ctx.destination)
+ wind=noise(370)[1];wind.disconnect();wind.connect(space).connect(out);wind.gain.value=.05;bus=ctx.createGain();bus.gain.value=music?.18:0;bus.connect(out)
 }
 export function sound(speed,yaw,state,active,id,clock,cover){
  if(!ctx)return
@@ -85,7 +87,7 @@ export function sound(speed,yaw,state,active,id,clock,cover){
   step('axe',side,.33)
   const [crack,gain]=noise(175)
   const bearing=ctx.createStereoPanner()
-  bearing.pan.value=side*.76;gain.disconnect();gain.connect(bearing).connect(ctx.destination)
+  bearing.pan.value=side*.76;gain.disconnect();gain.connect(bearing).connect(out)
   bearing.connect(echo)
   gain.gain.setValueAtTime(.22,t)
   gain.gain.exponentialRampToValueAtTime(.001,t+1.32);crack.stop(t+1.4)
@@ -120,7 +122,7 @@ export function rumble(side){
  if(!ctx)return
  const t=ctx.currentTime,[n,g]=noise(92)
  const pan=ctx.createStereoPanner()
- pan.pan.value=side*.82;g.disconnect();g.connect(pan).connect(ctx.destination)
+ pan.pan.value=side*.82;g.disconnect();g.connect(pan).connect(out)
  g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.76,t+1.4)
  g.gain.exponentialRampToValueAtTime(.001,t+6);n.stop(t+6)
  pan.connect(echo)
