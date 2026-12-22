@@ -94,3 +94,11 @@ Apache 2.0, see ../racecar/vendor/APACHE.txt.
 Additional vertical reach and weight transfer curves derived from CMU
 Graphics Lab clip 13_33 (ladder climb), credited above. Ice axe actions
 are driven by procedural IK, not footage of an Everest expedition.
+
+Reel export
+render/mp4-muxer.js is mp4-muxer 5.2.2 by Vanilagy, MIT. See
+render/mp4-muxer-LICENSE.txt. render/score.mp3 is original synthesized music.
+Facts: summit limestone, Montana State University and HKU Stephen Hui Museum;
+icefall movement and repairs, Wikipedia and alanarnette.com; boiling point,
+Engineering ToolBox; cold extreme, Int. J. Environ. Res. Public Health 2021;
+wind, Weather Underground (175 mph estimate, February 2004); oxygen, CNN.

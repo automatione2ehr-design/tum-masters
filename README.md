@@ -19,6 +19,12 @@ and M toggles sound. Draft within 25 metres of a rival to recharge nitro.
 Clean passes add 0.65 seconds. Every kilometre adds time, with smaller
 bonuses at later gates. The personal best is stored in the browser.
 
+### Everest reel
+
+`/everestclimb/render/` renders a 30 second vertical reel from the game on
+your own GPU and saves it as a 1080 × 1920 MP4. Use Chrome or Edge on Windows
+or Mac. Add `?frames=6` for a quick check of all ten scenes.
+
 ## [Shadow Boxer](https://www.arpitkarwasara.in/shadowboxer/)
 
 Webcam boxing. Serve the repository root and open /shadowboxer/. The camera
