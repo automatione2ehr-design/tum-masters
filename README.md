@@ -24,3 +24,10 @@ bonuses at later gates. The personal best is stored in the browser.
 `/everestclimb/render/` renders a 30 second vertical reel from the game on
 your own GPU and saves it as a 1080 × 1920 MP4. Use Chrome or Edge on Windows
 or Mac. Add `?frames=6` for a quick check of all ten scenes.
+
+### Everest climber
+
+`everestclimb/climber.bin` is built by `everestclimb/tools/climber.py` from the
+CC0 MakeHuman base mesh (needs numpy, scipy, trimesh and embreex, plus the
+`data/mpfb2` folder of the `anny` Python package). `body.js` poses it and
+`tests/body.cjs` checks planted boots, ice axe placements and limb reach.

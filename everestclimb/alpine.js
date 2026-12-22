@@ -1,24 +1,30 @@
-// Expedition mesh in bind coordinates. Bone palettes use independent absolute
-// transforms because both feet and both hands have world-space IK targets.
-const B=BABYLON,V=B.Vector3,Q=B.Quaternion
+// The third-person climber: one skinned mesh for the body, clothing, pack and
+// tools. body.js poses it. Vertices carry colour, a material code and baked
+// ambient occlusion, so the whole figure is one draw call.
+const B=BABYLON,Q=B.Quaternion
 const vertexSource=`
 precision highp float;
 attribute vec3 position;
 attribute vec3 normal;
 attribute vec2 uv;
+attribute vec4 color;
 uniform mat4 world;
 uniform mat4 viewProjection;
 #include<bonesDeclaration>
 varying vec3 P;
 varying vec3 N;
 varying vec3 rest;
-varying vec2 tex;
+varying vec3 restN;
+varying vec4 dye;
+varying vec3 tailor;
 void main(){
  mat4 finalWorld=world;
  #include<bonesVertex>
  P=(finalWorld*vec4(position,1.)).xyz;
  N=normalize(mat3(finalWorld)*normal);
- tex=uv;rest=position;
+ float code=floor(color.a);
+ tailor=vec3(uv,color.a-code);
+ rest=position;restN=normal;dye=vec4(color.rgb,code);
  gl_Position=viewProjection*vec4(P,1.);
 }`
 const fragmentSource=`
@@ -26,127 +32,154 @@ precision highp float;
 varying vec3 P;
 varying vec3 N;
 varying vec3 rest;
-varying vec2 tex;
-uniform sampler2D fabric;
-uniform sampler2D relief;
-uniform sampler2D finish;
+varying vec3 restN;
+varying vec4 dye;
+varying vec3 tailor;
 uniform sampler2D weave;
 uniform vec3 eye;
 uniform vec3 sun;
 uniform float daylight;
 uniform float frost;
-uniform float tension;
 uniform float storm;
+float hash(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.54);}
+float noise(vec3 p){
+ vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(hash(i),hash(i+vec3(1.,0.,0.)),f.x),mix(hash(i+vec3(0.,1.,0.)),hash(i+vec3(1.,1.,0.)),f.x),f.y),
+  mix(mix(hash(i+vec3(0.,0.,1.)),hash(i+vec3(1.,0.,1.)),f.x),mix(hash(i+vec3(0.,1.,1.)),hash(i+vec3(1.)),f.x),f.y),f.z);
+}
+// Tilt a normal by the screen-space slope of a height field, in metres.
+vec3 bump(vec3 n,float h){
+ vec3 dx=dFdx(P),dy=dFdy(P),r1=cross(dy,n),r2=cross(n,dx);
+ float det=dot(dx,r1);
+ return normalize((abs(det)+1.e-14)*n-sign(det)*(dFdx(h)*r1+dFdy(h)*r2));
+}
+vec3 panel(vec3 c,vec3 a,vec3 b){
+ float t=dot(c-a,b-a)/dot(b-a,b-a),w=max(.02,fwidth(t)*.7);
+ return mix(a,b,smoothstep(.5-w,.5+w,t));
+}
 void main(){
  vec3 n=normalize(N),v=normalize(eye-P);
- vec3 dx=dFdx(P),dy=dFdy(P);
- vec2 a=dFdx(tex),b=dFdy(tex);
- vec3 u=cross(dy,n),w=cross(n,dx);
- vec3 t=u*a.x+w*b.x,h=u*a.y+w*b.y;
- vec3 d=texture2D(relief,tex).xyz*2.-1.;
- vec3 dye=texture2D(fabric,tex).rgb;
- float cloth=smoothstep(.08,.36,dye.r-dye.b);
- // Match the orange down suit worn in first person. Keep the scan's shading.
- dye=mix(dye,vec3(1.32,.60,.16)*dye.r,cloth);
- vec2 threads=texture2D(weave,tex*2.).xy*2.-1.;
- d.xy+=.41*threads*cloth;
- float fold=rest.y*86.+.57*sin(23.*rest.x+7.*rest.z)+.26*sin(rest.y*37.+14.*rest.z);
- float crease=abs(rest.x)>.235?rest.y-.26:rest.y+.44;
- float joint=exp(-132.*crease*crease);
- fold+=joint*(.83+.52*tension)*sin(116.*crease+28.*rest.z+22.*rest.x);
- float ridge=pow(.5+.5*cos(fold),9.)*cloth;
- n=normalize(n+vec3(0.,.24*sin(fold)*cloth-.67*ridge,0.));
- n=normalize(n+(t*d.x+h*d.y)*inversesqrt(max(1.e-17,max(dot(t,t),dot(h,h)))));
- vec3 c=dye,m=texture2D(finish,tex).rgb;
- float seam=1.-smoothstep(.001,.006,abs(abs(rest.x)-.185+.018*sin(rest.y*18.)));
- c*=1.-.21*ridge-.16*cloth*seam;
- c+=cloth*vec3(.058,.028,.016)*pow(1.-abs(clamp(dot(n,v),-1.,1.)),3.);
- float grain=fract(sin(dot(floor(tex*2048.),vec2(12.99,78.23)))*43758.54);
- float powder=smoothstep(.35,.94,n.y+grain*.32)*min(1.,frost*1.8);
- c=mix(c,vec3(.78,.87,.97),powder);
- float rough=mix(clamp(m.g,.22,.96),.91,powder);
- float metal=m.b*(1.-powder);
- float nl=max(dot(n,sun),0.),nv=max(dot(n,v),.01);
- vec3 halfV=normalize(v+sun);
- float nh=max(0.,dot(n,halfV)),k=(rough+1.)*(rough+1.)*.125;
- float r4=pow(rough,4.);
- float D=r4/(3.14159*pow(nh*nh*(r4-1.)+1.,2.));
- vec3 F=mix(vec3(.042),c*c,metal);
- F+= (1.-F)*pow(1.-clamp(dot(halfV,v),0.,1.),5.);
- vec3 spec=D*F*.25/(mix(nv,1.,k)*mix(nl,1.,k));
- vec3 bounce=mix(vec3(.38,.46,.55),vec3(.51,.65,.88),n.y*.5+.5);
- vec3 radiance=c*c*bounce+vec3(1.,.86,.69)*(c*c*(1.-metal)+spec)*nl*1.42*(1.-.84*storm);
- radiance+=bounce*(F*(1.-rough)*.52+.072*pow(1.-nv,3.));
- radiance*=mix(.085,1.,daylight);
- gl_FragColor=vec4(sqrt(max(vec3(0.),radiance/(.78+.48*radiance))),1.);
+ float m=floor(dye.a+.5),ao=clamp(tailor.z*1.04,0.,1.);
+ float nearby=clamp(1.6-length(eye-P)*.16,0.,1.);
+ vec3 c=pow(dye.rgb,vec3(2.2));
+ float rough=.7,metal=0.,sheen=0.,skin=0.,h=0.;
+ vec3 q=abs(restN);
+ vec2 st=q.z>q.x&&q.z>q.y?rest.xy:q.x>q.y?rest.zy:rest.xz;
+ // Take every derivative outside the branches. WebGPU rejects them inside.
+ vec3 shell=panel(c,vec3(.0137,.0194,.0273),vec3(.6867,.0648,.0103));
+ vec3 trouser=panel(c,vec3(.0070,.0091,.0123),vec3(.0242,.0343,.0513));
+ vec3 cloth=texture2D(weave,st*3.2).xyz*2.-1.;
+ if(m<.5){
+  // Skin: pores, uneven colour and light scattering at the terminator.
+  float beard=clamp(tailor.x,0.,1.);
+  skin=1.-.8*beard;rough=mix(.52,.95,beard);
+  float blotch=noise(rest*95.);
+  c*=.9+.2*blotch;c.r*=1.+.06*noise(rest*42.);
+  h=.00022*noise(rest*720.)+.00035*noise(rest*260.)+.0009*beard*noise(rest*vec3(900.,260.,900.));
+  c*=1.+beard*(noise(rest*vec3(1100.,240.,1100.))-.5);
+ }else if(m<1.5){
+  // Down shell: stitched baffles with puckers running off each seam.
+  // Panel edges are crisp seams, not a fade between two vertices.
+  c=shell;
+  float seam=abs(sin(3.14159*tailor.x)),line=1.-smoothstep(.0,.16,seam);
+  float pucker=sin(noise(rest*vec3(38.,9.,38.))*19.+rest.x*90.+rest.z*70.);
+  h=.0017*pucker*(1.-smoothstep(.1,.85,seam))+.0024*noise(rest*vec3(34.,26.,34.))-.0016*line;
+  c*=1.-.45*line;rough=.46;sheen=.5;
+ }else if(m<2.5){
+  c=trouser;
+  h=.0021*noise(rest*vec3(27.,16.,27.))+.0008*noise(rest*90.);rough=.8;sheen=.25;
+ }else if(m<3.5){
+  h=.0005*noise(rest*190.);rough=.56;c*=.85+.3*noise(rest*60.);
+ }else if(m<4.5){
+  metal=1.;rough=.34+.22*noise(rest*vec3(55.,210.,55.));c*=.72+.4*noise(rest*85.);
+ }else if(m<5.5){
+  rough=.07;metal=.85;
+ }else if(m<6.5){
+  h=.0004*sin(rest.y*900.+rest.x*700.);rough=.85;
+ }else if(m<7.5){
+  rough=.3;c*=1.-.16*smoothstep(.55,.8,noise(rest*vec3(70.,18.,70.)));
+ }else if(m>9.5){
+  // Ripstop pack cloth.
+  h=.0016*noise(rest*vec3(24.,19.,24.))+.0006*noise(rest*80.);rough=.74;sheen=.2;
+ }else if(m<8.5){
+  h=.0009*noise(rest*vec3(420.,300.,420.));rough=.96;
+  c*=.72+.55*noise(rest*vec3(520.,260.,520.));
+ }
+ n=bump(n,h*nearby);
+ if(m>.5&&m<2.5)n=normalize(n+.13*nearby*(cloth.x*cross(n,vec3(.3,.9,.1))+cloth.y*vec3(0.,1.,0.)));
+ if(dot(n,v)<0.)n=normalize(n-v*dot(n,v)*1.02);
+ // Snow settles on upward faces and rime builds up at high cover.
+ float powder=smoothstep(.42,.95,n.y+.35*noise(rest*60.)-.1)*min(1.,frost*1.7)*ao*(1.-.8*skin);
+ c=mix(c,vec3(.72,.82,.93),powder);rough=mix(rough,.9,powder);metal*=1.-powder;
+ float raw=dot(n,sun),nl=max(raw,0.),nv=max(dot(n,v),.02);
+ vec3 light=vec3(1.,.90,.77)*2.35*(1.-.86*storm);
+ vec3 diffuse=mix(vec3(nl),clamp((raw+vec3(.42,.17,.09))/vec3(1.42,1.17,1.09),0.,1.),skin);
+ vec3 hv=normalize(v+sun);
+ float nh=max(0.,dot(n,hv)),a2=pow(rough,4.),k=(rough+1.)*(rough+1.)*.125;
+ float D=a2/(3.14159*pow(nh*nh*(a2-1.)+1.,2.));
+ vec3 F0=mix(vec3(.04),c,metal),F=F0+(1.-F0)*pow(1.-max(dot(hv,v),0.),5.);
+ vec3 spec=D*F*.25/(mix(nv,1.,k)*mix(max(nl,.02),1.,k))*nl;
+ // Snow below throws back almost as much light as the sky.
+ vec3 sky=mix(vec3(.50,.56,.64),vec3(.36,.52,.80),n.y*.5+.5)*(1.-.25*storm);
+ vec3 mirror=reflect(-v,n);
+ vec3 horizon=mix(vec3(.62,.70,.80),vec3(.10,.24,.52),smoothstep(-.05,.6,mirror.y));
+ horizon=mix(vec3(.72,.78,.86),horizon,smoothstep(-.12,.05,mirror.y));
+ vec3 Fr=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
+ vec3 radiance=c*(1.-metal)*(sky*ao+light*diffuse*mix(.55,1.,ao)/3.14159*1.35);
+ radiance+=spec*light*ao+horizon*Fr*(1.-rough*rough*.75)*ao;
+ radiance+=sheen*c*pow(1.-nv,3.)*(sky*.8+light*.12*nl)*ao;
+ radiance*=mix(.05,1.,daylight);
+ if(m>8.5&&m<9.5)radiance+=vec3(1.,.93,.78)*(1.-daylight)*2.;
+ radiance=radiance*(2.51*radiance+.03)/(radiance*(2.43*radiance+.59)+.14);
+ gl_FragColor=vec4(pow(clamp(radiance,0.,1.),vec3(1./2.2)),1.);
 }`
-export async function alpine(scene,waist){
- const res=await fetch(new URL('./expedition.bin',import.meta.url))
- if(!res.ok)throw Error('Mountaineer mesh '+res.status)
+export async function alpine(scene){
+ const res=await fetch(new URL('./climber.bin',import.meta.url))
+ if(!res.ok)throw Error('Climber mesh '+res.status)
  const data=await res.arrayBuffer()
  if(scene.isDisposed)return
- const [n,count]=new Uint32Array(data,0,2)
- if(data.byteLength!==8+22*n+2*count)throw Error('Invalid climber buffer')
+ const [n,count,size]=new Uint32Array(data,0,3)
+ if(data.byteLength!==12+size+26*n+2*count)throw Error('Invalid climber buffer')
+ const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(data,12,size)))
  const mesh=new B.Mesh('alpine climber',scene)
- mesh.parent=waist;mesh.setEnabled(false);mesh.alwaysSelectAsActiveMesh=true
- const floats=(Type,offset,size,scale)=>Float32Array.from(new Type(data,8+n*offset,n*size),v=>v/scale)
- Object.assign(new B.VertexData(),{
-  positions:floats(Int16Array,0,3,24000),normals:floats(Int8Array,6,3,127),
-  matricesIndices:floats(Uint8Array,9,4,1),matricesWeights:floats(Uint8Array,13,4,255),
-  uvs:floats(Uint16Array,18,2,65535),indices:new Uint16Array(data,8+n*22,count)
- }).applyToMesh(mesh)
+ mesh.setEnabled(false);mesh.alwaysSelectAsActiveMesh=true;mesh.isPickable=false
+ let at=12+size
+ const read=(Type,width,scale)=>{
+  const list=new Type(data,at,n*width);at+=list.byteLength
+  return Float32Array.from(list,v=>v/scale)
+ }
+ const positions=read(Int16Array,3,15000),uvs=read(Int16Array,2,1200),normals=read(Int8Array,3,127)
+ const shade=read(Uint8Array,1,255),dye=read(Uint8Array,4,1)
+ const matricesIndices=read(Uint8Array,4,1),matricesWeights=read(Uint8Array,4,255)
+ // The alpha channel holds the material code plus occlusion.
+ for(let i=0;i<n;i++){
+  for(let k=0;k<3;k++)dye[4*i+k]/=255
+  dye[4*i+3]+=shade[i]*.99
+ }
+ Object.assign(new B.VertexData(),{positions,normals,uvs,colors:dye,matricesIndices,matricesWeights,
+  indices:new Uint16Array(data.slice(at))}).applyToMesh(mesh)
+ mesh.hasVertexAlpha=false
  const skeleton=mesh.skeleton=new B.Skeleton('expedition','expedition',scene)
  // Avoid untyped mat4x4 arrays in the WebGPU shader translation.
  skeleton.useTextureToStoreBoneMatrices=scene.getEngine().isWebGPU
- const bones=['spine','load','hood',...['left','right'].flatMap(s=>['thigh','shin','boot','arm','elbow','mitt'].map(k=>s+' '+k))]
-  .map(name=>new B.Bone(name,skeleton,null,B.Matrix.Identity()))
- const mat=mesh.material=new B.ShaderMaterial('ripstop shell',scene,{vertexSource,fragmentSource},{
-  attributes:['position','normal','uv'],uniforms:['world','viewProjection','eye','sun','frost','tension','daylight','storm'],
-  samplers:['fabric','relief','finish','weave']})
+ const bones=meta.bones.map(name=>new B.Bone(name,skeleton,null,B.Matrix.Identity()))
+ const mat=mesh.material=new B.ShaderMaterial('climber',scene,{vertexSource,fragmentSource},{
+  attributes:['position','normal','uv','color'],uniforms:['world','viewProjection','eye','sun','frost','daylight','storm'],
+  samplers:['weave']})
  mat.backFaceCulling=false
- for(const [slot,file] of [['fabric','shell'],['relief','shell-n'],['finish','shell-mr']]){
-  const texture=new B.Texture(file+'.webp',scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE)
-  texture.anisotropicFilteringLevel=4
-  mat.setTexture(slot,texture)
-  if(slot==='relief')mat.setTexture('weave',texture)
- }
- // Load the 4K fabric layer only when the model first enters the view.
- let requested=false
- const inv=B.Matrix.Identity()
- function bind(id,anchor,target,q){
-  const bone=bones[id]
+ const texture=new B.Texture('twill.webp',scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE)
+ texture.anisotropicFilteringLevel=4;mat.setTexture('weave',texture)
+ // Turn bone i by q about its rest anchor and carry the anchor to a target.
+ function bind(i,anchor,target,q){
+  const bone=bones[i]
   bone.rotationQuaternion=q
   bone.position=target.subtract(anchor.applyRotationQuaternion(q))
  }
- function link(id,a,b,p,q){
-  bind(id,a,p,Q.FromUnitVectorsToRef(b.subtract(a).normalize(),q.subtract(p).normalize(),Q.Identity()))
+ function light(cover){
+  const by=name=>scene.getLightByName(name)
+  mat.setVector3('eye',scene.activeCamera.globalPosition).setVector3('sun',by('sun').direction.scale(-1))
+   .setFloat('daylight',Math.min(1,by('sky light').intensity)).setFloat('frost',cover)
+   .setFloat('storm',1-Math.min(1,by('sun').intensity))
  }
- function start(head,load,cover){
-  if(!requested&&scene.getEngine().getCaps().maxTextureSize>=4096){
-   requested=true
-   const weave=new B.Texture('twill.webp',scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE,()=>{
-    if(!scene.isDisposed)mat.setTexture('weave',weave)
-   })
-  }
-  waist.getWorldMatrix().invertToRef(inv)
-  const hood=new V(0,.54,0),pack=new V(0,.23,-.21)
-  bind(1,pack,pack,Q.FromEulerVector(load.rotation))
-  bind(2,hood,hood,Q.FromEulerVector(head.rotation))
-  mat.setFloat('tension',Math.min(1,Math.abs(waist.rotation.x)*7))
-  mat.setVector3('eye',scene.activeCamera.position).setVector3('sun',scene.getLightByName('sun').direction.scale(-1))
-   .setFloat('daylight',Math.min(1,scene.getLightByName('sky light').intensity)).setFloat('frost',cover)
-   .setFloat('storm',1-Math.min(1,scene.getLightByName('sun').intensity))
- }
- function side(i,hip,knee,ankle,shoulder,elbow,wrist,boot,tool){
-  const s=i?1:-1,j=i?9:3
-  const [a,b,c,d,e,f]=[hip,knee,ankle,shoulder,elbow,wrist].map(p=>V.TransformCoordinates(p,inv))
-  const H=new V(s*.116,0,0),K=new V(s*.15,-.44,.022),A=new V(s*.169,-.82,0)
-  const S=new V(s*.212,.505,0),E=new V(s*.30,.257,.064),W=new V(s*.344,.064,.146)
-  link(j,H,K,a,b);link(j+1,K,A,b,c)
-  const local=node=>Q.FromRotationMatrix(node.getWorldMatrix().multiply(inv).getRotationMatrix())
-  bind(j+2,A,c,local(boot))
-  link(j+3,S,E,d,e);link(j+4,E,W,e,f)
-  bind(j+5,W,f,Q.FromEulerAngles(tool.rotation.x*.86,tool.rotation.y,tool.rotation.z*.4))
- }
- return {mesh,start,side}
+ return {mesh,meta,bind,light}
 }

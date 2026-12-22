@@ -30,7 +30,7 @@ def bench(browser,url,stage,z):
      const press=code=>window.dispatchEvent(new KeyboardEvent('keydown',{code}))
      document.getElementById('quality').click()
      document.getElementById('go').click()
-     press('KeyV');press('Space');press('KeyW');press('ArrowRight')
+     press('Space');press('KeyW');press('ArrowRight')
      const flush=async()=>{await frame();await e.readPixels(0,0,1,1)}
      for(let i=0;i<5;i++)await flush()
      const ms=[],vertices=[]

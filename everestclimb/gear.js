@@ -1,4 +1,5 @@
-import {alpine} from './alpine.js?v=18'
+import {alpine} from './alpine.js?v=19'
+import {body} from './body.js?v=19'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder
 export function gear(scene,cam,r,casters,contact){
  const {line,ground,height,gap,spans,id,end}=r
@@ -364,7 +365,7 @@ export function gear(scene,cam,r,casters,contact){
  }
  const second=axe.clone('left tool',reach)
  second.scaling.x=-1
- const body=new B.TransformNode('expedition suit',scene)
+ const suit=new B.TransformNode('expedition suit',scene)
  // Tailored elliptical sections. Pinch the shell at quilt seams and vary
  // the crease around each ring so the down doesn't look like rigid hoops.
  function shell(name,parent,color,width,depth,profile,quilts){
@@ -398,7 +399,7 @@ export function gear(scene,cam,r,casters,contact){
   return attach(m,V.Zero(),color,parent)
  }
  function segment(name,color,radius,fit,quilts){
-  const mesh=shell(name,body,color,radius,radius*.94,fit,quilts)
+  const mesh=shell(name,suit,color,radius,radius*.94,fit,quilts)
   mesh.rotationQuaternion=B.Quaternion.Identity()
   return (a,b)=>{
    const d=b.subtract(a)
@@ -415,7 +416,7 @@ export function gear(scene,cam,r,casters,contact){
    segment('bib thigh','17283a',.112,[.84,1.04,.99,.86,.76],3)
   const lower=arm?segment('forearm','d94e12',.087,[.84,1.02,1,.91,.74],4):
    segment('gaiter','293950',.09,[.86,1.03,1,.82,.72],3)
-  const joint=ball(V.Zero(),arm?.163:.184,arm?.16:.207,arm?.16:.196,'192533',body)
+  const joint=ball(V.Zero(),arm?.163:.184,arm?.16:.207,arm?.16:.196,'192533',suit)
   const l1=arm?.334:.431,l2=arm?.302:.415
   return (a,b,pole,yaw)=>{
    const d=b.subtract(a),len=Math.max(.001,d.length());d.normalize()
@@ -428,7 +429,7 @@ export function gear(scene,cam,r,casters,contact){
   }
  }
  const legs=[limb(false),limb(false)],arms=[limb(true),limb(true)]
- const waist=new B.TransformNode('hip harness',scene);waist.parent=body
+ const waist=new B.TransformNode('hip harness',scene);waist.parent=suit
  const jacket=shell('down jacket',waist,'d94e12',.213,.147,[.84,1,.93,1.04,1.1,.97,.45],6)
  jacket.position.y=-.066;jacket.scaling.y=.54
  ball(new V(0,-.05,0),.411,.185,.286,'17283a',waist)
@@ -493,72 +494,35 @@ export function gear(scene,cam,r,casters,contact){
  attach(M.CreateTube('regulator',{path:B.Curve3.CreateCatmullRomSpline(hose.map(v=>new V(...v)),5).getPoints(),radius:.012,tessellation:8},scene),V.Zero(),black,pack)
  batch(head);batch(pack)
  let sway=0,packSpeed=0,packPitch=0
- const clip=ball(V.Zero(),.065,.089,.064,'feb033',body)
+ const clip=ball(V.Zero(),.065,.089,.064,'feb033',suit)
  const path=Array.from({length:13},(_,i)=>new V(0,0,i/12))
  let tether=M.CreateTube('dynamic lanyard',{path,radius:.012,tessellation:7,updatable:true},scene)
- tether.material=mat('ff9524');tether.parent=body
+ tether.material=mat('ff9524');tether.parent=suit
  const snowCaps=[axe,second,left].map(tool=>ball(new V(0,.012,-.014),.101,.024,.088,'e6edf4',tool))
- const shellParts=[...body.getChildMeshes(),...boots.flatMap(b=>b.getChildMeshes()),...reach.getChildMeshes()].filter(m=>m!==tether&&m!==clip)
- // Webbing sits over the imported pack. The lashings and oxygen bottles
- // share the damped load pivot while crampon teeth follow the boot soles.
- const hardware=new B.TransformNode('pack hardware',scene);hardware.parent=pack
- for(const s of [-1,1]){
-  const x=s*.171
-  rod(new V(x,.185,-.244),new V(x,.494,-.244),.048,metal,hardware)
-  for(const h of [.185,.494])ball(new V(x,h,-.244),.096,.097,.096,metal,hardware)
-  rod(new V(x,.524,-.244),new V(x,.562,-.244),.016,black,hardware)
-  rod(new V(x-.026,.555,-.244),new V(x+.026,.555,-.244),.012,gold,hardware)
-  trim(hardware,s*.076,.35,-.332,.028,.43,.018,black)
-  for(const y of [.241,.463]){
-   rod(new V(x,y-.019,-.244),new V(x,y+.019,-.244),.052,black,hardware)
-   trim(hardware,s*.109,y,-.325,.139,.026,.025,black)
-   trim(hardware,s*.079,y,-.346,.041,.034,.012,tape)
-   trim(hardware,s*.079,y,-.353,.025,.016,.004,black)
-  }
-  for(let i=0;i<4;i++)rod(new V(s*.071,.249+i*.051,-.347),new V(-s*.071,.30+i*.051,-.347),.0035,'f18116',hardware)
-  trim(hardware,s*.082,.538,-.341,.035,.013,.008,tape)
- }
- trim(hardware,0,.512,-.338,.092,.05,.01,'ba491c')
- for(let k=0;k<3;k++)trim(hardware,(k-1)*.019,.512,-.346,.009,.022,.006,tape).rotation.z=-.53
- batch(hardware)
- const spikes=boots.map(boot=>{
-  const node=new B.TransformNode('steel points',scene);node.parent=boot
-  for(const s of [-1,1]){
-   rod(new V(s*.064,.039,-.11),new V(s*.064,.039,.171),.012,metal,node)
-   for(let k=0;k<5;k++)rod(new V(s*.064,.039,-.107+.067*k),new V(s*.078,-.012,-.107+.074*k),.009,metal,node)
-   rod(new V(s*.064,.039,.17),new V(s*.069,.017,.229),.011,metal,node)
-  }
-  batch(node);return node
- })
- for(const part of [hardware,...spikes])part.setEnabled(false)
- // The imported pick is on the right. Keep the manual left pick
- // separate so it is only visible during a Q stroke.
- const pick=new B.TransformNode('left ice pick',scene);pick.parent=second
- rod(new V(0,-.3,0),new V(0,.24,0),.017,gold,pick)
- rod(new V(0,-.25,0),new V(0,-.1,0),.021,black,pick)
- rod(new V(-.165,.19,.028),new V(-.07,.24,0),.014,metal,pick)
- rod(new V(-.07,.24,0),new V(.085,.24,0),.018,metal,pick)
- batch(pick);pick.setEnabled(false)
- let rig,wearing=false
+ const shellParts=[...suit.getChildMeshes(),...boots.flatMap(b=>b.getChildMeshes()),...reach.getChildMeshes()].filter(m=>m!==tether&&m!==clip)
+ let person,wearing=false
  // Keep the local suit available while the detailed character streams.
  scene.onAfterRenderObservable.addOnce(()=>{
-  alpine(scene,waist).then(result=>{if(!scene.isDisposed)rig=result})
+  alpine(scene).then(rig=>{if(rig&&!scene.isDisposed)person=Object.assign(body(rig,r),{mesh:rig.mesh})})
    .catch(e=>console.warn('Using local expedition suit',e))
  })
  let drift=0,velocity=0,sag=.2
- function pose(p,s,yaw,amount,dt,wind,time,motion,third,pitch){
+ function pose(p,s,yaw,amount,dt,wind,time,motion,third,pitch,look=yaw,cheer=0){
   const forward=new V(sin(yaw),0,cos(yaw)),right=new V(cos(yaw),0,-sin(yaw))
   // Head pitch can exceed the arms' range. Keep wrists in front of
   // the chest when looking at the crampons or straight into the sky.
   const {transfer,flex,lean,twist}=motion
   // Swap suits only once the detailed one can draw, never leaving a gap.
-  const dressed=!!(third&&rig?.mesh.isReady(true))
+  const dressed=!!(third&&person?.mesh.isReady(true))
   if(wearing!==dressed){
    wearing=dressed
    for(const part of shellParts)part.isVisible=!dressed
-   rig.mesh.setEnabled(dressed);pick.setEnabled(dressed)
-   for(const part of [hardware,...spikes])part.setEnabled(dressed)
+   person.mesh.setEnabled(dressed)
+   if(dressed)person.reset()
   }
+  let harness
+  if(dressed)harness=person.pose({p,s,yaw,look,pitch,dt,boots,motion,cover:amount,cheer})
+  else{
   head.setEnabled(third);pack.setEnabled(third)
   reach.parent=third?null:cam
   if(third){
@@ -581,22 +545,20 @@ export function gear(scene,cam,r,casters,contact){
   waist.position.y-=flex
   waist.rotation.set(lean*.65,yaw+twist,-transfer*.84)
   const matrix=waist.computeWorldMatrix(true)
-  if(dressed)rig.start(head,pack,amount)
-  const harness=V.TransformCoordinates(new V(0,.016,.171),matrix)
-  clip.position.copyFrom(harness)
+  harness=V.TransformCoordinates(new V(0,.016,.171),matrix)
   for(let i=0;i<2;i++){
    const side=i?1:-1,tool=i?axe:second.isEnabled()?second:left
-   const ankle=V.TransformCoordinates(new V(0,dressed?.142:.177,dressed?-.037:-.052),boots[i].computeWorldMatrix(true))
+   const ankle=V.TransformCoordinates(new V(0,.177,-.052),boots[i].computeWorldMatrix(true))
    const hip=V.TransformCoordinates(new V(side*.102,-.019,0),matrix)
    const knee=legs[i](hip,ankle,forward.add(right.scale(side*.19)),yaw)
-   const shoulder=V.TransformCoordinates(new V(side*.199,dressed?.494:.448,0),matrix)
+   const shoulder=V.TransformCoordinates(new V(side*.199,.448,0),matrix)
    tool.computeWorldMatrix(true)
    const wrist=V.TransformCoordinates(new V(side*.08,-.127,-.106),tool.getWorldMatrix())
-   if(dressed&&tool===left){wrist.y-=.23-.115*s.bite;wrist.subtractInPlace(forward.scale(.20-.12*s.bite))}
    const elbow=arms[i](shoulder,wrist,right.scale(side*.58).add(new V(0,-1,0)),yaw)
-   if(dressed)rig.side(i,hip,knee,ankle,shoulder,elbow,wrist,boots[i],tool)
   }
   for(const cap of snowCaps)cap.scaling.y=.024*amount
+  }
+  clip.position.copyFrom(harness)
   tether.isVisible=clip.isVisible=s.clip
   if(s.clip){
    const end=point(s.anchor)
@@ -633,6 +595,6 @@ export function gear(scene,cam,r,casters,contact){
    mesh.updateVerticesData('normal',normals)
   }
  }
- return {axe,left,boots,second,body,pose,flutter}
+ return {axe,left,boots,second,body:suit,pose,flutter}
 
 }

@@ -20,7 +20,7 @@ def check(browser, url):
     page.locator('#retry').wait_for()
     assert page.locator('#track').is_visible()
     assert page.locator('#go').is_disabled()
-    page.route("**/expedition.bin", lambda r: r.abort())
+    page.route("**/climber.bin", lambda r: r.abort())
     for f in ("firn", "glacier", "gneiss"):
         page.route("**/"+f+".webp", lambda r: r.abort())
         page.route("**/"+f+".ktx2", lambda r: r.abort())
@@ -32,7 +32,6 @@ def check(browser, url):
     assert page.locator('#go').is_enabled()
     page.locator('#go').click()
     page.locator('#hud').wait_for()
-    page.keyboard.press('v')
     page.wait_for_function("""BABYLON.Engine.LastCreatedScene.getTransformNodeByName('helmet').isEnabled()""")
     print('Passed retry, optional asset failure and startup progress',values)
     page.close()

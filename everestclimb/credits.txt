@@ -54,12 +54,12 @@ https://registry.opendata.aws/sentinel-2-l2a-cogs/
 The foreground and traversable route are artist-designed, not surveyed.
 
 Climber and movement update
-Mountaineer Character from Mint, CC0
-https://mint.gg/free-3d-models/mountaineer-character
-Remapped, adjusted, weighted and rigged for the game. expedition.bin
-contains vertex data and four joint weights per vertex. The 2K material
-maps are repacked as shell*.webp. The 4K fabric normal layer is adapted
-from Poly Haven fabric_pattern_07, CC0.
+climber.bin is built on the MakeHuman base mesh, body shapes, skeleton and
+skin weights (CC0) as packaged with MPFB2 and Anny by Naver Labs Europe.
+http://www.makehumancommunity.org https://github.com/naver/anny
+The clothing, helmet, goggles, harness, pack, boots, crampons and ice axes
+are original geometry fitted to that body, with baked ambient occlusion.
+The 4K fabric normal layer is adapted from Poly Haven fabric_pattern_07, CC0.
 https://polyhaven.com/a/fabric_pattern_07
 Additional decimated CC0 scans (not surveyed Himalayan formations)
 https://polyhaven.com/a/rock_09

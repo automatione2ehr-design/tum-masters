@@ -1,15 +1,15 @@
-import {capture} from './capture.js?v=18'
-import {clamp} from './route.js?v=18'
-import {step} from './audio.js?v=18'
-const {sin,cos,atan,hypot,abs,PI,floor,exp}=Math
+import {capture} from './capture.js?v=19'
+import {clamp} from './route.js?v=19'
+import {step} from './audio.js?v=19'
+const {sin,cos,atan,hypot,abs,PI,floor,exp,min,max}=Math
 // The support boot stays in world space. Only the swing boot moves to
 // the next contact. The exact same contact drives sound and the imprint.
 export function stride(r,kit,fx,sim){
  const {p,state:s}=sim
- let phase=0,weight=0,axeBlend=0,skid=0
+ let phase=0,weight=0,axeBlend=0,skid=0,front=0
  // Visual channels only. Follow the fixed-step gait without feeding any
  // animated pose back into Havok, route progress or grip calculations.
- const motion={}
+ const motion={hits:0}
  function neutral(){
   Object.assign(motion,{transfer:0,flex:0,grade:0,lean:0,twist:0,brace:0,right:0,left:0})
  }
@@ -50,34 +50,62 @@ export function stride(r,kit,fx,sim){
   kit.left.rotation.set(.4-.34*pull-.06*bob,.17-.04*swing,-.25+.08*swing)
   return {swing,lift,pull}
  }
+ const STANCE=.6,feet=kit.boots.map((boot,i)=>({boot,side:i?1:-1,contact:null}))
+ const smooth=t=>{t=clamp(t);return t*t*(3-2*t)}
  function sole(x,z){
   return r.gap(z)?r.height(z)+.17:r.ground(x,z)+.022
  }
  function reset(){
   neutral()
   phase=s.phase;weight=axeBlend=skid=0
-  for(const boot of kit.boots){boot.contact=null;boot.settling=false;boot.oriented=false}
+  Object.assign(motion,{weight:0,phase,hit:0,hits:motion.hits||0})
+  for(const f of feet){f.contact=null;f.air=f.skip=false;f.step=1;Object.assign(f.boot,{free:0,toe:0})}
+ }
+ // Place a boot from the spot under its sole. The heel, ball or front points
+ // stay on that spot while the rest of the boot rolls around it.
+ function place(f,c,yaw,point,roll,free){
+  const q=f.boot,fx=sin(yaw),fz=cos(yaw)
+  const grade=(sole(c.x+fx*.16,c.z+fz*.16)-sole(c.x-fx*.14,c.z-fz*.14))/.30
+  const lay=-atan(clamp(grade,-1.6,1.9)),base=lay*(1-point)-.12*point,angle=base+roll
+  const pivot=roll>0?.08:-.13
+  // Along the boot: horizontal cosine, vertical minus sine.
+  const h=.165*point*(cos(lay)-cos(base))*1+pivot*(cos(base)-cos(angle))
+  const v=.165*point*(sin(base)-sin(lay))+pivot*(sin(angle)-sin(base))
+  q.position.set(c.x+fx*h,c.y+v,c.z+fz*h)
+  q.rotation.set(angle,yaw,0)
+  q.toe=roll>0?-min(.42,roll*.62):0;q.free=free
+ }
+ // Swing: knee drives the boot up early, the toes clear, the heel reaches.
+ function fly(f,goal,t,travel,height,along){
+  const a=f.from,x=a.x+(goal.x-a.x)*travel,z=a.z+(goal.z-a.z)*travel
+  const base=max(sole(x,z),a.y+(goal.y-a.y)*travel)
+  const y=base+height*sin(PI*Math.pow(t,.78))
+  const heading=a.yaw+Math.atan2(sin(goal.yaw-a.yaw),cos(goal.yaw-a.yaw))*smooth(t*1.2)
+  f.roll=a.roll*(1-smooth(t/.55))+along*(1-front)*(.30*(1-.8*clamp(-1.6*s.rise))*sin(PI*min(1,t/.6))*(t<.6?1:0)-.13*smooth((t-.55)/.45))
+  f.now={x,y:y,z,yaw:heading}
+  place(f,f.now,heading,front,f.roll,1)
+  f.contact={x,y:sole(x,z),z,yaw:heading}
  }
  function update(dt,yaw){
   const was=phase;phase=s.phase
   motion.grade+=(s.rise-motion.grade)*(1-exp(-dt*9))
   const sample=capture(phase,motion.grade)
   const walking=s.distance>0
-  weight+=((walking?1:0)-weight)*(1-exp(-dt*12))
+  weight+=((walking?1:0)-weight)*(1-exp(-dt*(walking?9:7)))
   axeBlend+=((s.plant?1:0)-axeBlend)*(1-exp(-dt*11))
   const actual=hypot(s.dx,s.dz)||1
-  const ux=s.dx/actual,uz=s.dz/actual
+  const ux=s.dx/actual,uz=s.dz/actual,flat=1/hypot(1,s.rise),along=ux*sin(yaw)+uz*cos(yaw)
   const effort=(s.careful?.6:1)*clamp(.83+s.motion*.1-s.rise*.12,.7,1.2)
-  const cycle=floor(phase/PI),land=cycle>floor(was/PI)&&walking
-  const progress=phase/PI-cycle
-  for(const [index,boot] of kit.boots.entries()){
-   const side=index?1:-1
-   const swing=index===cycle%2
-   const strike=land&&!swing
-   let x=p.x+cos(yaw)*side*.115,z=p.z-sin(yaw)*side*.115
-   if(!boot.contact||!walking||strike||swing){
-    const ahead=walking?.48*s.strideLength/hypot(1,s.rise):.105
-    x+=walking?ux*ahead:sin(yaw)*ahead;z+=walking?uz*ahead:cos(yaw)*ahead
+  // Kick the front points in once the ground is too steep to stand flat.
+  const wall=s.rise*Math.sign(along||1)
+  front+=(smooth((wall-(s.plant?.55:.85))/.3)*(s.ladder?0:1)-front)*(1-exp(-dt*(walking?6:0)))
+  for(const [i,f] of feet.entries()){
+   const {side}=f,width=(s.ladder?.11:.10+.03*front)*side
+   const out=side*(s.ladder?.02:.11-.07*front)
+   // Fraction of the two-step cycle since this foot last landed.
+   const u=((phase/(2*PI)+(i?0:.5))%1+1)%1
+   const spot=ahead=>{
+    let x=p.x+ux*ahead+cos(yaw)*width,z=p.z+uz*ahead-sin(yaw)*width
     const span=r.gap(z)
     if(span&&s.grounded){
      const [a,b]=span,len=hypot(b-a,r.line(b)-r.line(a),r.height(b)-r.height(a))
@@ -85,62 +113,71 @@ export function stride(r,kit,fx,sim){
      z=a+Math.round((z-a)*n/(b-a))*(b-a)/n
      x=r.line(z)+side*.11
     }
-    const y=sole(x,z)
-    if(!boot.contact||strike){
-     boot.contact={x,y,z};boot.settling=false
-     if(strike){
-      const type=span?'ladder':r.id===6?'rock':r.id===1||r.id===3?'ice':'snow'
-      step(type,side,effort)
-      if(type==='snow'||type==='ice')fx.print(x,z,yaw,false)
+    return {x,y:sole(x,z),z,yaw:yaw+out}
+   }
+   const stand=()=>{
+    const fore=(i?-.06:.08)*(s.ladder?0:1)
+    const x=p.x+cos(yaw)*width*1.12+sin(yaw)*fore,z=p.z-sin(yaw)*width*1.12+cos(yaw)*fore
+    return {x,y:sole(x,z),z,yaw:yaw+out*1.6}
+   }
+   const land=(c,force)=>{
+    f.contact=c;f.air=false;f.step=1;f.roll=force>.5?-.13*along*(1-front):0
+    const type=r.gap(c.z)?'ladder':r.id===6?'rock':r.id===1||r.id===3?'ice':'snow'
+    step(type,side,effort*force)
+    if(type==='snow'||type==='ice')fx.print(c.x,c.z,c.yaw,false)
+   }
+   const lift=()=>{f.from={...f.contact,roll:f.roll||0};f.air=true}
+   if(!f.contact)f.contact=stand()
+   const reach=.47+.13*front
+   const s0=(u-STANCE)/(1-STANCE),stepping=f.air&&f.step<1
+   // Too late in the swing to start one cleanly: stay planted this cycle.
+   if(s0<=0)f.skip=false
+   else if(walking&&s0>.55&&!f.air)f.skip=true
+   if(walking&&!(stepping&&(s0<=0||s0>.55))){
+    if(s0>0&&!f.skip){
+     if(!f.air||f.step<1){
+      if(!f.air)lift()
+      else f.from={...f.now,roll:f.roll}
+      f.start=s0;f.step=1;f.goal=null
      }
-    }else if(!walking){
-     // Finish lowering the raised boot from its last visible position.
-     // Leave the weighted foot planted unless the hips turn out of reach.
-     const c=boot.contact,q=boot.position
-     if(swing&&!boot.settling){
-      c.x=q.x;c.y=q.y;c.z=q.z;boot.settling=true
-     }
-     if(swing||hypot(c.x-x,c.z-z)>.27||!s.grounded){
-      const d=1-exp(-dt*12)
-      c.x+=(x-c.x)*d;c.z+=(z-c.z)*d
-      c.y+=(sole(c.x,c.z)-c.y)*(1-exp(-dt*21))
-     }
+     const t=clamp((s0-f.start)/max(.05,1-f.start)),travel=.35*t+.65*smooth(t)
+     // Commit to a rung halfway, never switch rungs in the air.
+     const goal=f.goal=s.ladder&&f.goal&&t>.35?f.goal:spot(((1-u)*2*s.strideLength+reach*s.strideLength)*flat)
+     fly(f,goal,t,travel,(s.careful?.055:.075)+(s.rise>0?.075:.02)*abs(s.rise)+.02*front+(s.ladder?.02:0),along)
+     continue
     }
-    if(walking&&swing){
-     const c=boot.contact,u=progress*progress*(3-2*progress)
-     boot.settling=false
-     x=c.x+(x-c.x)*u;z=c.z+(z-c.z)*u
-     const knee=sample[6+index]
-     const lift=(s.careful?.05:.082)+.054*abs(s.rise)+.024*knee
-     const clearance=lift*sin(progress*PI)*weight
-     const targetY=Math.max(sole(x,z),c.y+(y-c.y)*u)+clearance
-     const ease=clamp(.16+weight)
-     boot.position.set(boot.position.x+(x-boot.position.x)*ease,
-      boot.position.y+(targetY-boot.position.y)*ease,boot.position.z+(z-boot.position.z)*ease)
+    if(f.air)land(f.goal||spot(reach*s.strideLength*flat),1)
+    // Roll from a heel strike to flat, then up onto the toes to push off.
+    const strike=-.13*(1-smooth(u/.10)),push=.66*smooth((u-.36)/(STANCE-.36))**1.4
+    const want=(strike+push*(1-.8*clamp(-1.6*s.rise)))*along*(1-front)*(s.ladder?.4:1)*weight
+    f.roll=(f.roll||0)+(want-(f.roll||0))*(1-exp(-dt*28))
+    place(f,f.contact,f.contact.yaw,front,f.roll,smooth((u-.44)/(STANCE-.44)))
+   }else{
+    // Standing: finish the step in progress, then shuffle one foot at a time
+    // whenever the hips have turned or drifted off it.
+    const goal=walking?spot(.25*s.strideLength*flat):stand(),c=f.contact,other=feet[1-i]
+    if(f.air&&f.step>=1){f.from={...f.now,roll:f.roll};f.step=0}
+    const turnBy=Math.atan2(sin(goal.yaw-c.yaw),cos(goal.yaw-c.yaw))
+    if(!f.air&&!other.air&&(hypot(goal.x-c.x,goal.z-c.z)>(s.grounded?.17:.4)||abs(turnBy)>.42)){lift();f.step=0}
+    if(f.air){
+     f.step=min(1,f.step+dt/.34);f.goal=goal
+     if(f.step>=1){land(goal,.42);place(f,goal,goal.yaw,front,0,0)}
+     else fly(f,goal,f.step,smooth(f.step),.05+.04*abs(s.rise),0)
+    }else{
+     f.roll=(f.roll||0)*exp(-dt*14)
+     place(f,c,c.yaw,front,f.roll,0)
     }
    }
-   if(!walking||!swing){
-    const c=boot.contact
-    // Keep the support sole fixed through a turn. Pivot during swing.
-    boot.position.set(c.x,c.y,c.z)
-   }
-   const target=yaw+side*(s.ladder?.015:.085)
-   const delta=target-boot.rotation.y
-   if(!boot.oriented||strike)boot.rotation.y=target
-   else if(swing||!walking)boot.rotation.y+=Math.atan2(sin(delta),cos(delta))*(1-exp(-dt*17))
-   boot.oriented=true
-   const q=boot.position,dx=sin(boot.rotation.y)*.16,dz=cos(boot.rotation.y)*.16
-   const angle=-atan((sole(q.x+dx,q.z+dz)-sole(q.x-dx,q.z-dz))/.32)
-   const roll=swing?weight*sin(progress*PI):0
-   boot.rotation.x+=(angle+.22*roll*cos(progress*PI)-boot.rotation.x)*(1-exp(-dt*25))
-   boot.rotation.z=side*.08*roll
   }
+  Object.assign(motion,{weight,phase})
   skid-=dt
   if(s.sliding&&s.motion>.22&&skid<=0){step('skid',0,.66);skid=.36}
-  // One strike per pair of climbing steps, just before weight transfer.
   const manual=s.hand!==0
-  if(s.plant&&(manual?s.strike:floor((phase-1.2)/(2*PI))>floor((was-1.2)/(2*PI)))){
-   const side=s.hand||1
+  // Assisted climbing alternates tools, each with the opposite foot.
+  const beat=floor((phase-1.2)/PI)
+  if(s.plant&&(manual?s.strike:beat>floor((was-1.2)/PI))){
+   const side=s.hand||(beat%2?-1:1)
+   motion.hit=side;motion.hits++
    const x=p.x+ux*.68+cos(yaw)*.17*side,z=p.z+uz*.68-sin(yaw)*.17*side
    if(!r.gap(z)){
     step('axe',side)

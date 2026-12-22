@@ -1,17 +1,17 @@
-import {resolution} from './detail.js?v=18'
-import {use,climate,levels,supplies,evacuate,lastCamp} from './expedition.js?v=18'
-import {hazards} from './hazards.js?v=18'
-import {events} from './events.js?v=18'
-import {settings,keep,medal,medals,best,record,clock as mmss,gamepad} from './play.js?v=18'
-import {expedition} from './team.js?v=18'
+import {resolution} from './detail.js?v=19'
+import {use,climate,levels,supplies,evacuate,lastCamp} from './expedition.js?v=19'
+import {hazards} from './hazards.js?v=19'
+import {events} from './events.js?v=19'
+import {settings,keep,medal,medals,best,record,clock as mmss,gamepad} from './play.js?v=19'
+import {expedition} from './team.js?v=19'
 let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=false
-import {route,legs,clamp} from './route.js?v=18'
-import {build} from './world.js?v=18'
-import {gear} from './gear.js?v=18'
-import {physics,havok} from './physics.js?v=18'
-import {effects} from './effects.js?v=18'
-import {start,toggle,sound,volume,rumble,step} from './audio.js?v=18'
-import {stride} from './stride.js?v=18'
+import {route,legs,clamp} from './route.js?v=19'
+import {build} from './world.js?v=19'
+import {gear} from './gear.js?v=19'
+import {physics,havok} from './physics.js?v=19'
+import {effects} from './effects.js?v=19'
+import {start,toggle,sound,volume,rumble,step} from './audio.js?v=19'
+import {stride} from './stride.js?v=19'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const canvas=$('view'),keys=new Set(),select=$('select')
 // The render page drives this module frame by frame with its own camera. It
@@ -21,7 +21,7 @@ let frameCost=16,lightBudget=1,temporal,depth,engine,scene,cam,r,sim,kit,fx,gfx,
 let busy=true,active=false,paused=false,done=false,paint=true,drag=false,locked=false
 let clock=0,yaw=0,pitch=0,eyeY=0,feet,notice=0,wind=0,storm=0,carry=0,elapsed=0
 let danger,show,entry,lost=false,finale=0,rescues=2,stageTime=0,timed=true,clean0=true,padKeys=[],result='',level=settings.level
-let third=false,heading=0,orbit=0,clean=false
+let third=true,heading=0,orbit=0,clean=false
 const eye=V.Zero(),hiddenPose=new V(0,-5000,0)
 let saved
 try{saved=JSON.parse(localStorage.getItem(saveKey))}catch{}
@@ -301,7 +301,7 @@ function pause(){
  select.hidden=false;select.value=lost?lastCamp(r.id):done?(r.id+1)%8:r.id
  $('level').disabled=!(lost||done&&r.id===7)
  $('title').innerHTML=lost?'Climb<br>over':done?(r.id===7?'Summit<br>reached':'Stage<br>complete'):'Climb<br>paused'
- $('desc').textContent=lost?'No rescues left. Recover at '+legs[lastCamp(r.id)][0]+' and try again with full supplies.':done?result+(r.id===7?'8,849 m · Total climbing time '+mmss(elapsed)+'.':legs[r.id+1][7]):'V view · Alt + mouse orbit · J hide HUD · Mouse or arrows to look · Alternate Q / C to climb · Space assisted climb, or breathe in time at rest · F brace · E clip · R reset · H drink · B oxygen · K repair · L headlamp · T resupply at camp. Falling, exposure and altitude injure you: '+rescues+' rescues left.'
+ $('desc').textContent=lost?'No rescues left. Recover at '+legs[lastCamp(r.id)][0]+' and try again with full supplies.':done?result+(r.id===7?'8,849 m · Total climbing time '+mmss(elapsed)+'.':legs[r.id+1][7]):'V first or third person · Alt + mouse orbit · J hide HUD · Mouse or arrows to look · Alternate Q / C to climb · Space assisted climb, or breathe in time at rest · F brace · E clip · R reset · H drink · B oxygen · K repair · L headlamp · T resupply at camp. Falling, exposure and altitude injure you: '+rescues+' rescues left.'
  $('strain').style.opacity=0
  if(!done&&!lost)save()
  else{
@@ -474,8 +474,12 @@ function advance(dt){
  if(event==='fall'){clean0=false;danger.reset();face(p.z);tell('Lost footing · Returned to anchor')}
  if(event==='finish'){finish();return}
  team.update(clock)
- const turn=yaw-heading
- heading+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*14))
+ // From outside, the climber turns to walk where they are going. Backing up,
+ // ladders and ice work keep them facing the way the camera looks.
+ const drift=Math.atan2(s.dx,s.dz)-yaw,side=Math.atan2(Math.sin(drift),Math.cos(drift))
+ const strafe=third&&s.motion>.25&&!s.plant&&!s.ladder&&Math.abs(side)<2.1?clamp(side,-1.25,1.25)*Number(Math.abs(side)>.35):0
+ const turn=yaw+strafe-heading
+ heading+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*(third?8:14)))
  const {swing,lift,pull}=feet.update(dt,heading)
  const breath=.004+.009*(1-s.energy/100)+r.id*.00055
  const shift=.017*swing+.009*s.balance+.006*pull
@@ -588,7 +592,7 @@ function renderFrame(){
   cam.getViewMatrix(true)
   kit.second.setEnabled(sim.state.hand===-1)
   const outside=third||finale>0
-  kit.pose(sim.p,sim.state,outside?heading:yaw,cover,Math.min(.05,engine.getDeltaTime()*.001),wind,clock,feet.motion,outside,finale?0:pitch)
+  kit.pose(sim.p,sim.state,outside?heading:yaw,cover,Math.min(.05,engine.getDeltaTime()*.001),wind,clock,feet.motion,outside,finale?0:pitch,finale?heading:yaw+orbit,reel?0:clamp((finale-1.2)*1.4))
   if(!reel&&(clock>=hudAt||clock<hudAt-.09)){hud();hudAt=clock+.04}
  }
  for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(active&&(item===kit.second?sim.state.hand===-1:item!==kit.left||sim.state.hand!==-1))
