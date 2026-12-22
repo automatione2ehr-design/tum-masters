@@ -1,5 +1,5 @@
-import {clamp} from './route.js?v=21'
-import {conditions,supplies} from './expedition.js?v=21'
+import {clamp} from './route.js?v=22'
+import {conditions,supplies} from './expedition.js?v=22'
 const B=BABYLON,V=B.Vector3,{abs,min,max,hypot,exp,cos,sin}=Math
 export const havok=HavokPhysics({locateFile:f=>new URL('../racecar/vendor/'+f,document.baseURI).href})
 export function physics(scene,r,terrain,hk){

@@ -20,7 +20,7 @@ async function run(){
   // The climber must also draw before the first step, as in the summit scene.
   feet.update(1/60,0);person.pose({p,s,yaw:0,look:0,pitch:0,dt:1/60,boots:kit.boots,motion:feet.motion,cover:0})
   for(const [k,b] of Object.entries(pose))assert([b.at.x,b.at.y,b.at.z,b.q.x,b.q.w].every(Number.isFinite),'at rest '+k)
-  let slide=0,sink=0,stretch=0,jump=0,step=0,pick=0,n=0,last={},planted=[],knees=0,steps=0,bent=[],snaps=[],flare=[]
+  let slide=0,sink=0,stretch=0,jump=0,step=0,pick=0,n=0,last={},planted=[],knees=0,steps=0,bent=[],snaps=[],flare=[],cocked=[]
   for(let i=0;i<60*70;i++){
    const span=r.gap(p.z),t=i/60
    const yaw=span?Math.atan((r.line(span[1])-r.line(span[0]))/(span[1]-span[0])+(r.line(p.z)-p.x)*2):0
@@ -50,13 +50,17 @@ async function run(){
     const at=b=>pose[side+b].at,thigh=at('shin').subtract(at('thigh')).normalize(),shin=at('foot').subtract(at('shin')).normalize()
     const angle=Math.acos(Math.max(-1,Math.min(1,V.Dot(thigh,shin))))*180/Math.PI
     if(i>60&&bent[k]!==undefined)snaps.push(Math.abs(angle-bent[k]));bent[k]=angle
-    if(s.plant&&s.rise>1){const out=at('fore').subtract(at('arm'));flare.push((out.x*Math.cos(yaw)-out.z*Math.sin(yaw))*(k?1:-1))}
+    if(s.plant&&s.rise>1){
+     // The hand against the forearm: a real wrist stops near 40 degrees.
+     const own=V.FromArray(meta.rest[side+'hand']).subtract(V.FromArray(meta.rest[side+'fore'])).normalize().applyRotationQuaternion(pose[side+'hand'].q)
+     cocked.push(Math.acos(Math.max(-1,Math.min(1,V.Dot(own,at('hand').subtract(at('fore')).normalize()))))*180/Math.PI)
+     const out=at('fore').subtract(at('arm'));flare.push((out.x*Math.cos(yaw)-out.z*Math.sin(yaw))*(k?1:-1))}
    }
    for(const a of person.sides)if(a.hold&&a.swing===1)pick=Math.max(pick,Math.abs(a.hold.point.y-r.ground(a.hold.point.x,a.hold.point.z)))
   }
-  const high=list=>list.sort((a,b)=>a-b)[Math.floor(list.length*.98)]||0,snap=high(snaps),wing=high(flare)
-  const line=[r.name.padEnd(15),'z',p.z.toFixed(0),'steps',steps,'slide',slide.toFixed(4),'limb',jump.toFixed(3),'foot',step.toFixed(3),'stretch',(stretch/n).toFixed(4),'sole',sink.toFixed(3),'pick',pick.toFixed(3),'knee',snap.toFixed(1),'elbow',wing.toFixed(3)].join(' ')
-  assert(steps>40&&slide<.02&&jump<.3&&step<.2&&stretch/n<.035&&pick<.05&&snap<14&&wing<.14,line)
+  const high=(list,part=.98)=>list.sort((a,b)=>a-b)[Math.floor(list.length*part)]||0,snap=high(snaps),wing=high(flare),wrist=high(cocked,.9)
+  const line=[r.name.padEnd(15),'z',p.z.toFixed(0),'steps',steps,'slide',slide.toFixed(4),'limb',jump.toFixed(3),'foot',step.toFixed(3),'stretch',(stretch/n).toFixed(4),'sole',sink.toFixed(3),'pick',pick.toFixed(3),'knee',snap.toFixed(1),'elbow',wing.toFixed(3),'wrist',wrist.toFixed(0)].join(' ')
+  assert(steps>40&&slide<.02&&jump<.3&&step<.2&&stretch/n<.035&&pick<.05&&snap<14&&wing<.14&&wrist<50,line)
   console.log(line);scene.dispose()
  }
  engine.dispose()

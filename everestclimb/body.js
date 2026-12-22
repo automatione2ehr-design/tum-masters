@@ -3,7 +3,7 @@
 // counter-rotates, and each hand has a job: swing, lean on the axe, slide
 // along a ladder rope or hang from a planted pick. Nothing here feeds back
 // into the physics.
-import {clamp} from './route.js?v=21'
+import {clamp} from './route.js?v=22'
 const B=BABYLON,V=B.Vector3,Q=B.Quaternion,{sin,cos,atan,atan2,exp,hypot,sqrt,min,max,abs,PI,floor}=Math
 const X=V.Right(),Y=V.Up(),Z=V.Forward()
 const turn=(axis,a)=>Q.RotationAxis(axis,a)
@@ -32,14 +32,14 @@ export function body(rig,r){
    upper:V.Distance(S,E),lower:V.Distance(E,W),thigh:V.Distance(H,K),shin:V.Distance(K,A),
    qUpper:Q.Inverse(frame(E.subtract(S),bend)),qLower:Q.Inverse(frame(W.subtract(E),bend)),
    qThigh:Q.Inverse(frame(K.subtract(H),hinge)),qShin:Q.Inverse(frame(A.subtract(K),hinge)),
-   qHand:Q.Inverse(frame(V.FromArray(g.axis),V.FromArray(g.fwd))),grip:G.subtract(W),
+   along:W.subtract(E).normalize(),qHand:Q.Inverse(frame(V.FromArray(g.axis),V.FromArray(g.fwd))),grip:G.subtract(W),
    ankle:new V(0,A.y-sole,-.06),knee:null,
    // A planted pick, and the swing that moves it to the next hold.
    hold:null,from:null,goal:null,swing:1,pace:.4,struck:false}
  })
  const ease={}
  const follow=(key,value,rate,dt)=>ease[key]=key in ease?ease[key]+(value-ease[key])*(1-exp(-rate*dt)):value
- function reset(){for(const k in ease)delete ease[k];for(const a of sides){a.hold=a.from=a.goal=null;a.swing=1;a.struck=false;a.cane=a.kneeOut=a.elbowOut=null;a.peel=a.kick=0}}
+ function reset(){for(const k in ease)delete ease[k];for(const a of sides){a.hold=a.from=a.goal=null;a.swing=1;a.struck=false;a.cane=a.kneeOut=a.elbowOut=null;a.line=null;a.peel=a.kick=0}}
  // Two-link limb in the plane of a hint. Returns the joint and the end reached.
  // The bend direction carries over between frames, so an elbow swings round
  // instead of flipping when the hand passes in line with the hint.
@@ -86,7 +86,7 @@ export function body(rig,r){
   const lean=.06+.05*walk*vigor+.34*uphill*(1-climb)-.10*down+.20*climb+.012*surge*(1-climb)+.05*effort+.62*tired+.34*brace+.18*stumble+.05*ladder
   const shift=.026*w*go+.030*drift+.03*s.balance
   // Hips stay above the loaded foot and as high as that leg allows.
-  const root=p.add(right.scale(shift)).add(head.scale(-.015+0*climb+.02*uphill*(1-climb)-.10*tired-.06*down))
+  const root=p.add(right.scale(shift)).add(head.scale(-.015-.10*climb*smooth((grade-1.2)/.8)+.02*uphill*(1-climb)-.10*tired-.06*down))
   // Walking hips travel in a smooth line with a small rise over each planted
   // foot. The line is as high as the loaded leg allows at every point of the
   // step, so the knee gives after the heel lands and straightens under load.
@@ -169,7 +169,7 @@ export function body(rig,r){
   const rise=clamp(ahead,-1.9,1.9),slopeUp=new V(head.x,rise,head.z).normalize(),out=V.Cross(slopeUp,right).normalize()
   if(out.y<0)out.scaleInPlace(-1)
   // On steep ice the shaft hangs close to the wall. On snow it stands off it.
-  const stand=.47-.33*smooth((rise-.9)/.6)
+  const stand=.47-.45*smooth((rise-.9)/.6)
   const pickPose=()=>frame(slopeUp.scale(.95).subtract(out.scale(stand)),out.scale(-1))
   function nextHold(a,shoulder,far){
    // The farthest placement the arm can still reach, slightly outside the shoulder.
@@ -282,9 +282,24 @@ export function body(rig,r){
     const q=hand(a,Y.add(right.scale(.25)),head.add(Y.scale(.3)))
     use(cheer,S.add(new V(0,.47,0)).add(right.scale(.15)).add(head.scale(.06)),q,right.add(head.scale(.2)))
    }
+   // A wrist only cocks so far. Past that the shaft lies across the palm, as
+   // it does in a real fist, and the hand turns to follow the forearm.
+   if(climb>.01&&a.line){
+    const own=spin(a.along,palm),line=spin(a.line,face),bend=Math.acos(clamp(V.Dot(own,line),-1,1)),axis=V.Cross(own,line)
+    const give=clamp(bend-.6,0,.75+.4*smooth(sin(PI*min(1,a.swing))*2))*smooth(climb)
+    if(give>.001&&axis.lengthSquared()>1e-6){
+     const fist=wrist.add(spin(a.grip,palm))
+     palm=turn(axis.normalize(),give).multiply(palm);wrist=fist.subtract(spin(a.grip,palm))
+    }
+   }
    const {mid,end,plane}=solve(S,wrist,a.upper,a.lower,hint,a,'elbowOut',face,dt*(10+8*climb))
    put(a.ids.arm,a.S,S,frame(mid.subtract(S),plane).multiply(a.qUpper))
-   put(a.ids.fore,a.E,mid,frame(end.subtract(mid),plane).multiply(a.qLower))
+   const lower=frame(end.subtract(mid),plane).multiply(a.qLower),away=Q.Inverse(lower).multiply(palm)
+   a.line=spin(end.subtract(mid).normalize(),Q.Inverse(face))
+   // The forearm rolls with the hand, so the sleeve does not wring at the cuff.
+   let roll=2*Math.atan2(V.Dot(new V(away.x,away.y,away.z),a.along),away.w)
+   roll-=2*PI*Math.round(roll/(2*PI))
+   put(a.ids.fore,a.E,mid,lower.multiply(turn(a.along,roll*.75*climb)))
    put(a.ids.hand,a.W,end,palm)
    // Tools ride in the fist. The spare hangs on the pack until it is needed.
    const fist=end.add(spin(a.grip,palm)),axis=spin(V.FromArray(grip[a.s].axis),palm),knuckles=spin(V.FromArray(grip[a.s].fwd),palm)

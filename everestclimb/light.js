@@ -1,4 +1,4 @@
-import {constrained} from './profile.js?v=21'
+import {constrained} from './profile.js?v=22'
 const B=BABYLON,V=B.Vector3
 // Both shadow passes share a light basis. The local cascade follows the
 // climber in snapped increments. The coarse one covers the entire pitch.

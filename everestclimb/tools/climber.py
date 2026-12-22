@@ -52,12 +52,23 @@ for s,j in (('L','l-'),('R','r-')):
     thumb=J[j+'finger-1-3']-J[j+'hand-2']
     if palm@thumb<0:palm=-palm
     X=np.zeros((13380,4,4));w=np.zeros(13380)
+    hold=(J[j+'finger-2-1']+J[j+'finger-5-1'])/2+palm*.034-fwd*.012
+    # Bend each finger so its bones lie tangent to a circle round the shaft.
+    def wrap_(f,r=.0245):
+        flat_=lambda q:np.array([q@fwd,q@palm])
+        P=[flat_(J[f'{j}finger-{f}-{k}']) for k in(1,2,3,4)];L=[np.linalg.norm(P[k+1]-P[k]) for k in range(3)]
+        rest=[np.arctan2(*(P[k+1]-P[k])[::-1]) for k in range(3)]
+        c=flat_(hold)-P[0];d=np.linalg.norm(c);q=min(r,d*.97)
+        want=[np.arctan2(c[1],c[0])-np.arcsin(q/d)];left=L[0]-np.sqrt(d*d-q*q)
+        for k in(1,2):
+            turn_=np.clip(2*np.arctan(max(left,0)/r),.35,1.7);want.append(want[-1]+turn_);left=L[k]-max(left,0)
+        ang=[want[k]-rest[k] for k in range(3)];return [ang[0],ang[1]-ang[0],ang[2]-ang[1]]
     for f in range(1,6):
         M=np.eye(4)
         for k in range(1,4):
             p=J[f'{j}finger-{f}-{k}']
             if f>1:
-                axis=np.cross(fwd,palm);ang=[1.25,1.45,.95][k-1]
+                axis=np.cross(fwd,palm);ang=wrap_(f)[k-1]
             else:
                 axis=np.cross(J[j+'finger-1-3']-J[j+'finger-1-1'],palm+.9*fwd-.5*knuck);ang=[.42,.62,.55][k-1]
             R=np.eye(4);R[:3,:3]=rot(axis,ang);R[:3,3]=p-R[:3,:3]@p
@@ -67,7 +78,7 @@ for s,j in (('L','l-'),('R','r-')):
     X[i]+=(1-w[i])[:,None,None]*np.eye(4)
     V[i]=np.einsum('nij,nj->ni',X[i][:,:3,:3],V[i])+X[i][:,:3,3]
     mid=(J[j+'finger-2-1']+J[j+'finger-5-1'])/2
-    grips[s]=dict(point=mid+palm*.034-fwd*.012,axis=knuck,fwd=fwd,palm=palm)
+    grips[s]=dict(point=hold,axis=knuck,fwd=fwd,palm=palm)
 
 # --- mesh helpers -----------------------------------------------------------
 parts=[]   # v,f(tri),w,color(rgb 0..1),mat,uv
@@ -233,7 +244,13 @@ c=orange+(dark-orange)*yoke[:,None];zipm=np.exp(-(p[:,0]/.0065)**4)*(p[:,2]>0);c
 add(p,ff,ww,c,1,uv);torso=(p,tri(ff))
 p,ff,ww,uv=tailor(fa,along,.058,.0075)
 cap=np.clip((.075-along[np.unique(f[fa])])/.006,0,1);cuff=np.clip((along[np.unique(f[fa])]-.505)/.004,0,1)
-c=orange+(dark-orange)*np.maximum(cap,cuff)[:,None];add(p,ff,ww,c,1,uv);sleeves=(p,tri(ff))
+c=orange+(dark-orange)*np.maximum(cap,cuff)[:,None];
+for s in 'LR':                            # tuck the end of the sleeve into the gauntlet
+    d=wrist[s]-elbow[s];d/=np.linalg.norm(d);t=past(p,s);m=((p[:,0]<0)==(s=='L'))&(t>-.10)
+    c[m]=dark
+    q=p[m]-wrist[s];along_=(q@d)[:,None]*d;q-=along_;rr=np.linalg.norm(q,axis=1);k=np.clip((t[m]+.10)/.022,0,1)
+    p[m]=wrist[s]+along_+q*(1+(np.minimum(1,.036/rr)-1)*k)[:,None]
+add(p,ff,ww,c,1,uv);sleeves=(p,tri(ff))
 # collar: a soft tube standing round the neck and chin
 a=np.arange(40)*2*np.pi/40;rows=[]
 for y,rx,rz,cz in ((1.47,.098,.098,.012),(1.50,.092,.095,.028),(1.525,.088,.096,.038),(1.55,.087,.097,.046),(1.568,.086,.098,.052),(1.574,.081,.092,.052),(1.56,.075,.086,.05),(1.52,.074,.08,.04)):

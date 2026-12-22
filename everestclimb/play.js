@@ -1,4 +1,4 @@
-import {clamp} from './route.js?v=21'
+import {clamp} from './route.js?v=22'
 // Settings, records and gamepad input. Storage can be blocked, so every
 // access is guarded and falls back to defaults.
 function read(key,base){

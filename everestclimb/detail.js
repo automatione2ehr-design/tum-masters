@@ -1,4 +1,4 @@
-import {constrained} from './profile.js?v=21'
+import {constrained} from './profile.js?v=22'
 const B=BABYLON
 // Use a local worker decoder. Preview maps remain bound through every upgrade.
 const local=file=>new URL('./ktx/'+file,import.meta.url).href
