@@ -67,12 +67,28 @@ function compose(source,index,k){
  if(!first&&u>0&&u<3){ctx.fillStyle=`rgba(255,255,255,${.22*(3-u)/3})`;ctx.fillRect(0,0,W,H)}
  const e=min(1,(u+2)/6),q=.86+.14*(1-(1-e)**3)+.05*max(0,1-abs(u-5)/4)
  ctx.drawImage(captions[index],(W-W*q)/2,300+(900-900*q)/4,W*q,900*q)
+ if(last)invite(u)
  if(!first&&!last){
   ctx.font='58px Barlow';ctx.textAlign='center';ctx.textBaseline='middle'
   const label='FACT '+index+'/8',w=ctx.measureText(label).width
   ctx.fillStyle='#ffa434';ctx.beginPath();ctx.roundRect(W/2-w/2-26,222,w+52,80,14);ctx.fill()
   ctx.fillStyle='#0c1624';ctx.fillText(label,W/2,265)
  }
+}
+// Sits above the area that reel apps cover with their own buttons.
+function invite(u){
+ const e=1-(1-min(1,max(0,u-6)/9))**3
+ if(!e)return
+ ctx.save();ctx.globalAlpha=e;ctx.translate(0,60*(1-e))
+ ctx.textAlign='center';ctx.textBaseline='middle'
+ ctx.shadowColor='#040c1acc';ctx.shadowBlur=40
+ ctx.fillStyle='#08182bf2';ctx.beginPath();ctx.roundRect(70,1225,W-140,270,26);ctx.fill()
+ ctx.shadowBlur=0
+ ctx.fillStyle='#ffa434';ctx.beginPath();ctx.roundRect(70,1225,W-140,122,[26,26,0,0]);ctx.fill()
+ ctx.fillStyle='#0c1624';ctx.font='84px Barlow';ctx.fillText('PLAY IT FREE ON PC',W/2,1290)
+ let size=90;const link='arpitkarwasara.in/everestclimb'
+ do ctx.font=(size-=2)+'px Barlow';while(ctx.measureText(link).width>W-220)
+ ctx.fillStyle='#fff';ctx.fillText(link,W/2,1422);ctx.restore()
 }
 async function pick(Encoder,configs){
  for(const [name,config] of configs)try{if((await Encoder.isConfigSupported(config)).supported)return [name,config]}catch{}
