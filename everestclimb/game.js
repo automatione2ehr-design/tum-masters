@@ -1,19 +1,22 @@
-import {resolution} from './detail.js?v=17'
-import {use,climate,levels,supplies,evacuate,lastCamp} from './expedition.js?v=17'
-import {hazards} from './hazards.js?v=17'
-import {events} from './events.js?v=17'
-import {settings,keep,medal,medals,best,record,clock as mmss,gamepad} from './play.js?v=17'
-import {expedition} from './team.js?v=17'
+import {resolution} from './detail.js?v=18'
+import {use,climate,levels,supplies,evacuate,lastCamp} from './expedition.js?v=18'
+import {hazards} from './hazards.js?v=18'
+import {events} from './events.js?v=18'
+import {settings,keep,medal,medals,best,record,clock as mmss,gamepad} from './play.js?v=18'
+import {expedition} from './team.js?v=18'
 let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=false
-import {route,legs,clamp} from './route.js?v=17'
-import {build} from './world.js?v=17'
-import {gear} from './gear.js?v=17'
-import {physics,havok} from './physics.js?v=17'
-import {effects} from './effects.js?v=17'
-import {start,toggle,sound,volume,rumble,step} from './audio.js?v=17'
-import {stride} from './stride.js?v=17'
+import {route,legs,clamp} from './route.js?v=18'
+import {build} from './world.js?v=18'
+import {gear} from './gear.js?v=18'
+import {physics,havok} from './physics.js?v=18'
+import {effects} from './effects.js?v=18'
+import {start,toggle,sound,volume,rumble,step} from './audio.js?v=18'
+import {stride} from './stride.js?v=18'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
-const canvas=$('view'),keys=new Set(),select=$('select'),saveKey='everest-expedition-2'
+const canvas=$('view'),keys=new Set(),select=$('select')
+// The render page drives this module frame by frame with its own camera. It
+// never touches the player's save.
+const reel=window.everestReel,saveKey=reel?'everest-reel':'everest-expedition-2'
 let frameCost=16,lightBudget=1,temporal,depth,engine,scene,cam,r,sim,kit,fx,gfx,sun,sky
 let busy=true,active=false,paused=false,done=false,paint=true,drag=false,locked=false
 let clock=0,yaw=0,pitch=0,eyeY=0,feet,notice=0,wind=0,storm=0,carry=0,elapsed=0
@@ -22,6 +25,7 @@ let third=false,heading=0,orbit=0,clean=false
 const eye=V.Zero(),hiddenPose=new V(0,-5000,0)
 let saved
 try{saved=JSON.parse(localStorage.getItem(saveKey))}catch{}
+if(reel)saved={id:reel.first,z:0,time:0}
 if(!Number.isInteger(saved?.id)||!legs[saved.id])saved={id:0,z:0,time:0}
 function save(){
  saved={id:r.id,z:sim.state.checkpoint,time:elapsed,vitals:sim.state.vitals,clock,cover,rescues,stageTime:timed?stageTime:undefined,entry,level,clean:clean0}
@@ -32,10 +36,11 @@ select.value=saved.id
 function tell(message,time=2.7){notice=time;$('notice').innerHTML='<span>'+message+'</span>'}
 let pixelScale=1,adapt
 function resize(){
+ if(reel){engine.setSize(reel.width,reel.height);paint=true;return}
  engine.setHardwareScalingLevel(Math.max(1/Math.min(devicePixelRatio||1,quality?1.5:1),innerWidth/(quality?3840:2560),innerHeight/(quality?2160:1440))/pixelScale)
  engine.resize();paint=true
 }
-const webglOnly=new URLSearchParams(location.search).get('renderer')==='webgl'
+const webglOnly=!!reel||new URLSearchParams(location.search).get('renderer')==='webgl'
 const loader=window.expeditionLoader
 let startupTimer,failed=false,loading=false
 function recover(error){
@@ -285,11 +290,12 @@ function weather(){
  ;({storm,wind,day,angle,hour}=climate(clock,r.id,sim.p.z))
  if(finale){storm=.03;wind=17}
  else if(danger){storm=Math.max(storm,.97*danger.out.white);wind+=28*danger.out.white+24*danger.out.gust}
+ if(reel?.calm){storm=.03;wind=15}
  sun.intensity=day*(1.08-.83*storm)
 
 }
 function pause(){
- if(!active)return
+ if(!active||reel)return
  active=false;paused=true;keys.clear();drag=false;paint=true;document.exitPointerLock?.()
  $('hud').hidden=true;$('menu').hidden=false;$('reset').hidden=false
  select.hidden=false;select.value=lost?lastCamp(r.id):done?(r.id+1)%8:r.id
@@ -386,6 +392,7 @@ document.onmousemove=e=>{
 }
 window.onblur=()=>pause()
 window.onkeydown=e=>{
+ if(reel)return
  if(active&&e.code.startsWith('Arrow'))e.preventDefault()
  if(e.repeat)return
  if(e.code==='KeyM')$('sound').click()
@@ -446,6 +453,7 @@ function finish(){
 }
 function endFinale(){finale=0;$('finale').hidden=true;pause()}
 function summit(dt){
+ if(reel){clock+=dt*.4;weather();feet.update(dt,heading);return}
  finale+=dt;clock+=dt*.25;weather()
  heading+=dt*.05;feet.update(dt,heading)
  const a=heading+Math.PI*.8+finale*.24,d=4.6+finale*.22,x=sim.p.x+Math.sin(a)*d,z=sim.p.z+Math.cos(a)*d
@@ -456,7 +464,7 @@ function summit(dt){
 function advance(dt){
  const {p,state:s}=sim
  if(finale){summit(dt);return}
- clock+=dt;elapsed+=dt;stageTime+=dt;notice-=dt;hazard(dt);weather()
+ clock+=dt;elapsed+=dt;stageTime+=dt;notice-=dt;if(!reel)hazard(dt);weather()
  yaw+=(down('ArrowRight')-down('ArrowLeft'))*dt*1.7
  pitch=clamp(pitch+(down('ArrowDown')-down('ArrowUp'))*dt*1.25,-1.46,1.54)
  cover=clamp(cover+dt*(storm*.009-.0016*day))
@@ -519,6 +527,7 @@ async function init(){
  await load(saved.id,saved.z)
  if(failed)return
  // Only offer the ascent after the menu scene has actually drawn.
+ if(reel){clearTimeout(startupTimer);reel.ready(studio);return}
  engine.runRenderLoop(()=>{
   try{renderFrame()}catch(error){recover(error)}
  })
@@ -526,6 +535,7 @@ async function init(){
 // Keep the chase camera above the terrain, including when looking uphill.
 // The view never drives the harness or changes movement input.
 function view(){
+ if(reel){reel.camera?.(cam,sim.p,r);return}
  if(finale)return
  cam.fov=third?1.02:1.2
  const shake=danger.out.shake*.012
@@ -560,7 +570,7 @@ function pollPad(){
  for(const code of pad.taps){if(!active)break;press({code})}
 }
 function renderFrame(){
- pollPad()
+ if(!reel)pollPad()
  if(busy||(!active&&!paint)||failed||loader.stopped)return
  paint=false
  if(active){
@@ -579,7 +589,7 @@ function renderFrame(){
   kit.second.setEnabled(sim.state.hand===-1)
   const outside=third||finale>0
   kit.pose(sim.p,sim.state,outside?heading:yaw,cover,Math.min(.05,engine.getDeltaTime()*.001),wind,clock,feet.motion,outside,finale?0:pitch)
-  if(clock>=hudAt||clock<hudAt-.09){hud();hudAt=clock+.04}
+  if(!reel&&(clock>=hudAt||clock<hudAt-.09)){hud();hudAt=clock+.04}
  }
  for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(active&&(item===kit.second?sim.state.hand===-1:item!==kit.left||sim.state.hand!==-1))
  fx.update(storm,wind,clock,day,active,sim.state,sim.p,heading,third||finale>0)
@@ -593,5 +603,20 @@ function renderFrame(){
   if(saved.id||saved.z)$('desc').textContent='Resume at '+r.name+' or choose a different stage.'
   $('go').disabled=false;button();records()
  }
+}
+const studio={
+ keys,canvas,get sim(){return sim},get danger(){return danger.out},
+ // Put the climber on a stage, ready for the first frame of a shot.
+ async stage({id,z,time,summit}){
+  if(r.id!==id)await load(id,z)
+  engine.getDeltaTime=()=>1000/reel.fps
+  keys.clear();third=true;active=true;done=false;carry=0;finale=summit?.001:0
+  Object.assign(sim.state.vitals,supplies());clock=time;cover=0;danger.reset()
+  sim.reset(z,true);face(z);weather()
+  Object.assign(danger.out,{slide:null,white:0,gust:0,shake:0})
+ },
+ aim(value){yaw=value},
+ frame(){engine.beginFrame();renderFrame();engine.endFrame()},
+ ready(){const m=scene.getMeshByName('alpine climber');return !!m?.isReady(true)&&scene.textures.every(t=>t.isReady()||t.loadingError)}
 }
 init().catch(recover)

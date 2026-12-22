@@ -1,4 +1,4 @@
-import {alpine} from './alpine.js?v=17'
+import {alpine} from './alpine.js?v=18'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder
 export function gear(scene,cam,r,casters,contact){
  const {line,ground,height,gap,spans,id,end}=r
