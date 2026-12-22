@@ -1,5 +1,5 @@
-import {clamp} from './route.js?v=19'
-import {conditions,supplies} from './expedition.js?v=19'
+import {clamp} from './route.js?v=20'
+import {conditions,supplies} from './expedition.js?v=20'
 const B=BABYLON,V=B.Vector3,{abs,min,max,hypot,exp,cos,sin}=Math
 export const havok=HavokPhysics({locateFile:f=>new URL('../racecar/vendor/'+f,document.baseURI).href})
 export function physics(scene,r,terrain,hk){
@@ -49,7 +49,7 @@ export function physics(scene,r,terrain,hk){
   }
  }
  const p=pelvis.position
-const resting=()=>({breath:0,down:0,flow:0,swing:9,lastHand:0,calm:0,breathMark:-1,pressed:false,bite:0,loadRight:.5,stumble:0,accelX:0,accelZ:0,tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:false,motion:0,exhausted:false,plant:false,careful:false,grounded:true,dx:0,dz:0,rise:0,distance:0,phase:0,hard:false,ladder:false,sliding:false,taut:false,fall:0})
+const resting=()=>({breath:0,down:0,flow:0,swing:9,lastHand:0,calm:0,breathMark:-1,pressed:false,bite:0,loadRight:.5,stumble:0,accelX:0,accelZ:0,tension:0,balance:0,arrest:false,hand:0,stroke:0,strike:false,motion:0,exhausted:false,plant:false,careful:false,grounded:true,dx:0,dz:0,rise:0,distance:0,phase:0,hard:false,ladder:false,sliding:false,taut:false,fall:0,edge:false,roam:false})
  const state={vitals:supplies(),output:1,drain:1,...resting(),clip:true,energy:100,anchor:0,checkpoint:0}
  function reset(z=0,fresh=false){
   if(fresh)state.vitals=supplies()
@@ -65,17 +65,23 @@ const resting=()=>({breath:0,down:0,flow:0,swing:9,lastHand:0,calm:0,breathMark:
   reset(state.checkpoint);return 'fall'
  }
  reset()
+ function ropework(off,leaving,grade,approach,engaged){
+  if(approach||state.arrest||!state.grounded)return
+  if(state.clip&&engaged&&abs(off)>1.25&&leaving>.45&&grade<1){state.clip=false;state.roam=true;return 'unclip'}
+  if(state.roam&&!state.clip&&abs(off)<.95&&leaving<.2){state.clip=true;state.roam=false;state.anchor=p.z;return 'clip'}
+ }
  function tick(dt,keys,yaw,wind,clock){
   const {x,y,z}=p
   // Consumption is balanced per metre climbed, so it follows the walking pace.
   conditions(r,state,z,wind,dt*.82)
   const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
   const f=axis('KeyW','KeyS'),s=axis('KeyD','KeyA'),walk=!!(s||f),careful=keys.has('ShiftLeft')||keys.has('ShiftRight')
-  const off=x-line(z),on=gap(z),approach=on||gap(z+1.6)||gap(z-1.6)
+  const off=x-line(z),on=gap(z),approach=on||abs(off)<1.3&&(gap(z+1.6)||gap(z-1.6))
   let dx=s*cos(yaw)+f*sin(yaw),dz=f*cos(yaw)-s*sin(yaw)
   const v=body.getLinearVelocity()
   // The ascender guides forward travel along the rope. Side steps are manual.
-  if(state.clip&&f&&!s&&abs(dz)>.25&&!on){
+  // Turn well away from the rope to walk off it.
+  if(state.clip&&f&&!s&&abs(dz)>(approach?.25:.6)&&!on){
    const sign=Math.sign(dz),ahead=approach?1.05:1.65
    const aim=(line(z+sign*ahead)-x-(approach?0:.49))/ahead
    // Allow the player to steer through turns, but follow the narrow ladder rails.
@@ -141,6 +147,24 @@ const resting=()=>({breath:0,down:0,flow:0,swing:9,lastHand:0,calm:0,breathMark:
   const support=foot
   let tx=dx*stride,tz=dz*stride
   if(z<.1&&tz<0)tz=0
+  // The sides of the stage get too steep to follow. Ease the climber to a
+  // stop there, and walk them around rocks, ice and tents.
+  let holdX=0,holdZ=0
+  const over=abs(off)-r.reach(z),away=Math.sign(off)
+  state.edge=over>-2
+  if(over>-1.2&&tx*away>0)tx*=clamp(-over/1.2)
+  if(over>0)holdX-=away*(min(over,2)*14+max(0,v.x*away)*8)
+  for(const o of r.solids){
+   const ex=x-o.x,ez=z-o.z
+   if(abs(ex)>o.a+o.b+1||abs(ez)>o.a+o.b+1||y-.75>o.top)continue
+   const a=o.a+.27,b=o.b+.27,lx=(ex*o.c-ez*o.s)/a,lz=(ex*o.s+ez*o.c)/b,q=hypot(lx,lz)
+   if(q>1.12||q<1e-4)continue
+   let nx=lx/a,nz=lz/b;const n=hypot(nx,nz);nx/=n;nz/=n
+   const wx=nx*o.c+nz*o.s,wz=nz*o.c-nx*o.s,deep=(1-q)*q/n
+   const into=tx*wx+tz*wz,hit=v.x*wx+v.z*wz
+   if(into<0&&deep>-.06){tx-=wx*into;tz-=wz*into}
+   if(deep>0){const push=min(deep,.5)*60+max(0,-hit)*18;holdX+=wx*push;holdZ+=wz*push}
+  }
   state.balance=on?clamp(state.balance+dt*(.7*off+.00026*wind*wind*sin(clock*2.1)+.5*s-state.balance*(careful?4:1.75)),-1,1):0
   if(on)tx+=state.balance*.24
   if(arrest&&foot){tx=0;tz=0}
@@ -164,10 +188,14 @@ const resting=()=>({breath:0,down:0,flow:0,swing:9,lastHand:0,calm:0,breathMark:
     ax-=gx*(along+slide);az-=gz*(along+slide)
    }
   }
+  ax+=holdX;az+=holdZ
   const vertical=gx*v.x+gz*v.z
   const compression=engaged?.021*clamp(rise,0,1)+.009*(1+cos(2*state.phase)):0
   const ayTarget=121*(h+.91-compression-y)+22*(vertical-v.y)
   let ay=support?9.81+clamp(ayTarget,-18,35):0
+  // On easy ground a climber who steps away from the rope unclips, and clips
+  // back in on returning to it. Steep ice needs a deliberate E.
+  const event=ropework(off,dx*away,grade,approach,engaged)
   // Model a short elastic tether between the harness and sliding ascender.
   state.tension=0
   if(state.clip){
@@ -213,10 +241,10 @@ const resting=()=>({breath:0,down:0,flow:0,swing:9,lastHand:0,calm:0,breathMark:
   state.energy=clamp(state.energy+dt*change,0,100)
   Object.assign(state,{arrest,motion,grounded,distance,plant:plant&&moving,exhausted:tired,careful,
    strideLength,phase:state.phase+Math.PI*distance/strideLength,dx:(p.x-x)/dt,dz:(p.z-z)/dt,rise:actualRise,
-   hard,sliding:slip,taut:pullingBack||state.clip&&state.anchor-z>1.5,ladder:!!approach})
-  if(!state.clip&&(miss||abs(off)>5.4||y<h-.25))state.fall+=dt
+   hard,sliding:slip,taut:pullingBack||state.clip&&state.anchor-z>1.5,ladder:!!approach&&abs(off)<1.3})
+  if(!state.clip&&(miss||y<h-.25))state.fall+=dt
   else state.fall=0
-  if(state.fall>.42||y<h-2.8||z< -2||abs(off)>8){
+  if(state.fall>.42||y<h-2.8||z< -2||abs(off)>r.reach(z)+7){
    return fall()
   }
   // Recovery runs earlier in the tick, so allow for one step of it.
@@ -224,6 +252,7 @@ const resting=()=>({breath:0,down:0,flow:0,swing:9,lastHand:0,calm:0,breathMark:
   if(p.z>=end-1&&!state.fall)return 'finish'
   const mark=Math.floor(p.z/40)*40
   if(mark>state.checkpoint&&!gap(mark)&&!state.fall){state.checkpoint=mark;return 'anchor'}
+  return event
  }
  return {p,state,reset,fall,tick,scatter,body}
 }

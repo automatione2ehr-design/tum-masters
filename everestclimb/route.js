@@ -32,16 +32,32 @@ export function route(id){
   const s=gap(z)
   return s?raw(s[0])+(raw(s[1])-raw(s[0]))*(z-s[0])/(s[1]-s[0]):raw(z)
  }
- const width=[16,5.4,23,6,12,3.4,2.7,3.2][id]
+ // Half the walkable width. Moraines and ice walls close off the valley
+ // stages, and the ridges fall away on both sides.
+ const width=[28,17,30,16,22,11,9,10][id],ridge=id>4,wall=[6,8,5,7,3,0,0,0][id]
+ const reach=z=>width*(1+.2*sin(z*.13))
+ const solids=[]
+ // Something the climber has to walk around: an ellipse with a top height.
+ const block=(x,z,a,b,yaw,top)=>solids.push({x,z,a,b,c:cos(yaw),s:sin(yaw),top})
+ // Eroded lateral moraines and wind-sculpted flutes. The snow, the boots and
+ // the harness all use this one surface.
+ function flank(d,z,far){
+  const u=abs(d);if(u<3)return 0
+  const t=clamp((far-2)/39)
+  const fold=sin(.14*z+.21*d+.8*sin(z*.081))+sin(z*.39-d*.14)*.37
+  const ribs=abs(sin(.115*z+d*.28+sin(.27*z)))*.36+abs(sin(.71*d-.31*z))*.17
+  const rise=clamp((far+.5)/9)
+  return clamp((u-3)/7)*ribs*(id===1||id===3?1.7:.62)+t*t*(id===1?9:id===2?2.5:5)*(1.2-abs(fold))+wall*rise*rise*(3-2*rise)
+ }
  function ground(x,z){
-  const d=x-line(z),u=abs(d),edge=max(0,u-width*(1+.26*sin(z*.13)))
+  const d=x-line(z),u=abs(d),far=u-reach(z),edge=max(0,far)
   const loose=min(1,u*.28)
   const drop=id<3?-.05:id===3?.28:.78
   const ridges=(sin(.24*x+.12*z)+.7*sin(.37*z-.52*x)+.33*cos(.94*x+.62*z)+.16*sin(x*2.1+z*1.7))
   const trail=.039*cos(3*x+z)*sin(z*3)+.022*sin(7*z-2*x)+.065*sin(1.46*z)
   const r=height(z)+trail+loose*(.27+min(1.9,edge*.23))*ridges
-  return r-edge*(drop+.12*sin(.071*z+.039*x))-.006*edge*edge-(id===3?.28*d:0)
+  return r-edge*(drop+.12*sin(.071*z+.039*x))-.006*edge*edge-(id===3?.28*clamp(d,-40,40):0)+flank(d,z,far)-(ridge?.011*min(u,width)**2:0)
  }
  const altitude=z=>alt+((legs[id+1]?.[1]??8849)-alt)*clamp(z/(end-1))
- return {id,name,alt,end,east,north,bearing,brief,spans,gap,line,ground,height,altitude}
+ return {id,name,alt,end,east,north,bearing,brief,spans,gap,line,ground,height,altitude,reach,solids,block}
 }

@@ -1,5 +1,5 @@
-import {alpine} from './alpine.js?v=19'
-import {body} from './body.js?v=19'
+import {alpine} from './alpine.js?v=20'
+import {body} from './body.js?v=20'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder
 export function gear(scene,cam,r,casters,contact){
  const {line,ground,height,gap,spans,id,end}=r
@@ -162,6 +162,7 @@ export function gear(scene,cam,r,casters,contact){
    const radius=(id===5?1.25:1.7)+rnd()*.53,H=1.48+rnd()*.41,rot=(i%2?PI:0)+.47*(rnd()-.5)
    const shell=['ba491c','ee941c','d89e1d','cc4c16'][i%4]
    contact(x,z,radius*1.36,radius*1.16,1)
+   r.block(x,z,radius*1.02,radius*1.02,0,y+H)
    const point=(a,t,lift=0)=>{
     const v=t*PI*.5
     const stress=sin(4*a+PI/2)**2
@@ -219,6 +220,7 @@ export function gear(scene,cam,r,casters,contact){
   for(const x of [-3,3]){
    const p=new V(x+line(z),ground(line(z),z),z)
    rod(p.add(new V(0,-2,0)),p.add(new V(0,2.78,0)),.035,'333843')
+   r.block(x+line(z),z,.05,.05,0,p.y+2.7)
   }
   for(let i=0;i<20;i++){
    const x=i*.3-3,p=new V(x+line(z),ground(line(z),z)+1.93+.065*x*x,z)
@@ -514,6 +516,7 @@ export function gear(scene,cam,r,casters,contact){
   const {transfer,flex,lean,twist}=motion
   // Swap suits only once the detailed one can draw, never leaving a gap.
   const dressed=!!(third&&person?.mesh.isReady(true))
+  motion.seen=dressed
   if(wearing!==dressed){
    wearing=dressed
    for(const part of shellParts)part.isVisible=!dressed

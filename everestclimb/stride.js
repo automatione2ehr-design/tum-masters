@@ -1,12 +1,12 @@
-import {capture} from './capture.js?v=19'
-import {clamp} from './route.js?v=19'
-import {step} from './audio.js?v=19'
+import {capture} from './capture.js?v=20'
+import {clamp} from './route.js?v=20'
+import {step} from './audio.js?v=20'
 const {sin,cos,atan,hypot,abs,PI,floor,exp,min,max}=Math
 // The support boot stays in world space. Only the swing boot moves to
 // the next contact. The exact same contact drives sound and the imprint.
 export function stride(r,kit,fx,sim){
  const {p,state:s}=sim
- let phase=0,weight=0,axeBlend=0,skid=0,front=0
+ let phase=0,weight=0,axeBlend=0,skid=0,front=0,facing=0
  // Visual channels only. Follow the fixed-step gait without feeding any
  // animated pose back into Havok, route progress or grip calculations.
  const motion={hits:0}
@@ -86,8 +86,13 @@ export function stride(r,kit,fx,sim){
   place(f,f.now,heading,front,f.roll,1)
   f.contact={x,y:sole(x,z),z,yaw:heading}
  }
+ function bite(side,x,z){
+  if(r.gap(z))return
+  step('axe',side);fx.print(x,z,facing,true)
+  sim.scatter(new BABYLON.Vector3(x,r.ground(x,z),z))
+ }
  function update(dt,yaw){
-  const was=phase;phase=s.phase
+  const was=phase;phase=s.phase;facing=yaw
   motion.grade+=(s.rise-motion.grade)*(1-exp(-dt*9))
   const sample=capture(phase,motion.grade)
   const walking=s.distance>0
@@ -178,13 +183,11 @@ export function stride(r,kit,fx,sim){
   if(s.plant&&(manual?s.strike:beat>floor((was-1.2)/PI))){
    const side=s.hand||(beat%2?-1:1)
    motion.hit=side;motion.hits++
-   const x=p.x+ux*.68+cos(yaw)*.17*side,z=p.z+uz*.68-sin(yaw)*.17*side
-   if(!r.gap(z)){
-    step('axe',side)
-    fx.print(x,z,yaw,true)
-    sim.scatter(new BABYLON.Vector3(x,r.ground(x,z),z))
-   }
+   if(!motion.seen)bite(side,p.x+ux*.68+cos(yaw)*.17*side,p.z+uz*.68-sin(yaw)*.17*side)
   }
+  // The drawn climber reports when a pick reaches the snow, so the sound and
+  // the chips arrive with it.
+  if(motion.landed){const {side,x,z}=motion.landed;motion.landed=null;bite(side,x,z)}
   return animate(dt,yaw,sample)
  }
  return {reset,update,motion}

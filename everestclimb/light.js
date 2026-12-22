@@ -1,4 +1,4 @@
-import {constrained} from './profile.js?v=19'
+import {constrained} from './profile.js?v=20'
 const B=BABYLON,V=B.Vector3
 // Both shadow passes share a light basis. The local cascade follows the
 // climber in snapped increments. The coarse one covers the entire pitch.
@@ -43,6 +43,7 @@ varying vec2 surveyUV;
 varying float visibility;
 #include<instancesDeclaration>
 uniform mat4 worldViewProjection;
+uniform float packX;
 uniform sampler2D compaction;
 uniform sampler2D snowHR;
 uniform sampler2D iceHR;
@@ -74,7 +75,7 @@ void main(){
   vec2 uv=q.xz+q.y*vec2(.23,.39);
   float h=mix(texture2D(snowHR,uv*.21).r,texture2D(iceHR,uv*.14).r,ice);
   vec2 snowUV=vec2(.5+q.x/16.,(q.z+8.)/256.);
-  q.y-=textureLod(compaction,snowUV,0.).r*.038;
+  if(abs(q.x-packX)<7.5)q.y-=textureLod(compaction,snowUV,0.).r*.038;
   q.y+=.085*(mix(texture2D(rockHR,uv*.16).r,h,smoothstep(.44,.84,abs(n.y)))-.5);
  }
  p=(world*vec4(q,1.)).xyz;
@@ -150,6 +151,7 @@ uniform float cinematic;
 uniform sampler2D localDepth;
 uniform sampler2D wideDepth;
 uniform sampler2D compaction;
+uniform float packX;
 uniform sampler2D snowHR;
 uniform sampler2D iceHR;
 uniform sampler2D rockHR;
@@ -342,21 +344,21 @@ void main(){
   w/=max(.001,dot(w,vec3(1.)));
   vec3 q=p;
   vec2 uv=(q.xz+vec2(.23,.39)*q.y)*.21;
-  vec2 atlas=vec2(.5+p.x/64.,(p.z+8.)/256.);
+  vec2 atlas=vec2(.5+p.x/96.,(p.z+8.)/256.);
   vec2 local=texture2D(ambientMap,atlas).rg;
   float contact=texture2D(contactMap,atlas).r;
   float closeUp=1.-smoothstep(3.,23.,dist);
   vec2 compUV=vec2(.5+p.x/16.,(p.z+8.)/256.);
-  float dent=texture2D(compaction,compUV).r;
+  float dent=texture2D(compaction,compUV).r*step(abs(p.x-packX),7.5);
   vec2 lip=vec2(0.);
-  if(dist<22.&&abs(p.x)<8.){
+  if(dist<22.&&abs(p.x-packX)<7.5){
    vec2 du=vec2(1./512.,0.),dv=vec2(0.,1./4096.);
    lip=vec2(textureLod(compaction,compUV+du,0.).r-textureLod(compaction,compUV-du,0.).r,
             textureLod(compaction,compUV+dv,0.).r-textureLod(compaction,compUV-dv,0.).r);
   }
   float field=texture2D(rockHR,uv*.102).r;
   float drift=texture2D(snowHR,uv*.27+vec2(.33,.48)).r;
-  float track=local.g*(1.-smoothstep(30.,46.,abs(p.x)));
+  float track=local.g*(1.-smoothstep(40.,47.,abs(p.x)));
   // Shear the scan along metre-scale wind drifts to break up regular tiles.
   uv+=vec2(.045,-.033)*(drift-.5)+vec2(.027,.056)*(field-.5);
   // A shallow height offset on compacted snow adds grazing-angle relief.
@@ -598,7 +600,7 @@ export function lighting(scene,route,assets){
  deck.setFloat('cloudLevel',stage<3?-445:-640)
  const maps={...assets,cloudDeck:deck,localDepth:near.rt,wideDepth:wide.rt}
  const mats=[0,1,2,3,4].map(mode=>{
-  const m=new B.ShaderMaterial('mountain'+mode,scene,{vertexSource,fragmentSource},{attributes:mode===1?['position','normal','sunlit','photoUV']:mode===4?['position','normal','iceDepth']:['position','normal'],defines:mode===1?['#define RELIEF']:mode===4?['#define CHASM']:mode===3?['#define SERAC']:[],uniforms:['survey','world','worldViewProjection','sun','axisX','axisY','nearCenter','wideCenter','eye','bootL','bootR','pelvis','cinematic','scans','gaze','day','lamp','cover','storm','mode','ice','time','cloudLevel','exposure'],samplers:[...Object.keys(maps),"contactMap",...(mode===1?["satellite"]:[])]})
+  const m=new B.ShaderMaterial('mountain'+mode,scene,{vertexSource,fragmentSource},{attributes:mode===1?['position','normal','sunlit','photoUV']:mode===4?['position','normal','iceDepth']:['position','normal'],defines:mode===1?['#define RELIEF']:mode===4?['#define CHASM']:mode===3?['#define SERAC']:[],uniforms:['survey','packX','world','worldViewProjection','sun','axisX','axisY','nearCenter','wideCenter','eye','bootL','bootR','pelvis','cinematic','scans','gaze','day','lamp','cover','storm','mode','ice','time','cloudLevel','exposure'],samplers:[...Object.keys(maps),"contactMap",...(mode===1?["satellite"]:[])]})
   for(const [name,map] of Object.entries(maps))m.setTexture(name,map)
   m.setFloat('scans',0).setFloat('mode',mode).setFloat('ice',[.04,.55,.22,.72,.09,.16,.03,.06][stage])
   m.setVector3('wideCenter',center).setVector3('nearCenter',local)

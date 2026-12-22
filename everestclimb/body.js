@@ -3,7 +3,7 @@
 // counter-rotates, and each hand has a job: swing, lean on the axe, slide
 // along a ladder rope or hang from a planted pick. Nothing here feeds back
 // into the physics.
-import {clamp} from './route.js?v=19'
+import {clamp} from './route.js?v=20'
 const B=BABYLON,V=B.Vector3,Q=B.Quaternion,{sin,cos,atan,atan2,exp,hypot,sqrt,min,max,abs,PI,floor}=Math
 const X=V.Right(),Y=V.Up(),Z=V.Forward()
 const turn=(axis,a)=>Q.RotationAxis(axis,a)
@@ -35,11 +35,11 @@ export function body(rig,r){
    qHand:Q.Inverse(frame(V.FromArray(g.axis),V.FromArray(g.fwd))),grip:G.subtract(W),
    ankle:new V(0,A.y-sole,-.06),knee:null,
    // A planted pick, and the swing that moves it to the next hold.
-   hold:null,from:null,swing:1,pace:.3}
+   hold:null,from:null,goal:null,swing:1,pace:.4,struck:false}
  })
  const ease={}
  const follow=(key,value,rate,dt)=>ease[key]=key in ease?ease[key]+(value-ease[key])*(1-exp(-rate*dt)):value
- function reset(){for(const k in ease)delete ease[k];for(const a of sides){a.hold=a.from=null;a.swing=1;a.cane=a.kneeOut=a.elbowOut=null}}
+ function reset(){for(const k in ease)delete ease[k];for(const a of sides){a.hold=a.from=a.goal=null;a.swing=1;a.struck=false;a.cane=a.kneeOut=a.elbowOut=null}}
  // Two-link limb in the plane of a hint. Returns the joint and the end reached.
  // The bend direction carries over between frames, so an elbow swings round
  // instead of flipping when the hand passes in line with the hint.
@@ -130,10 +130,12 @@ export function body(rig,r){
   // Slope basis for tools: along the fall line and out of the snow.
   const rise=clamp(ahead,-1.9,1.9),slopeUp=new V(head.x,rise,head.z).normalize(),out=V.Cross(slopeUp,right).normalize()
   if(out.y<0)out.scaleInPlace(-1)
-  const pickPose=lead=>frame(slopeUp.scale(.88).add(out.scale(lead-.47)),out.scale(-1))
+  // On steep ice the shaft hangs close to the wall. On snow it stands off it.
+  const stand=.47-.33*smooth((rise-.9)/.6)
+  const pickPose=()=>frame(slopeUp.scale(.95).subtract(out.scale(stand)),out.scale(-1))
   function nextHold(a,shoulder,far){
    // The farthest placement the arm can still reach, slightly outside the shoulder.
-   const q=pickPose(0),tip=spin(new V(0,TIP[0],TIP[1]),q)
+   const q=pickPose(),tip=spin(new V(0,TIP[0],TIP[1]),q)
    let best,least=9
    for(let t=1.35;t>.15;t-=.05){
     const x=p.x+head.x*t+right.x*a.sign*.23,z=p.z+head.z*t+right.z*a.sign*.23
@@ -197,25 +199,45 @@ export function body(rig,r){
     use(ladder*near,G.subtract(spin(a.grip,q)),q,right.scale(sign).add(head.scale(-.8)))
    }
    if(climb>.01){
-    const best=nextHold(a,S,s.arrest?.72:.93)
-    const other=sides[1-i],behind=a.hold?V.Dot(best.point.subtract(a.hold.point),slopeUp):0
-    const cue=motion.hit===sign&&motion.hits!==a.seen
-    if(!a.hold||V.Distance(a.hold.point,p)>1.9){a.hold=best;a.swing=1}
-    else if(a.swing>=1&&(cue||behind>.52&&other.swing>=1||behind<-.35)){a.from=a.hold;a.swing=0;a.pace=cue?.24:.34}
+    // One arm hangs from its pick while the other swings. The player's strokes
+    // choose the arm. Assisted climbing moves whichever hand is lowest.
+    const speed=new V(s.dx,(s.dx*head.x+s.dz*head.z)*rise,s.dz),far=s.arrest?.72:.96
+    const other=sides[1-i],low=a.hold?V.Dot(S.subtract(a.hold.grip),slopeUp):0
+    const high=other.hold?V.Dot(S.subtract(other.hold.grip),slopeUp):0
+    const cue=motion.hit===sign&&motion.hits!==a.seen&&s.hand
+    if(!a.hold||V.Distance(a.hold.point,p)>1.9){a.hold=nextHold(a,S,far);a.swing=1}
+    else if(a.swing>=1&&!s.arrest&&(cue||other.swing>=1&&low>=high&&(low>.12||low<-.75))){
+     a.from=a.hold;a.goal=null;a.swing=0;a.pace=cue?.40:.46
+    }
     a.seen=motion.hits
-    let now=a.hold,cock=0
+    let now=a.hold,cock=0,reach=0
     if(a.swing<1){
      a.swing=min(1,a.swing+dt/a.pace)
-     // Lift off, draw back past the ear, then drive the pick in.
-     const t=a.swing,k=smooth(t/.8);a.hold=best
-     cock=1.15*sin(PI*min(1,t/.86))*(t<.86?1:0)
-     now={grip:V.Lerp(a.from.grip,best.grip,k).add(out.scale(.17*sin(PI*k))),q:Q.Slerp(a.from.q,best.q,k)}
-    }
+     const t=a.swing,left=(1-t)*a.pace
+     // Settle on a hold as the arm comes forward, where the shoulder will be.
+     if(!a.goal||t<.52)a.goal=nextHold(a,S.add(speed.scale(left)),far)
+     // Free the pick, draw the fist up past the ear with the head of the axe
+     // behind it, then throw from the elbow and snap the wrist at the end.
+     const ear=S.add(slopeUp.scale(.27)).add(out.scale(.10)).add(right.scale(sign*.16))
+     const arc=(a,b,c,k)=>a.scale((1-k)*(1-k)).add(b.scale(2*k*(1-k))).add(c.scale(k*k))
+     const back=smooth(t/.52),throwing=clamp((t-.52)/.38)**1.7
+     const from=a.from.grip,to=a.goal.grip
+     const grip=t<.52?arc(from,V.Lerp(from,ear,.35).add(out.scale(.16)),ear,back)
+      :arc(ear,V.Lerp(ear,to,.55).add(out.scale(.07)).add(slopeUp.scale(.05)),to,throwing)
+     cock=t<.52?1.12*back:1.12*(1-throwing**1.8)
+     reach=t<.52?back:1-throwing
+     now={grip,q:Q.Slerp(a.from.q,a.goal.q,back)}
+     if(t>=.9&&!a.struck){a.struck=true;if(climb>.5)motion.landed={side:sign,x:a.goal.point.x,z:a.goal.point.z}}
+     if(t>=1)a.hold=a.goal
+    }else a.struck=false
     a.up=flow('up'+i,clamp(V.Dot(now.grip.subtract(S),Y)*2+.5),9)
     flow('reach'+a.s,climb*clamp(V.Dot(now.grip.subtract(J.chest),slopeUp)),7)
     const tool=now.q.multiply(turn(X,-cock))
     const q=hand(a,spin(Y,tool),spin(Z,tool).add(spin(Y,tool).scale(.15)))
-    use(climb,now.grip.subtract(spin(a.grip,q)),q,right.scale(sign*.9).add(Y.scale(-1)))
+    // The elbow hangs below a planted pick and leads the fist into a swing.
+    const hang=right.scale(sign*.75).subtract(Y).add(out.scale(.25))
+    const lead=right.scale(sign*.8).subtract(out.scale(.55)).subtract(Y.scale(.25))
+    use(climb,now.grip.subtract(spin(a.grip,q)),q,V.Lerp(hang,lead,reach))
     a.tool=tool
    }else{a.hold=null;a.seen=motion.hits;flow('reach'+a.s,0,7)}
    if(cheer>.01&&i){

@@ -1,4 +1,4 @@
-import {constrained} from './profile.js?v=19'
+import {constrained} from './profile.js?v=20'
 const B=BABYLON
 // Use a local worker decoder. Preview maps remain bound through every upgrade.
 const local=file=>new URL('./ktx/'+file,import.meta.url).href
@@ -33,20 +33,20 @@ export function streamMaps(scene,mats,maps,onChange){
 
 // Use full shared end rows to join neighbouring terrain patches exactly.
 // Every other row can then be simplified independently of the next patch.
-export function simplify(scene,mesh,step,gap,z0){
+export function simplify(scene,mesh,step,gap,z0,cols=160){
  const positions=[],normals=[],indices=[]
  const xyz=mesh.getVerticesData('position'),n=mesh.getVerticesData('normal')
  let prev=0,prevStep=1
  for(let j=0;j<=160;j+=step){
   const inc=j===0||j===160?1:step,base=positions.length/3
-  for(let i=0;i<=160;i+=inc){
-   const k=(j*161+i)*3
+  for(let i=0;i<=cols;i+=inc){
+   const k=(j*(cols+1)+i)*3
    positions.push(xyz[k],xyz[k+1],xyz[k+2])
    normals.push(n[k],n[k+1],n[k+2])
   }
   if(j&&!gap(z0+(j-step*.5)*.125)){
    let x=0,y=0
-   while(x<160||y<160){
+   while(x<cols||y<cols){
     const a=prev+x/prevStep,b=base+y/inc
     if(x+prevStep<=y+inc){indices.push(a,a+1,b);x+=prevStep}
     else {indices.push(a,b+1,b);y+=inc}

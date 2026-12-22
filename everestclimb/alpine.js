@@ -105,7 +105,9 @@ void main(){
   h=.0009*noise(rest*vec3(420.,300.,420.));rough=.96;
   c*=.72+.55*noise(rest*vec3(520.,260.,520.));
  }
- n=bump(n,h*nearby);
+ // Cloth that folds up at a raised shoulder must not steepen its creases.
+ float squash=clamp(length(fwidth(P))/max(1.e-7,length(fwidth(rest))),.1,1.);
+ n=bump(n,h*nearby*squash*squash);
  if(m>.5&&m<2.5)n=normalize(n+.13*nearby*(cloth.x*cross(n,vec3(.3,.9,.1))+cloth.y*vec3(0.,1.,0.)));
  if(dot(n,v)<0.)n=normalize(n-v*dot(n,v)*1.02);
  // Snow settles on upward faces and rime builds up at high cover.
