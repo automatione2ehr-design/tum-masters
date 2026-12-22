@@ -1,4 +1,4 @@
-import {alpine} from './alpine.js?v=14'
+import {alpine} from './alpine.js?v=15'
 const B=BABYLON,V=B.Vector3,M=B.MeshBuilder
 export function gear(scene,cam,r,casters,contact){
  const {line,ground,height,gap,spans,id,end}=r
@@ -532,7 +532,11 @@ export function gear(scene,cam,r,casters,contact){
  rod(new V(-.07,.24,0),new V(.085,.24,0),.018,metal,pick)
  batch(pick);pick.setEnabled(false)
  let rig,wearing=false
- const ready=alpine(scene,waist).then(result=>rig=result).catch(e=>console.warn('Using local expedition suit',e))
+ // Keep the local suit available while the detailed character streams.
+ scene.onAfterRenderObservable.addOnce(()=>{
+  alpine(scene,waist).then(result=>{if(!scene.isDisposed)rig=result})
+   .catch(e=>console.warn('Using local expedition suit',e))
+ })
  let drift=0,velocity=0,sag=.2
  function pose(p,s,yaw,amount,dt,wind,time,motion,third,pitch){
   const forward=new V(sin(yaw),0,cos(yaw)),right=new V(cos(yaw),0,-sin(yaw))
@@ -616,6 +620,6 @@ export function gear(scene,cam,r,casters,contact){
    mesh.updateVerticesData('normal',normals)
   }
  }
- return {ready,axe,left,boots,second,body,pose,flutter}
+ return {axe,left,boots,second,body,pose,flutter}
 
 }

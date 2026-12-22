@@ -14,7 +14,7 @@ def check(browser, url, stage, z):
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.on("console", lambda msg: errors.append(msg.text)
-            if "GL_INVALID" in msg.text or "could not be bound" in msg.text or "Unable to compile" in msg.text else None)
+            if "GPUValidationError" in msg.text or "GL_INVALID" in msg.text or "could not be bound" in msg.text or "Unable to compile" in msg.text else None)
     gpu = bool(os.getenv("TEST_WEBGPU"))
     page.route("https://**/*", lambda route: route.continue_()
                if gpu and route.request.url.startswith("https://cdn.babylonjs.com/") else route.abort())

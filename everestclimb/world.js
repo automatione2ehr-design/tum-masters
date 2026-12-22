@@ -70,7 +70,8 @@ function ambient(scene,r){
 function textures(scene,r){
  const result={ambientMap:ambient(scene,r)}
  for(const [id,file] of Object.entries({snow:'firn',rock:'gneiss',glacier:'glacier',snowHR:'firn-hr',rockHR:'gneiss-hr',iceHR:'glacier-hr',sky:'sky'})){
-  const t=new B.Texture(file+'.webp',scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE)
+  const preview=['snow','rock','glacier'].includes(id)
+  const t=new B.Texture(file+(preview?'-start':'')+'.webp',scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE)
   t.anisotropicFilteringLevel=constrained(scene.getEngine())?1:id.endsWith("HR")?4:8;result[id]=t
  }
  let seed=997
@@ -81,7 +82,8 @@ function textures(scene,r){
  result.cloudNoise.wrapU=result.cloudNoise.wrapV=B.Texture.WRAP_ADDRESSMODE
  return result
 }
-export async function build(scene,r){
+export async function build(scene,r,progress=()=>{}){
+ progress(38,"Loading elevation and rock scans")
  const {line,ground,height,gap,spans,id,end}=r
  const pack=snowpack(scene,r),maps=textures(scene,r)
  const gfx=lighting(scene,r,{...maps,powder:maps.snowHR,compaction:pack.map})
@@ -90,11 +92,28 @@ export async function build(scene,r){
  const ridge=gfx.mats[1]
  ridge.setTexture('satellite',maps.snow).setFloat('survey',0)
  scene.onAfterRenderObservable.addOnce(()=>{
+  // Replace the small startup maps in place without holding the first
+  // frame for 4K downloads. A failed upgrade leaves the preview intact.
+  for(const [id,file] of Object.entries({snow:'firn',rock:'gneiss',glacier:'glacier'})){
+   if(scene.getEngine().getCaps().maxTextureSize<4096)break
+   const full=new B.Texture(file+'.webp',scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE,()=>{
+    if(scene.isDisposed)return
+    for(const m of gfx.mats)m.setTexture(id,full)
+   },()=>console.warn('Retaining preview for '+file))
+   full.anisotropicFilteringLevel=maps[id].anisotropicFilteringLevel
+  }
   const sat=new B.Texture('../flightsimulator/summits.webp',scene,false,false,B.Texture.TRILINEAR_SAMPLINGMODE,()=>{
    if(!scene.isDisposed)ridge.setTexture('satellite',sat).setFloat('survey',1)
   },()=>console.warn('Using elevation-only ridge shading'))
  })
- const [dem,rock,wall,small,slab,outcrop]=await Promise.all([relief(),data('stone.bin'),data('cliff.bin'),data('shale.bin'),data('rock_09.bin').catch(()=>data('stone.bin')),data('rock_face_02.bin').catch(()=>data('cliff.bin'))])
+ let loaded=0
+ const [dem,rock,wall,small,slab,outcrop]=await Promise.all([relief(),data('stone.bin'),data('cliff.bin'),data('shale.bin'),data('rock_09.bin').catch(()=>data('stone.bin')),data('rock_face_02.bin').catch(()=>data('cliff.bin'))].map(async task=>{
+  const result=await task
+  progress(38+2*(++loaded),'Loading mountain data · '+loaded+' / 6')
+  return result
+ }))
+ progress(52,'Building the Himalayan skyline')
+ await new Promise(requestAnimationFrame)
  const [snow,far,sky,ice,blue]=gfx.mats
  const dome=M.CreateSphere('sky',{diameter:62000,segments:28},scene)
  dome.metadata={layer:3};dome.material=sky;dome.infiniteDistance=true
@@ -145,6 +164,8 @@ export async function build(scene,r){
  land.setVerticesData('photoUV',photoUV,false,2)
  land.metadata={layer:2}
  land.setVerticesData("sunlit",reliefLight,false,1)
+ progress(59,"Shaping the climbing route")
+ await new Promise(requestAnimationFrame)
  const casters=[],floor=[]
  let seed=id*110+53
  function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}

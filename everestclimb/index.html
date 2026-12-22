@@ -14,8 +14,9 @@
 <meta name=viewport content="width=device-width,initial-scale=1">
 <title>Everest Climb · Southeast Ridge</title>
 <meta name=description content="Climb from Base Camp to the summit of Mount Everest in this first-person 3D browser game. Manage stamina, use an ice axe and follow fixed ropes to the summit.">
+<link rel="modulepreload" href="./game.js?v=15">
 <style>
-@font-face{font-family:Barlow;src:url(barlow.ttf)}
+@font-face{font-family:Barlow;src:url(barlow.ttf);font-display:swap}
 *{box-sizing:border-box}body{margin:0;background:#132539;color:white;font:16px Arial,sans-serif;overflow:hidden}canvas,#shade{position:fixed;inset:0;width:100%;height:100%;outline:none}#shade{background:linear-gradient(90deg,#041427d9,transparent 73%),linear-gradient(0deg,#07162b88,transparent 35%);pointer-events:none}
 header,footer,#top,#bottom{position:absolute;left:5%;right:5%;display:flex;align-items:center;justify-content:space-between}header,#top{top:6%}footer,#bottom{bottom:6%}
 small,header,footer,button,#hint,.mono{font: bold 12px monospace;text-transform:uppercase;letter-spacing:1.6px}
@@ -30,8 +31,17 @@ b{color:#ffab58}p{line-height:1.6;max-width:390px;color:#e6f1ff;margin:0 0 3.5vh
 #select{display:block;margin:0 0 18px;font:600 14px Arial;color:white;border:1px solid #cbe2ff66;background:#10253add;padding:12px 15px;min-width:260px;border-radius:4px}
 #select[hidden]{display:none}
 #menu{position:fixed;inset:0}
-#load{position:fixed;inset:0;display:grid;place-items:center;color:#fff;background:#041727c9;letter-spacing:2px;font:600 15px monospace;text-align:center}
+#load{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:linear-gradient(0deg,#031324ed,#06192d80),#06192d url(ridge.webp) center/cover}
 #load[hidden]{display:none}
+#expeditionLoader{width:min(440px,82vw);text-shadow:0 2px 15px #031324}
+#expeditionLoader small{color:#ffb85c;letter-spacing:.21em}
+#loadTitle{font:clamp(38px,8vw,69px)/1 Barlow,Arial,sans-serif;letter-spacing:-.018em;text-transform:uppercase;margin:10px 0 32px}
+#loadLine{display:flex;justify-content:space-between;gap:14px;align-items:baseline;font:600 14px/1.5 Arial,sans-serif}
+#percent{font:bold 15px monospace;color:#ffc274}
+#track{height:6px;border-radius:4px;background:#ffffff38;margin-top:12px;overflow:hidden}
+#fill{height:100%;width:0;background:#ffa339;transition:width .21s ease-out}
+#retry{margin-top:20px}
+@media(prefers-reduced-motion:reduce){#fill{transition:none}}
 #menu p{margin-bottom:2vh}#shade{background:linear-gradient(90deg,#041427e8,transparent 75%),linear-gradient(0deg,#07162b88,transparent 35%)}
 h1{font-size:clamp(58px,min(12vw,15vh),161px)}
 #go{min-width:230px}
@@ -49,7 +59,80 @@ h1{font-size:clamp(58px,min(12vw,15vh),161px)}
 <div id="hud" hidden><div id="strain"></div><div id="frost"></div><small id="stats"></small><div id="top"><div><small id="zone"></small><strong id="alt"></strong><progress id="route" max="620"></progress></div><div style="text-align:right"><small id="weather"></small><strong id="wind"></strong><small id=time></small></div></div>
 <div id="bottom"><div><small id="energy">Stamina</small><progress id="bar" max="100"></progress><small id="clip"></small></div><small> M　Music　 /　 P　Controls</small></div>
 <meter id=balance hidden min=0 max=1 low=.22 high=.78 optimum=.5></meter><div id="hint"></div><div id="notice"></div></div>
-<div id="load" hidden></div>
-<script src="../racecar/vendor/babylon.js"></script>
-<script src="../racecar/vendor/HavokPhysics_umd.js"></script>
-<script type=module src="./game.js?v=14"></script></html>
+<div id="load">
+ <div id="expeditionLoader">
+  <small>NEPAL　/　SOUTH COL ROUTE</small>
+  <div id="loadTitle">EVEREST CLIMB</div>
+  <div id="loadLine"><span id="phase" role="status">Starting expedition</span><span id="percent">0%</span></div>
+  <div id="track" role="progressbar" aria-label="Expedition loading" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div>
+  <button hidden id="retry">Retry loading</button>
+ </div>
+</div>
+<script>
+(()=>{
+ const el=id=>document.getElementById(id)
+ const box=el('load'),retry=el('retry')
+ let timer,finish,stopped=false,value=0
+ function fail(reason){
+  if(stopped)return
+  stopped=true
+  clearTimeout(timer);clearTimeout(finish)
+  box.hidden=false
+  el('phase').textContent=reason
+  retry.hidden=false
+ }
+ function update(n,stage){
+  if(stopped||n<value)return
+  value=n
+  el('phase').textContent=stage
+  el('percent').textContent=n+'%'
+  el('track').setAttribute('aria-valuenow',n)
+  el('fill').style.width=n+'%'
+  clearTimeout(timer)
+  if(n<100)timer=setTimeout(()=>fail('Still waiting for '+stage.toLowerCase()+'. Check your connection and retry.'),90000)
+ }
+ function begin(name){
+  clearTimeout(finish)
+  box.hidden=false;value=0
+  el('loadTitle').textContent=name
+  update(2,'Preparing expedition')
+ }
+ function done(){
+  if(stopped||box.hidden)return
+  update(100,'Ready')
+  finish=setTimeout(()=>box.hidden=true,290)
+ }
+ retry.onclick=()=>{
+  const url=new URL(location.href)
+  url.searchParams.set('renderer','webgl')
+  url.searchParams.set('retry',Date.now())
+  location.replace(url)
+ }
+ window.expeditionLoader={update,begin,done,fail,get stopped(){return stopped}}
+ if(matchMedia('(max-width:740px) and (pointer:coarse)').matches){
+  box.hidden=true
+  el('desc').textContent='Everest Climb requires a desktop browser.'
+  return
+ }
+ function script(name){
+  return new Promise((resolve,reject)=>{
+   const tag=document.createElement('script')
+   tag.src='../racecar/vendor/'+name+'.js'
+   tag.onload=resolve
+   tag.onerror=()=>reject(new Error(name+' failed to load'))
+   document.head.appendChild(tag)
+  })
+ }
+ let loaded=0
+ update(3,'Loading 3D engine')
+ Promise.all(['babylon','HavokPhysics_umd'].map(name=>script(name).then(()=>{
+  update(3+9*(++loaded),window.BABYLON?'Loading physics':'Loading 3D engine')
+ }))).then(()=>{
+  update(24,'Loading game code')
+  return import('./game.js?v=15')
+ }).catch(error=>{
+  console.error(error)
+  fail('Game files could not load. Check your connection and retry.')
+ })
+})()
+</script></html>

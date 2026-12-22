@@ -6,9 +6,12 @@ precision highp float;
 attribute vec3 position;
 attribute vec3 normal;
 attribute vec2 uv;
-uniform mat4 world,viewProjection;
+uniform mat4 world;
+uniform mat4 viewProjection;
 #include<bonesDeclaration>
-varying vec3 P,N,rest;
+varying vec3 P;
+varying vec3 N;
+varying vec3 rest;
 varying vec2 tex;
 void main(){
  mat4 finalWorld=world;
@@ -20,11 +23,19 @@ void main(){
 }`
 const fragmentSource=`
 precision highp float;
-varying vec3 P,N,rest;
+varying vec3 P;
+varying vec3 N;
+varying vec3 rest;
 varying vec2 tex;
-uniform sampler2D fabric,relief,finish,weave;
-uniform vec3 eye,sun;
-uniform float daylight,frost,storm;
+uniform sampler2D fabric;
+uniform sampler2D relief;
+uniform sampler2D finish;
+uniform sampler2D weave;
+uniform vec3 eye;
+uniform vec3 sun;
+uniform float daylight;
+uniform float frost;
+uniform float storm;
 void main(){
  vec3 n=normalize(N),v=normalize(eye-P);
  vec3 dx=dFdx(P),dy=dFdy(P);
@@ -76,7 +87,8 @@ export async function alpine(scene,waist){
   uvs:floats(Uint16Array,18,2,65535),indices:new Uint16Array(data,8+n*22,count)
  }).applyToMesh(mesh)
  const skeleton=mesh.skeleton=new B.Skeleton('expedition','expedition',scene)
- skeleton.useTextureToStoreBoneMatrices=false
+ // Avoid untyped mat4x4 arrays in the WebGPU shader translation.
+ skeleton.useTextureToStoreBoneMatrices=scene.getEngine().isWebGPU
  const bones=['spine','load','hood',...['left','right'].flatMap(s=>['thigh','shin','boot','arm','elbow','mitt'].map(k=>s+' '+k))]
   .map(name=>new B.Bone(name,skeleton,null,B.Matrix.Identity()))
  const mat=mesh.material=new B.ShaderMaterial('ripstop shell',scene,{vertexSource,fragmentSource},{

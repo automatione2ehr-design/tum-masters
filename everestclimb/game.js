@@ -2,8 +2,8 @@ import {use,climate} from './expedition.js?v=14'
 import {expedition} from './team.js?v=12'
 let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=false
 import {route,legs,clamp} from './route.js?v=5'
-import {build} from './world.js?v=14'
-import {gear} from './gear.js?v=14'
+import {build} from './world.js?v=15'
+import {gear} from './gear.js?v=15'
 import {physics,havok} from './physics.js?v=14'
 import {effects} from './effects.js?v=14'
 import {start,toggle,sound} from './audio.js?v=14'
@@ -30,7 +30,8 @@ function resize(){
  engine.resize();paint=true
 }
 const webglOnly=new URLSearchParams(location.search).get('renderer')==='webgl'
-let startupTimer,failed=false
+const loader=window.expeditionLoader
+let startupTimer,failed=false,loading=false
 function recover(error){
  if(failed)return
  failed=true
@@ -67,7 +68,9 @@ function face(z){
 }
 async function load(id,z=0){
  busy=true;active=false;keys.clear()
- $('load').hidden=false;$('load').textContent='PREPARING  /  '+legs[id][0].toUpperCase()
+ loading=true
+ if(scene)loader.begin(legs[id][0])
+ loader.update(34,'Preparing '+legs[id][0])
  await new Promise(f=>requestAnimationFrame(f))
  scene?.dispose();scene=new B.Scene(engine);scene.skipPointerMovePicking=true;r=route(id)
  // Opaque objects hide expensive distant pixels. Draw the sky last.
@@ -77,11 +80,14 @@ async function load(id,z=0){
  sky=new B.HemisphericLight('sky light',V.Up(),scene);sky.intensity=.88;sky.groundColor=new B.Color3(.46,.54,.68)
  sun=new B.DirectionalLight('sun',new V(.75,-.52,-.34),scene)
  sun.diffuse=new B.Color3(1,.87,.73)
- const world=await build(scene,r)
+ const world=await build(scene,r,loader.update)
+ loader.update(66,"Fitting ropes and equipment")
+ await new Promise(f=>requestAnimationFrame(f))
  gfx=world.gfx
  kit=gear(scene,cam,r,world.casters,world.contact)
  world.finish()
  gfx.setup(world.casters)
+ loader.update(74,"Starting climbing physics")
  sim=physics(scene,r,world,await havok)
  team=expedition(scene,r)
  beam=new B.SpotLight('head torch',V.Zero(),V.Forward(),1.06,4,scene)
@@ -98,10 +104,11 @@ async function load(id,z=0){
  for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(false)
  team.update(0)
  weather();lighting()
- await kit.ready
+ loader.update(82,"Preparing lighting and shaders")
  await scene.whenReadyAsync()
  // The engine submits the first frame inside its render loop.
- busy=false;paint=true;$('load').hidden=true
+ loader.update(96,'Drawing the mountain')
+ busy=false;paint=true
 }
 // The spatial resolve stays active during motion. The centre is always from the current frame, including
 // during mouse turns, camera bob, tool swings and checkpoint teleports.
@@ -285,7 +292,8 @@ async function play(restart){
  requestLook()
 }
 function failure(e){
- console.error(e);$('hud').hidden=true;$('reset').hidden=true;active=false;busy=true;$('menu').hidden=false;$('load').hidden=true
+ loader.fail('Could not start the 3D scene. Check hardware acceleration and try again.')
+ console.error(e);$('hud').hidden=true;$('reset').hidden=true;active=false;busy=true;$('menu').hidden=false
  $('desc').textContent='The 3D scene could not start. Check hardware acceleration and reload.'
  $('go').textContent='Reload';$('go').disabled=false;$('go').onclick=()=>location.reload()
 }
@@ -385,6 +393,7 @@ function hud(){
 let hudAt=-1
 async function init(){
  startupTimer=setTimeout(()=>recover(new Error('Graphics initialization timed out')),60000)
+ loader.update(28,'Starting graphics')
  engine=await renderer()
  if(failed)return
  $('engine').textContent=engine.isWebGPU?'WebGPU':'WebGL 2'
@@ -420,7 +429,7 @@ function view(){
 }
 let firstFrame=true
 function renderFrame(){
- if(busy||(!active&&!paint)||failed)return
+ if(busy||(!active&&!paint)||failed||loader.stopped)return
  paint=false
  if(active){
   // Hysteresis prevents oscillation between budgets on 60 Hz displays.
@@ -441,6 +450,7 @@ function renderFrame(){
  for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(active&&(item===kit.second?sim.state.hand===-1:item!==kit.left||sim.state.hand!==-1))
  fx.update(storm,wind,clock,day,active,sim.state,sim.p,heading,third)
  lighting();sound(wind,yaw,sim.state,active,r.id,clock,cover);scene.render()
+ if(loading){loading=false;loader.done()}
  if(firstFrame){
   firstFrame=false
   clearTimeout(startupTimer)
