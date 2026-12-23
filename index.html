@@ -46,7 +46,10 @@ span{padding:15px 24px;background:#ffb569;color:#20160f;font-weight:750;border-r
 a:hover span{background:#ffcf93}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){a:hover:before{transform:scale(-1.04,1.04)}}
 @media(max-width:600px){a{min-height:clamp(435px,65vh,620px)}a:before{background-position:40% 100%;background-size:auto 142%}a:after{background:linear-gradient(transparent 20%,#090c16e6 70%)}p{font-size:15px}}
-li+li{margin-top:24px}
+ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+li{display:grid;min-width:0}
+@media(min-width:801px){header,main{width:min(1360px,92%)}h1{margin:28px 0 22px;font-size:56px}a{min-height:clamp(310px,36vh,480px);padding:clamp(24px,2.6vw,40px)}h2{font-size:clamp(40px,4.3vw,64px)}}
+@media(max-width:800px){ul{grid-template-columns:1fr}}
 a.race:before{background-image:url(/racecar/grid.webp);transform:none}
 a.race:hover:before{transform:scale(1.04)}
 .race em{color:#ff6028}.race span{background:#ff6028;color:#fff}
