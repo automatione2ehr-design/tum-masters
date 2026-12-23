@@ -1,6 +1,6 @@
 // The game's climber as a free actor. A pose is a plain object of numbers, so
 // two poses can be blended and any moment of a shot can be drawn on its own.
-import {alpine} from '../alpine.js?v=25'
+import {alpine} from '../alpine.js?v=26'
 const B=BABYLON,V=B.Vector3,Q=B.Quaternion,{sin,cos,sqrt,min,max,abs,PI,floor,atan2,hypot}=Math
 const X=V.Right(),Y=V.Up(),Z=V.Forward()
 export const clamp=(x,a=0,b=1)=>max(a,min(b,x)),smooth=t=>{t=clamp(t);return t*t*(3-2*t)},mix=(a,b,k)=>a+(b-a)*k

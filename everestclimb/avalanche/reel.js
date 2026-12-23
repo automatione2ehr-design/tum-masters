@@ -185,6 +185,6 @@ $('start').onclick=async()=>{
   if(!window.VideoEncoder)throw Error('This browser cannot export video. Use a current version of Chrome or Edge, over https or localhost.')
   lock=await navigator.wakeLock?.request('screen').catch(()=>null)
   status('Loading 3D engine');await script('HavokPhysics_umd')
-  await import('../game.js?v=25')
+  await import('../game.js?v=26')
  }catch(e){fail(e)}
 }
