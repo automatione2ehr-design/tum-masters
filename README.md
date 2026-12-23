@@ -46,6 +46,9 @@ Endless skiing from the summit. Serve the repository root and open /everestski/.
 A / D carve and spin, W / S tuck, brake and flip, Space jumps, J K L I grab, C
 changes the camera. Gamepads and touch work too.
 
+/everestski/render/ renders a 1440 × 2560 reel frame by frame on your own GPU, so
+it never drops frames. Use Chrome or Edge on Windows or Mac.
+
 Open /everestski/?reel&hook=YOUR+TEXT to play in a 9:16 frame and save a
 1080 × 1920 clip with sound. R starts and stops a recording, H hides the text
 and the autopilot can ride for you.

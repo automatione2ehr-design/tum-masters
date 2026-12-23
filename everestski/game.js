@@ -328,16 +328,30 @@ if(offline)window.ski={
  begin(w,h,{seed:n=1,hook='',text=true}={}){engine.setSize(w,h);glass.width=w;glass.height=h;mode='play';auto=true;film=!!hook;showText=text;hookText=hook;$('menu').hidden=true;$('stage').style.width=w+'px';$('stage').style.height=h+'px';clock=0;log.length=0;restart(n)},
  step(n,dt,render=true){for(let i=0;i<n;i++)tick(dt);if(render){scene.render();draw()}return this.state()},
  state(){const s=run.s;return {z:s.p.z,y:s.p.y,v:s.v,air:s.air,crashed:s.crashed,reason:s.reason,score:s.score,cut,clock,zone:track.zoneAt(s.p.z).b.id,slide:s.slide?.gap,err:engine._gl?.getError()}},
- shot(q=.9){const c=mixer??=document.createElement('canvas');if(c.width!==view.width||c.height!==view.height||!c.g){c.width=view.width;c.height=view.height;c.g=c.getContext('2d')}compose();return c.toDataURL('image/jpeg',q)},
+ blend(){const c=mixer??=document.createElement('canvas');if(c.width!==view.width||c.height!==view.height||!c.g){c.width=view.width;c.height=view.height;c.g=c.getContext('2d')}compose();return c},
+ shot(q=.9){return this.blend().toDataURL('image/jpeg',q)},
  // Skip to a point on the mountain, for screenshots and tests.
  jump(z){while(run.s.p.z<z&&!run.s.crashed){run.step(1/60,bot(run.s))}for(let i=0;i<40;i++)world_.update(run.s.p,cam,time,0,999)},
  set cut(v){cut=v;cutAt=Infinity;shotMode=v?1:0},get run(){return run},get log(){return log},crash(r){run.crash(r)},
- async audio(seconds){
-  const ctx=new OfflineAudioContext(2,seconds*48000,48000),a=studio(ctx);a.begin(0);a.fill(seconds);a.master.gain.value=.8
+ // Ride ahead to a zone and start the clip clean from there.
+ skip(id){
+  for(let n=0;n<40;n++){
+   while(!run.s.crashed&&run.s.p.z<9000){const k=track.zoneAt(run.s.p.z);if(k.b.id===id&&k.t>=1&&!run.s.air&&!run.s.slide)break;run.step(1/60,bot(run.s))}
+   if(!run.s.crashed&&run.s.p.z<9000)break
+   restart(seed+1)
+  }
+  for(let i=0;i<40;i++)world_.update(run.s.p,cam,time,0,999)
+  const s=run.s;s.score=0;s.combo=1;s.tricks=0;pops=[];stats={score:0};log.length=0;flash=shake=0;cut=0;cutAt=clock+3;hookAt=clock;skier.reset();fx.clear();lead.yaw=s.yaw;lead.pitch=s.slope;shoot.off=null
+ },
+ async mix(seconds){
+  const ctx=new OfflineAudioContext(2,Math.ceil(seconds*48000),48000),a=studio(ctx);a.begin(0);a.fill(seconds);a.master.gain.value=.8
   for(const [t,name,p] of log)if(t<seconds)name==='bed'?a.bed(t,...p):a.play(name,t,p)
-  const b=await ctx.startRendering(),L=b.getChannelData(0),R=b.getChannelData(1),o=new Int16Array(L.length*2);let peak=0
+  const b=await ctx.startRendering(),L=b.getChannelData(0),R=b.getChannelData(1);let peak=.01
   for(let i=0;i<L.length;i++)peak=max(peak,abs(L[i]),abs(R[i]))
-  const k=min(1.4,.95/peak);for(let i=0;i<L.length;i++){o[2*i]=L[i]*k*32767;o[2*i+1]=R[i]*k*32767}
+  const k=min(1.4,.95/peak);for(let i=0;i<L.length;i++){L[i]*=k;R[i]*=k}return [L,R]
+ },
+ async audio(seconds){
+  const [L,R]=await this.mix(seconds),o=new Int16Array(L.length*2);for(let i=0;i<L.length;i++){o[2*i]=L[i]*32767;o[2*i+1]=R[i]*32767}
   const u=new Uint8Array(o.buffer);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)
  }
 }
