@@ -1,5 +1,5 @@
-import {clamp} from './route.js?v=25'
-import {conditions,supplies} from './expedition.js?v=25'
+import {clamp} from './route.js?v=26'
+import {conditions,supplies} from './expedition.js?v=26'
 const B=BABYLON,V=B.Vector3,{abs,min,max,hypot,exp,cos,sin}=Math
 export const havok=HavokPhysics({locateFile:f=>new URL('../racecar/vendor/'+f,document.baseURI).href})
 export function physics(scene,r,terrain,hk){
@@ -107,7 +107,9 @@ const resting=()=>({breath:0,down:0,flow:0,swing:9,lastHand:0,calm:0,breathMark:
   const engaged=walk&&!arrest&&(!hard||plant)&&!tired&&!state.down
   const power=state.output*(1-.12*thin)*(.81+.19*state.energy/100)
   // A loaded climber's pace: about two steps a second, slower uphill.
-  const speed=approach?.91:plant?(manual?.82+.66*state.flow+(hand?.16*cos(state.stroke*7):0):1.08):1.72/(1+.15*max(0,rise))
+  // Steep ice is climbed in fewer, higher steps with a pause at each hold.
+  const steep=clamp((rise-.6)/.5),slow=plant?1-.18*steep:1
+  const speed=approach?.91:plant?(manual?.82+.66*state.flow+(hand?.16*cos(state.stroke*7):0):1.08)*slow:1.72/(1+.15*max(0,rise))
   const direction=f<0?.7:s?.81:1
   const downhill=1/(1+.29*max(0,-rise))
   const pace=speed*direction*power*downhill*(careful?.56:1)/hypot(1,rise)
@@ -195,11 +197,11 @@ const resting=()=>({breath:0,down:0,flow:0,swing:9,lastHand:0,calm:0,breathMark:
   state.accelX=clamp(((p.x-x)/dt-state.dx)/dt,-10,10)
   state.accelZ=clamp(((p.z-z)/dt-state.dz)/dt,-10,10)
   const distance=moving?travel*hypot(1,actualRise):0
-  const stepLength=clamp(.745-.11*abs(rise)-(plant?.06+.07*clamp(rise-.6,0,1.6):0)-(careful?.15:0)-(s||f<0?.09:0),.32,.75)
+  const stepLength=clamp(.745-.11*abs(rise)-(plant?.06-.05*steep:0)-(careful?.15:0)-(s||f<0?.09:0),.32,.75)
   // On ladders place a foot every other rung.
   const length=on?V.Distance(uz(on[0]),uz(on[1])):0
   const strideLength=on?length/Math.ceil(length/.26)*(careful?1:2):stepLength
-  const drain=(.70+max(0,rise)*.96*(1-.35*state.flow)+(plant?(manual?.55-.5*state.flow:.6):0)+wind*.009)*(1+thin*.59)
+  const drain=(.70+max(0,rise)*.96*(1-.35*state.flow)+(plant?(manual?.55-.5*state.flow:.6):0)+wind*.009)*(1+thin*.59)*(plant?1-.52*steep:1)
   // Resting breaths: press Space near the top of each inhale.
   const press=keys.has('Space')&&!state.pressed;state.pressed=keys.has('Space')
   state.calm*=exp(-dt*2.5)

@@ -3,8 +3,8 @@
 // counter-rotates, and each hand has a job: swing, lean on the axe, slide
 // along a ladder rope or hang from a planted pick. Nothing here feeds back
 // into the physics.
-import {clamp} from './route.js?v=25'
-import {ambience} from './ambience.js?v=25'
+import {clamp} from './route.js?v=26'
+import {ambience} from './ambience.js?v=26'
 const B=BABYLON,V=B.Vector3,Q=B.Quaternion,{sin,cos,atan,atan2,exp,hypot,sqrt,min,max,abs,PI,floor}=Math
 const X=V.Right(),Y=V.Up(),Z=V.Forward()
 const turn=(axis,a)=>Q.RotationAxis(axis,a)
@@ -59,14 +59,23 @@ export function body(rig,r){
   part[key]=spin(out,back)
   return {mid:a.add(d.scale(along)).add(out.scale(sqrt(max(0,l1*l1-along*along)))),end:a.add(d.scale(len)),plane:V.Cross(d,out)}
  }
+ // Muscle and padding stop a limb folding flat. Ease a target that is too
+ // close to the joint back out to `least`, along a direction of `away`.
+ function fold(joint,target,least,away){
+  const d=target.subtract(joint),len=d.length(),soft=least*1.3
+  if(len>=soft)return target
+  const k=len/soft,out=d.scale(1/least).add(away.scale(.9*(1-k*k))).normalize()
+  return joint.add(out.scale(least+(soft-least)*k*k))
+ }
  // Hip to ankle with the knee bent by this many degrees.
  const span=(a,deg)=>sqrt(a.thigh*a.thigh+a.shin*a.shin+2*a.thigh*a.shin*cos(deg*PI/180))
  // Where each foot is in its own cycle: down from 0 to .6, swinging to 1.
  const cycle=(ph,i)=>((ph/(2*PI)+(i?0:.5))%1+1)%1
  // Hand rotation for a grip axis (toward the thumb) and knuckle direction.
  const hand=(a,axis,fwd)=>frame(axis,fwd).multiply(a.qHand)
- let lastX,lastZ
+ let lastX,lastZ,lastPhase=0,rate=4
  function pose({p,s,yaw,look,pitch,dt,boots,motion,cover,cheer=0}){
+  rate+=((abs(motion.phase-lastPhase)<1?(motion.phase-lastPhase)/dt:rate)-rate)*(1-exp(-dt*5));lastPhase=motion.phase
   if(lastX===undefined||hypot(p.x-lastX,p.z-lastZ)>2)reset()
   lastX=p.x;lastZ=p.z
   const go=motion.weight,ph=motion.phase,flow=(k,v,rate)=>follow(k,v,rate,dt)
@@ -86,10 +95,13 @@ export function body(rig,r){
   const vigor=clamp(s.motion/1.6,.35,1.1)
   // Weight drifts from leg to leg while standing.
   const drift=idle*(1-climb)*(1-tired)*sin(s.breath*.19+1)
-  const lean=.06+.05*walk*vigor+.34*uphill*(1-climb)-.10*down+.20*climb+.012*surge*(1-climb)+.05*effort+.62*tired+.34*brace+.18*stumble+.05*ladder
+  const lean=.06+.05*walk*vigor+.34*uphill*(1-climb)-.10*down+(.62-.42*smooth((grade-1.5)/.7))*atan(1/max(grade,.6))*climb+.012*surge*(1-climb)+.05*effort+.62*tired+.34*brace+.18*stumble+.05*ladder
   const shift=.026*w*go+.030*drift+.03*s.balance
+  // On a climb the body rests while a foot and the opposite axe move, then the
+  // legs stand up on the new hold. This takes the glide out of each step.
+  const tilt=1/hypot(1,grade),heave=.13*s.strideLength*sin(2*ph-.75)*climb*go
   // Hips stay above the loaded foot and as high as that leg allows.
-  const root=p.add(right.scale(shift)).add(head.scale(-.015-.10*climb*smooth((grade-1.2)/.8)+.02*uphill*(1-climb)-.10*tired-.06*down))
+  const root=p.add(right.scale(shift)).add(head.scale(-.015-.07*climb*smooth((grade-1.2)/.8)+.02*uphill*(1-climb)-.10*tired-.06*down+heave*tilt))
   // Walking hips travel in a smooth line with a small rise over each planted
   // foot. The line is as high as the loaded leg allows at every point of the
   // step, so the knee gives after the heel lands and straightens under load.
@@ -116,7 +128,7 @@ export function body(rig,r){
   high+=(min(line,cap)-high)*go
   high-=.10*stumble+.20*brace+.05*tired
   const ride=flow('ride',clamp(s.grounded||s.arrest?high-p.y:.03,-.46,.14),26)
-  root.y=p.y+ride+joint.pelvis.y-joint.Lthigh.y
+  root.y=p.y+ride+joint.pelvis.y-joint.Lthigh.y+heave*grade*tilt-.02*climb*go
   // Spine: the pelvis follows the legs and the shoulders oppose it.
   const hips=face.multiply(turn(Y,-.10*c*walk-.05*c*climb*go)).multiply(turn(Z,.055*w*go+.05*drift-.02*bank-.05*s.balance)).multiply(turn(X,lean*.34))
   const belly=face.multiply(turn(Y,.02*c*walk)).multiply(turn(Z,-.01*w*go-.02*drift-.03*bank-.12*s.balance)).multiply(turn(X,lean*.66+.008*breath))
@@ -161,7 +173,8 @@ export function body(rig,r){
     const ball=boots[i].position.add(spin(pivot,a.boot))
     a.boot=a.boot.multiply(turn(X,a.peel));a.foot=ball.add(spin(a.ankle.subtract(pivot),a.boot))
    }
-   const {mid,end,plane}=solve(hip,a.foot,a.thigh,a.shin,head.add(toes).add(right.scale(a.sign*out*2)),a,'kneeOut',face,dt*20)
+   a.foot=fold(hip,a.foot,.36,Y.scale(-1).add(head.scale(-.25)))
+   const {mid,end,plane}=solve(hip,a.foot,a.thigh,a.shin,head.add(toes).add(right.scale(a.sign*out*2)).add(Y.scale(1.5*climb)),a,'kneeOut',face,dt*20)
    a.knee=mid
    put(a.ids.thigh,a.H,hip,frame(mid.subtract(hip),plane).multiply(a.qThigh))
    put(a.ids.shin,a.K,mid,frame(end.subtract(mid),plane).multiply(a.qShin))
@@ -195,7 +208,8 @@ export function body(rig,r){
    put(a.ids.clav,a.C,C,collar)
    // Free arm: hangs, swings from the shoulder and flexes on the way forward.
    const drive=walk*vigor*opposite,wide=.17+.05*effort+.25*abs(s.balance)*ladder+.35*stumble
-   const upper=.02+.36*drive+lean*.35,fore=upper+.24+.22*max(0,drive)+.08*walk+.10*idle
+   // The hand with the axe swings less, and a pack keeps both arms close.
+   const upper=-.05+(i?.20:.27)*drive+lean*.35,fore=upper+.30+.20*max(0,drive)+.08*walk+.06*idle
    const swing=angle=>head.scale(sin(angle)).add(Y.scale(-cos(angle))).add(right.scale(sign*wide*cos(angle))).normalize()
    const low=swing(fore)
    let wrist=S.add(swing(upper).scale(a.upper)).add(low.scale(a.lower)).subtractInPlace(right.scale(sign*.035))
@@ -208,7 +222,7 @@ export function body(rig,r){
     const cane=flow('cane',max(smooth((grade-.10)/.16),tired)*(1-climb)*(1-ladder),6)
     if(cane>.01){
      const u=((ph/(2*PI)+.5)%1+1)%1             // planted with the left foot
-     const land=()=>{const e=go*.30*s.strideLength/.7+.20+.24*tired,x=p.x+head.x*e+right.x*.30,z=p.z+head.z*e+right.z*.30;return new V(x,surface(x,z)-.03,z)}
+     const land=()=>{const e=go*.15*s.strideLength/.7+.14+.30*tired,x=p.x+head.x*e+right.x*.30,z=p.z+head.z*e+right.z*.30;return new V(x,surface(x,z)-.03,z)}
      if(!a.cane||V.Distance(a.cane,p)>1.6)a.cane=land()
      const lifting=go>.4&&u>.52
      if(lifting){
@@ -242,13 +256,15 @@ export function body(rig,r){
    if(climb>.01){
     // One arm hangs from its pick while the other swings. The player's strokes
     // choose the arm. Assisted climbing moves whichever hand is lowest.
-    const speed=new V(s.dx,(s.dx*head.x+s.dz*head.z)*rise,s.dz),far=s.arrest?.72:.96
+    const speed=new V(s.dx,(s.dx*head.x+s.dz*head.z)*rise,s.dz),far=s.arrest?.72:.985
     const other=sides[1-i],low=a.hold?V.Dot(S.subtract(a.hold.grip),slopeUp):0
     const high=other.hold?V.Dot(S.subtract(other.hold.grip),slopeUp):0
+    const turnAt=((ph/(2*PI)-(i?.05:.55))%1+1)%1,due=turnAt<(a.turnAt??0)-.5;a.turnAt=turnAt
     const cue=motion.hit===sign&&motion.hits!==a.seen&&s.hand
     if(!a.hold||V.Distance(a.hold.point,p)>1.9){a.hold=nextHold(a,S,far);a.swing=1}
-    else if(a.swing>=1&&!s.arrest&&(cue||other.swing>=1&&low>=high&&(low>-.08||low<-.75))){
-     a.from=a.hold;a.goal=null;a.swing=0;a.pace=cue?.38:.34
+    else if(a.swing>=1&&!s.arrest&&(cue||(s.hand||go<.4?other.swing>=1&&low>=high&&(low>-.02||low<-.75):due))){
+     // Unhurried on assisted climbs: a third of the cycle, with the other foot.
+     a.from=a.hold;a.goal=null;a.swing=0;a.pace=cue?.40:s.hand?.36:clamp(.36*2*PI/max(1,rate),.34,.70)
     }
     a.seen=motion.hits
     let now=a.hold,cock=0,reach=0
@@ -276,8 +292,10 @@ export function body(rig,r){
     const tool=now.q.multiply(turn(X,-cock))
     const q=hand(a,spin(Y,tool),spin(Z,tool).add(spin(Y,tool).scale(.15)))
     // The elbow hangs below a planted pick and leads the fist into a swing.
-    // Down and in toward the slope, so the elbow never wings out.
-    const tuck=head.subtract(Y.scale(.8)).add(right.scale(sign*.10))
+    // Reaching up, it points down the slope. Pulling past the pick, it drops
+    // down and back beside the ribs, and it never wings out.
+    const over=smooth((now.grip.y-S.y+.12)/.36)
+    const tuck=head.scale(-.75+1.75*over).subtract(Y.scale(.9)).add(right.scale(sign*(.17-.07*over)))
     use(climb,now.grip.subtract(spin(a.grip,q)),q,tuck)
     a.tool=tool
    }else{a.hold=null;a.seen=motion.hits;flow('reach'+a.s,0,7)}
@@ -289,12 +307,13 @@ export function body(rig,r){
    // it does in a real fist, and the hand turns to follow the forearm.
    if(climb>.01&&a.line){
     const own=spin(a.along,palm),line=spin(a.line,face),bend=Math.acos(clamp(V.Dot(own,line),-1,1)),axis=V.Cross(own,line)
-    const give=clamp(bend-.6,0,.75+.4*smooth(sin(PI*min(1,a.swing))*2))*smooth(climb)
+    const give=clamp(bend-.55,0,1.1+.3*smooth(sin(PI*min(1,a.swing))*2))*smooth(climb)
     if(give>.001&&axis.lengthSquared()>1e-6){
      const fist=wrist.add(spin(a.grip,palm))
      palm=turn(axis.normalize(),give).multiply(palm);wrist=fist.subtract(spin(a.grip,palm))
     }
    }
+   if(climb>.01)wrist=V.Lerp(wrist,fold(S,wrist,.21,head.subtract(Y.scale(.7)).add(right.scale(sign*.2))),climb)
    const {mid,end,plane}=solve(S,wrist,a.upper,a.lower,hint,a,'elbowOut',face,dt*(10+8*climb))
    put(a.ids.arm,a.S,S,frame(mid.subtract(S),plane).multiply(a.qUpper))
    const lower=frame(end.subtract(mid),plane).multiply(a.qLower),away=Q.Inverse(lower).multiply(palm)

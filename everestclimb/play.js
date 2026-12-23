@@ -1,4 +1,4 @@
-import {clamp} from './route.js?v=25'
+import {clamp} from './route.js?v=26'
 // Settings, records and gamepad input. Storage can be blocked, so every
 // access is guarded and falls back to defaults.
 function read(key,base){
@@ -11,7 +11,7 @@ settings.volume=Number.isFinite(+settings.volume)?clamp(+settings.volume):.8
 if(![0,1,2].includes(settings.level))settings.level=1
 export const keep=()=>write('everest-settings',settings)
 // Gold, silver and bronze times in seconds for each stage.
-export const medals=[[125,150,210],[245,300,400],[215,260,360],[350,480,660],[185,230,320],[235,290,400],[255,330,460],[165,210,300]]
+export const medals=[[125,150,210],[245,300,400],[215,260,360],[380,520,710],[185,230,320],[235,290,400],[255,330,460],[165,210,300]]
 export const medal=(id,time)=>['Gold','Silver','Bronze'][medals[id].findIndex(t=>time<=t)]||''
 const book=read('everest-records',{})
 export const best=(id,level)=>book[level+'-'+id]

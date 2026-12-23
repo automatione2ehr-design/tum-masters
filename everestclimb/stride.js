@@ -1,6 +1,6 @@
-import {capture} from './capture.js?v=25'
-import {clamp} from './route.js?v=25'
-import {step} from './audio.js?v=25'
+import {capture} from './capture.js?v=26'
+import {clamp} from './route.js?v=26'
+import {step} from './audio.js?v=26'
 const {sin,cos,atan,hypot,abs,PI,floor,exp,min,max}=Math
 // The support boot stays in world space. Only the swing boot moves to
 // the next contact. The exact same contact drives sound and the imprint.
@@ -141,7 +141,7 @@ export function stride(r,kit,fx,sim){
    }
    const lift=()=>{f.from={...f.contact,roll:f.roll||0};f.air=true}
    if(!f.contact)f.contact=stand()
-   const reach=motion.reach=.50+(.14*clamp(s.rise)-.30*clamp(-s.rise))*(1-front)-.17*front
+   const reach=motion.reach=.50+(.14*clamp(s.rise)-.30*clamp(-s.rise))*(1-front)-.24*front
    const s0=(u-STANCE)/(1-STANCE),stepping=f.air&&f.step<1
    // Too late in the swing to start one cleanly: stay planted this cycle.
    if(s0<=0)f.skip=false
@@ -156,7 +156,7 @@ export function stride(r,kit,fx,sim){
      const t=clamp((s0-f.start)/max(.05,1-f.start)),done=min(1,t/.94),travel=.3*done+.7*smooth(done)
      // Commit to a foothold on the way down, never switch in the air.
      const goal=f.goal=f.goal&&t>(s.ladder?.35:.6)?f.goal:spot(((1-u)*2*s.strideLength+reach*s.strideLength)*flat)
-     fly(f,goal,t,travel,(s.careful?.045:.06)+(s.rise>0?.06*min(1,s.rise):.02*-s.rise)+(s.ladder?.02:0),along)
+     fly(f,goal,t,travel,(s.careful?.045:.06)+(s.rise>0?.06*min(1,s.rise)*(1-.6*front):.02*-s.rise)+(s.ladder?.02:0),along)
      continue
     }
     if(f.air)land(f.goal||spot(reach*s.strideLength*flat),1)
