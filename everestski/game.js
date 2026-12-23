@@ -18,7 +18,7 @@ scene.detachControl?.()
 const cam=new B.FreeCamera('eye',new V(0,3,-7),scene);cam.minZ=.12;cam.maxZ=2600;cam.inputs.clear();cam.rotationQuaternion=B.Quaternion.Identity()
 
 // --- State ---------------------------------------------------------------
-let seed=+query.get('seed')||1,track=course(seed),run,bot,mode='menu',paused=false,film=false,tall=true,showText=true,shotMode=0,auto=true
+let seed=+query.get('seed')||1,track=course(seed),run,bot,mode='menu',paused=false,film=query.has('reel'),hookText=query.get('hook')||'SKIING DOWN EVEREST',showText=true,shotMode=0,auto=true
 let time=0,clock=0,scale=1,stats={},pops=[],hookAt=-9,cutAt=0,cut=0,flash=0,shake=0,slowUntil=0,slowNow=1,wasSlow=false,crashAt=0,crashPower=0,markX=0,markZ=0,grindAt=0,thudAt=0,lastTap=0,slideFront=0
 const world_=await world(scene,track,{low}),skier=await rider(scene,world_),fx=effects(scene,world_,{low})
 world_.crowd(skier.crowd());skier.reset()
@@ -247,7 +247,7 @@ function draw(){
   words(g,'×'+(s.combo%1?s.combo.toFixed(1):s.combo),W-edge,top+72*u,60*u,'#ff8a3c','right')
   const w=150*u,k=clamp(s.comboTime/6.5);g.fillStyle='#07101e90';g.fillRect(W-edge-w,top+112*u,w,9*u);g.fillStyle='#ff8a3c';g.fillRect(W-edge-w*k,top+112*u,w*k,9*u)
  }
- const hookT=clock-hookAt,hook=$('hook').value.trim().toUpperCase()
+ const hookT=clock-hookAt,hook=hookText.trim().toUpperCase()
  const cy=portrait?H*.27:H*.21
  let hooking=recording&&hook&&hookT<2.7
  if(hooking){
@@ -296,7 +296,7 @@ function compose(){const c=mixer,g=c.g;g.drawImage(view,0,0,c.width,c.height);g.
 
 // --- Screens -----------------------------------------------------------------------------
 function layout(){
- const w=innerWidth,h=innerHeight,tallNow=film&&tall&&mode==='play',st=$('stage').style
+ const w=innerWidth,h=innerHeight,tallNow=film&&mode==='play',st=$('stage').style
  let cw=w,ch=h;if(tallNow){ch=min(h,w*16/9);cw=ch*9/16}
  st.width=cw+'px';st.height=ch+'px'
  const cap=low?900:1920,d=min(devicePixelRatio||1,2)*scale,k=min(1,cap/max(cw*d,ch*d))
@@ -314,8 +314,6 @@ function best(){const b=+store.get('best');$('record').textContent=b?'Best '+com
 function mute(){muted=!muted;store.set('muted',muted?1:0);if(sound)sound.master.gain.setTargetAtTime(muted?0:.8,ac.currentTime,.03);$('mute').textContent=muted?'Sound off':'Sound on'}
 $('go').onclick=()=>play(false);$('auto').onclick=()=>play(true);$('again').onclick=again;$('home').onclick=$('pause').onclick=menu;$('mute').onclick=mute;$('cam').onclick=()=>{nextCamera();$('cam').blur()}
 $('rec').onclick=()=>{recorder?stopClip():startClip();$('rec').blur()}
-$('film').onclick=()=>{film=!film;$('film').setAttribute('aria-pressed',film);$('film').setAttribute('aria-expanded',film);$('panel').hidden=!film;$('go').textContent=film?'Play and record':'Drop in';$('auto').textContent=film?'Record autopilot':'Watch autopilot'}
-$('tall').onclick=()=>{tall=!tall;$('tall').setAttribute('aria-pressed',tall)}
 $('mute').textContent=muted?'Sound off':'Sound on'
 document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();ac?.suspend()}else if(mode==='play')ac?.resume()})
 
@@ -327,7 +325,7 @@ await scene.whenReadyAsync()
 let slowFrames=0,frames=0,last=performance.now(),spent=0
 function frame(dt){tick(dt);scene.render();draw();if(recorder)compose()}
 if(offline)window.ski={
- begin(w,h,{seed:n=1,hook='',text=true}={}){engine.setSize(w,h);glass.width=w;glass.height=h;mode='play';auto=true;film=!!hook;showText=text;$('hook').value=hook;$('menu').hidden=true;$('stage').style.width=w+'px';$('stage').style.height=h+'px';clock=0;log.length=0;restart(n)},
+ begin(w,h,{seed:n=1,hook='',text=true}={}){engine.setSize(w,h);glass.width=w;glass.height=h;mode='play';auto=true;film=!!hook;showText=text;hookText=hook;$('menu').hidden=true;$('stage').style.width=w+'px';$('stage').style.height=h+'px';clock=0;log.length=0;restart(n)},
  step(n,dt,render=true){for(let i=0;i<n;i++)tick(dt);if(render){scene.render();draw()}return this.state()},
  state(){const s=run.s;return {z:s.p.z,y:s.p.y,v:s.v,air:s.air,crashed:s.crashed,reason:s.reason,score:s.score,cut,clock,zone:track.zoneAt(s.p.z).b.id,slide:s.slide?.gap,err:engine._gl?.getError()}},
  shot(q=.9){const c=mixer??=document.createElement('canvas');if(c.width!==view.width||c.height!==view.height||!c.g){c.width=view.width;c.height=view.height;c.g=c.getContext('2d')}compose();return c.toDataURL('image/jpeg',q)},

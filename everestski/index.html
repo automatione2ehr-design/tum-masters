@@ -14,7 +14,7 @@
 <script src="/plays.js" async></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Everest Ski · Drop In | Arpit Karwasara</title>
-<meta name="description" content="Ski off the summit of Mount Everest in your browser. Endless jumps, backflips, crevasse gaps, ice tunnels and avalanches, with one-tap vertical clips for reels.">
+<meta name="description" content="Ski off the summit of Mount Everest in your browser. Endless jumps, backflips, crevasse gaps, ice tunnels and avalanches.">
 <link rel="canonical" href="https://www.arpitkarwasara.in/everestski/">
 <meta property="og:title" content="Everest Ski · Drop In"><meta property="og:description" content="Ski off the summit of Mount Everest. Endless jumps, gaps and avalanches."><meta property="og:image" content="https://www.arpitkarwasara.in/everestski/cover.jpg">
 <meta name="theme-color" content="#0b1626">
@@ -32,13 +32,10 @@ h1{font:clamp(76px,min(17vw,27vh),250px)/.8 Barlow,Impact,sans-serif;text-transf
 #menu p{margin:0 0 22px;max-width:46ch;font-size:17px;color:#dfe9f7}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 button{font:600 16px/1 system-ui,sans-serif;color:#fff;background:#ffffff1f;border:1px solid #ffffff3d;border-radius:8px;padding:15px 18px;cursor:pointer;touch-action:manipulation}
-button:hover{background:#ffffff33}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #ffb98a;outline-offset:2px}
+button:hover{background:#ffffff33}button:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #ffb98a;outline-offset:2px}
 button[aria-pressed=true]{background:#fff;color:#0b1626}
 #go{background:#ff6a1f;border-color:#ff6a1f;color:#170700;font-size:20px;padding:18px 30px}#go:hover{background:#ff8646}#go:disabled{background:#6f4a38;border-color:#6f4a38;color:#fff;cursor:wait}
 #keys{margin-top:22px;font-size:14px;color:#c4d3e8;display:flex;flex-wrap:wrap;gap:6px 20px}#keys b{color:#fff}
-#panel{margin-top:16px;padding-top:16px;border-top:1px solid #ffffff2e;max-width:760px}
-#hook{flex:1 1 260px;font:16px system-ui,sans-serif;color:#fff;background:#0b1626b0;border:1px solid #ffffff4d;border-radius:8px;padding:14px;user-select:text;-webkit-user-select:text}
-label.line{display:flex;flex:1 1 320px;align-items:center;gap:10px;font-weight:600}
 #tools{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:8px;opacity:.75}#tools:hover{opacity:1}#tools button{padding:12px 13px;font-size:14px;background:#0b1626a8}
 #rec.on{background:#e0261b;border-color:#e0261b}
 #over{position:fixed;inset:auto 0 max(14vh,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:0 16px}#over #again{background:#ff6a1f;border-color:#ff6a1f;color:#170700}
@@ -51,11 +48,7 @@ label.line{display:flex;flex:1 1 320px;align-items:center;gap:10px;font-weight:6
 <nav><a href="/">← All games</a><span id="record"></span></nav>
 <h1>Everest<br>Ski</h1>
 <p>Drop off the summit and don’t stop. Jump the queue, clear the crevasses, stay ahead of the avalanche.</p>
-<div class="row"><button id="go" disabled>Loading…</button><button id="auto" disabled>Watch autopilot</button><button id="film" aria-pressed="false" aria-expanded="false">Film a reel</button></div>
-<div id="panel" hidden>
-<div class="row"><label class="line">Hook text<input id="hook" maxlength="60" value="SKIING DOWN EVEREST" autocomplete="off"></label><button id="tall" aria-pressed="true">9:16 frame</button></div>
-<p style="margin:14px 0 0;font-size:14px">Play or start the autopilot, then press R to record and R to stop. Clips save as 1080 × 1920 video with sound.</p>
-</div>
+<div class="row"><button id="go" disabled>Loading…</button><button id="auto" disabled>Watch autopilot</button></div>
 <div id="keys"><span><b>A D</b> carve, spin in the air</span><span><b>W S</b> tuck and brake, flip in the air</span><span><b>Space</b> hold and release to jump</span><span><b>J K L I</b> grabs</span><span><b>C</b> camera</span><span><b>H</b> hide text</span><span><b>Esc</b> menu</span></div>
 <div id="touch">Drag to carve. Swipe up to jump. In the air, swipe up or down to flip, sideways to spin and hold to grab.</div>
 </div>
@@ -67,5 +60,5 @@ label.line{display:flex;flex:1 1 320px;align-items:center;gap:10px;font-weight:6
 addEventListener('unhandledrejection',fail);addEventListener('error',fail)}
 </script>
 <script src="../racecar/vendor/babylon.js"></script>
-<script type="module" src="game.js?v=1"></script>
+<script type="module" src="game.js?v=2"></script>
 </body></html>
