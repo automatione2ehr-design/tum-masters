@@ -1,0 +1,13 @@
+EVEREST SKI
+
+Reuses assets from ../everestclimb, listed with sources and licences in
+../everestclimb/credits.txt: the MakeHuman based climber (CC0), Poly Haven and
+ambientCG snow, rock and ice (CC0), and the Barlow typeface (OFL).
+Skyline: Copernicus DEM GLO-30, produced using Copernicus WorldDEM-30
+(c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018
+provided under COPERNICUS by the European Union and ESA; all rights reserved.
+Babylon.js 7.54.3, Apache 2.0, in ../racecar/vendor.
+
+The course, physics, equipment, trees, tents, music and sound effects are
+original and generated in the browser. The mountain below the summit is
+imagined. This is not a guide to skiing Everest.

@@ -40,6 +40,19 @@ CC0 MakeHuman base mesh (needs numpy, scipy, trimesh and embreex, plus the
 `tests/body.cjs` checks planted boots, ice axe placements and limb reach.
 `tests/roam.cjs` walks out to both edges of every stage.
 
+## [Everest Ski](https://www.arpitkarwasara.in/everestski/)
+
+Endless skiing from the summit. Serve the repository root and open /everestski/.
+A / D carve and spin, W / S tuck, brake and flip, Space jumps, J K L I grab, C
+changes the camera. Gamepads and touch work too.
+
+"Film a reel" plays in a 9:16 frame and saves a 1080 × 1920 clip with sound. R
+starts and stops a recording, H hides the text and the autopilot can ride for you.
+
+`course.js` generates the mountain from a seed and `ride.js` holds the physics.
+`node everestski/tests/ride.mjs` rides 30 seeds on autopilot. `?offline` exposes
+`window.ski` for stepping frame by frame.
+
 ## [Shadow Boxer](https://www.arpitkarwasara.in/shadowboxer/)
 
 Webcam boxing. Serve the repository root and open /shadowboxer/. The camera
