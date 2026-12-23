@@ -1,0 +1,25 @@
+<!doctype html><html lang=en><meta charset=utf-8>
+<base href="../">
+<meta name=viewport content="width=device-width,initial-scale=1">
+<meta name=robots content=noindex>
+<title>Hike reel · Render</title>
+<style>
+@font-face{font-family:Barlow;src:url(barlow.ttf)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0b1a2b;color:#fff;font:16px/1.55 Arial,sans-serif;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:56px;padding:32px}
+#stage{height:min(84vh,860px);aspect-ratio:9/16;background:#132a42;border-radius:14px;overflow:hidden}#stage>*{width:100%;height:100%;display:block}
+main{width:min(390px,100%)}h1{font:64px/.95 Barlow;text-transform:uppercase;margin:0 0 18px}p{color:#d5e3f2}
+button,#save{display:inline-block;border:0;border-radius:4px;padding:18px 26px;background:#ff9b43;color:#101a24;font:bold 15px Arial;text-decoration:none;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
+progress{display:block;width:100%;height:10px;margin:26px 0 8px;accent-color:#ffae5e}#status{min-height:3em;color:#ffd9ae}[hidden]{display:none!important}
+#game{position:fixed;left:-9999px;top:0;width:1440px;height:2560px;visibility:hidden}#game canvas{width:1440px;height:2560px}
+</style>
+<div id="stage"><canvas id="preview"></canvas><video id="result" controls loop playsinline hidden></video></div>
+<main><h1>Me before a hike</h1>
+<p>Renders the 30 second reel on this computer and saves it as a vertical 2K video, 1440 × 2560. Nothing is uploaded.</p>
+<p>Use Chrome or Edge on a laptop, plug it in, and keep this tab in front until it finishes.</p>
+<button id="start">Render reel</button> <a id="save" download="hike-reel.mp4" hidden>Download MP4</a>
+<progress id="rendered" max="1" value="0"></progress><div id="status" role="status">Ready</div></main>
+<div id="game" aria-hidden="true"><canvas id="view"></canvas><!-- Elements the game expects on its own page -->
+<div hidden><div id="alt"></div><div id="balance"></div><div id="bar"></div><div id="beat"></div><div id="desc"></div><div id="engine"></div><div id="finale"></div><div id="frost"></div><button id="go"></button><div id="hint"></div><div id="hud"></div><select id="level"><option value="0"><option value="1"><option value="2"></select><input type="range" id="look" min="0" max="3" step="0.05"><div id="menu"></div><div id="notice"></div><input type="checkbox" id="quality" checked><div id="record"></div><button id="reset"></button><div id="rhythm"></div><div id="rhythmText"></div><div id="route"></div><select id="select"></select><button id="sound"></button><div id="strain"></div><div id="time"></div><div id="title"></div><input type="range" id="volume" min="0" max="3" step="0.05"><div id="weather"></div><div id="wind"></div><div id="zone"></div></div></div>
+<script src="../racecar/vendor/babylon.js"></script>
+<script>window.reelShots="../hike/shots.js?v=1"</script>
+<script type="module" src="avalanche/reel.js?v=3"></script></html>

@@ -96,7 +96,14 @@ export async function actor(scene,colour){
   mesh.setEnabled(true)
   return {head:J.head.add(O),chest:J.chest.add(O),pelvis:J.pelvis.add(O),fists:sides.map(a=>a.fist)}
  }
- return {set,mesh,hide(){mesh.setEnabled(false)}}
+ // Take off everything that hangs on the pack alone.
+ function unpack(){
+  const bone=mesh.getVerticesData('matricesIndices'),weight=mesh.getVerticesData('matricesWeights'),pack=id('pack'),all=mesh.getIndices(),kept=[]
+  const worn=v=>[0,1,2,3].some(k=>bone[4*v+k]===pack&&weight[4*v+k]>.95)
+  for(let i=0;i<all.length;i+=3)if(!worn(all[i])&&!worn(all[i+1])&&!worn(all[i+2]))kept.push(all[i],all[i+1],all[i+2])
+  mesh.setIndices(kept)
+ }
+ return {set,mesh,unpack,hide(){mesh.setEnabled(false)}}
 }
 // The snow gives a little under a boot.
 const SOLE=.070

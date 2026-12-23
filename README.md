@@ -40,6 +40,11 @@ June 2026. `shots.js` holds the twelve shots, each a function of time alone,
 `actor.js` poses the climber and `snow.js` draws the powder. Add `?at=1.9,31`
 to draw single moments, or `?scale=.3&skip=3&scenes=0,8` for a quick check.
 
+### Hike reel
+
+`/everestclimb/hike/` is a 30 second joke in the same engine: "me before a
+hike" and "me after a hike". `hike/shots.js` holds the dance and the carry.
+
 ### Everest climber
 
 `everestclimb/climber.bin` is built by `everestclimb/tools/climber.py` from the

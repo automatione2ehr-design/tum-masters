@@ -1,5 +1,6 @@
 import {Muxer,ArrayBufferTarget} from '../render/mp4-muxer.js'
-import {shots,set} from './shots.js?v=2'
+// Another reel names its own shots on the page and keeps the rest of this file.
+const {shots,set,options={}}=await import(window.reelShots||'./shots.js?v=2')
 const {floor,max,min}=Math,$=id=>document.getElementById(id)
 // 2K vertical. Captions are laid out on a 1080 x 1920 page and scaled up.
 const W=1440,H=2560,PAGE=1080,TALL=1920,FPS=30,query=new URLSearchParams(location.search)
@@ -31,7 +32,7 @@ function caption(s){
 let captions,shade,vignette,label
 const pop=(u,from,start)=>{const q=max(0,min(1,(u-from)/.17));return {a:min(1,q*2.5),s:start+(1-start)*(1-(1-q)**3)}}
 function compose(source,shot,t,look){
- const cut=shot===shots[0]?0:max(0,1-t/.22),slam=t>=shot.hit?max(0,1-(t-shot.hit)/.3):0,z=1+.05*cut*cut+.045*slam*slam
+ const cut=shot===shots[0]||shot.hit<0&&!shot.first?0:max(0,1-t/.22),slam=t>=shot.hit?max(0,1-(t-shot.hit)/.3):0,z=1+.05*cut*cut+.045*slam*slam
  const sw=source.width/z,sh=source.height/z
  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(source,(source.width-sw)/2,(source.height-sh)/2,sw,sh,0,0,out.width,out.height)
  ctx.setTransform(K,0,0,K,0,0)
@@ -41,11 +42,11 @@ function compose(source,shot,t,look){
  ctx.drawImage(shade,0,0,PAGE,TALL)
  const n=captions.get(shot)
  n.forEach((row,j)=>{
-  const {a,s}=row.punch?pop(t,shot.hit-.03,1.6):shot===shots[0]?{a:1,s:1}:pop(t,-.08+j*.09,.8)
+  const {a,s}=row.punch?pop(t,shot.hit-.03,1.6):shot===shots[0]||shot.hit<0?{a:1,s:1}:pop(t,-.08+j*.09,.8)
   if(!a)return
   ctx.globalAlpha=a;ctx.drawImage(row.art,PAGE/2-PAGE*s/2,row.y-180*s,PAGE*s,360*s);ctx.globalAlpha=1
  })
- ctx.drawImage(label,0,1500,PAGE,60)
+ if(options.label!=='')ctx.drawImage(label,0,1500,PAGE,60)
  if(shot.credit){ctx.globalAlpha=.8*min(1,max(0,(t-shot.hit)*4));ctx.font='44px Barlow';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.shadowColor='#000a';ctx.shadowBlur=14*K;ctx.fillText(shot.credit,PAGE/2,n.at(-1).y+118);ctx.shadowBlur=0;ctx.globalAlpha=1}
 }
 async function pick(Encoder,configs){
@@ -107,6 +108,16 @@ async function settle(g,shot){
  for(let i=0;i<8;i++){draw(g,shot,0);await breathe()}
 }
 const label2=()=>layer(PAGE,60,c=>{c.font='38px Barlow';c.textAlign='center';c.textBaseline='middle';c.shadowColor='#000c';c.shadowBlur=12*K;c.fillStyle='#ffffffd9';c.fillText('RECONSTRUCTION OF A TRUE STORY',PAGE/2,30)})
+// ?frames lets a script ask for one numbered frame at a time, so a long render
+// can stop and carry on later.
+function painter(g){
+ window.paint=async n=>{
+  let i=0,t=n/FPS;while(i<shots.length-1&&t>=shots[i].d-1e-4)t-=shots[i++].d
+  const shot=shots[i];if(place?.shot!==shot){await open(g,shot);await settle(g,shot)}
+  draw(g,shot,max(0,t));compose(g.canvas,shot,max(0,t),kit);return out.toDataURL('image/jpeg',.96)
+ }
+ status('Waiting for frames')
+}
 // ?at=0.2,8.4 draws single moments of the reel, for checking a shot.
 async function stills(g){
  window.stills=[]
@@ -125,7 +136,7 @@ async function render(g){
   ...['avc1.640033','avc1.640032','avc1.4d0033','avc1.42e033'].map(codec=>['avc',{...base,codec,avc:{format:'avc'}}]),
   ['vp9',{...base,codec:'vp09.00.51.08'}]])
  if(!videoCodec)throw Error('This browser cannot encode 2K video. Use a current version of Chrome or Edge.')
- const music=packets(new Uint8Array(await (await load('score.aac?v=1')).arrayBuffer()))
+ const music=packets(new Uint8Array(await (await load(options.score||'score.aac?v=1')).arrayBuffer()))
  const target=new ArrayBufferTarget()
  const muxer=new Muxer({target,fastStart:'in-memory',firstTimestampBehavior:'offset',video:{codec:videoCodec,width:base.width,height:base.height,frameRate:FPS/SKIP},audio:{codec:'aac',numberOfChannels:2,sampleRate:RATE}})
  let failure
@@ -167,6 +178,7 @@ const reel=window.everestReel={first:list[0].id,width:Math.round(W*SCALE),height
    shade=layer(PAGE,TALL,c=>{const s=c.createLinearGradient(0,0,0,1120);s.addColorStop(0,'#05102218');s.addColorStop(.42,'#0510224c');s.addColorStop(1,'#05102200');c.fillStyle=s;c.fillRect(0,0,PAGE,1120)})
    vignette=layer(PAGE,TALL,c=>{const s=c.createRadialGradient(PAGE/2,1060,520,PAGE/2,1000,1250);s.addColorStop(0,'#02081200');s.addColorStop(1,'#020812a8');c.fillStyle=s;c.fillRect(0,0,PAGE,TALL)})
    if(query.get('at'))return await stills(g)
+   if(query.has('frames'))return painter(g)
    const {blob,videoCodec}=await render(g)
    const url=URL.createObjectURL(blob),video=$('result')
    video.src=url;video.hidden=false;out.hidden=true;video.play().catch(()=>{})
