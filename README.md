@@ -55,7 +55,9 @@ A / D carve and spin, W / S tuck, brake and flip, Space jumps, J K L I grab, C
 changes the camera. Gamepads and touch work too.
 
 /everestski/render/ renders a 1440 × 2560 reel frame by frame on your own GPU, so
-it never drops frames. Use Chrome or Edge on Windows or Mac.
+it never drops frames. Use Chrome or Edge on Windows or Mac. A voice reads the hook:
+`render/voice.js` runs Kokoro in the page, or you can record your own. Sound is always
+saved as AAC by `render/sound.js`.
 
 Open /everestski/?reel&hook=YOUR+TEXT to play in a 9:16 frame and save a
 1080 × 1920 clip with sound. R starts and stops a recording, H hides the text

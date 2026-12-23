@@ -60,8 +60,9 @@ export function studio(ctx,out=ctx.destination){
   drop:(t)=>{tone.frequency.cancelScheduledValues(t);tone.frequency.setTargetAtTime(19000,t,.05)}
  }
  const set=(p,v,t,k=.07)=>p.setTargetAtTime(v,t,k)
- return {master,music,begin,fill,
+ return {master,music,fx,begin,fill,
   play(name,t,p=0){play[name]?.(t,p)},
   // speed 0..1, carve 0..1, avalanche 0..1
-  bed(t,speed,edge,air,slide){set(wind.g,.05+.34*speed*speed+(air?.13:0),t);set(wind.f,300+900*speed+(air?250:0),t,.12);set(carve.g,air?0:.035+.40*edge,t,.035);set(carve.f,1900+1500*edge,t);set(rumble.g,1.5*slide,t,.2)}}
+  // No constant hiss: soft air only in flight, a low brush only in hard turns.
+  bed(t,speed,edge,air,slide){set(wind.g,air?.035*speed:0,t,.15);set(wind.f,260+200*speed,t,.15);set(carve.g,air||edge<.35?0:.05*(edge-.35)/.65,t,.06);set(carve.f,900,t);set(rumble.g,.7*slide,t,.25)}}
 }

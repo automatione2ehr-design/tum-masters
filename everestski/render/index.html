@@ -7,16 +7,18 @@ main{display:grid;grid-template-columns:minmax(280px,440px) auto;gap:clamp(24px,
 h1{font:clamp(54px,7vw,92px)/.85 Barlow,Impact,sans-serif;text-transform:uppercase;margin:0 0 14px}p{margin:0 0 22px;color:#d3e0f2}
 label{display:block;font-weight:600;margin:0 0 14px}input,select{display:block;width:100%;margin-top:6px;font:16px system-ui,sans-serif;color:#fff;background:#14243a;border:1px solid #ffffff4d;border-radius:8px;padding:13px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
-button,#save{display:inline-block;font:600 18px/1 system-ui,sans-serif;color:#170700;background:#ff6a1f;border:0;border-radius:8px;padding:18px 26px;cursor:pointer;text-decoration:none;margin:6px 8px 0 0}button:disabled{background:#6f4a38;color:#fff;cursor:wait}#stop{background:#ffffff24;color:#fff}
+button,#save{display:inline-block;font:600 18px/1 system-ui,sans-serif;color:#170700;background:#ff6a1f;border:0;border-radius:8px;padding:18px 26px;cursor:pointer;text-decoration:none;margin:6px 8px 0 0}button:disabled{background:#6f4a38;color:#fff;cursor:wait}#stop,.quiet{background:#ffffff24;color:#fff}.quiet{font-size:15px;padding:13px 16px}#says{margin:-6px 0 16px}
 :focus-visible{outline:3px solid #ffb98a;outline-offset:2px}
 #status{margin:18px 0 8px;min-height:1.5em}progress{width:100%;accent-color:#ff6a1f}
 #screen{height:min(86vh,900px);aspect-ratio:9/16;background:#060c16;border-radius:12px;overflow:hidden}#screen canvas,#screen video{width:100%;height:100%;display:block}
 iframe{position:fixed;left:0;top:0;width:200px;height:200px;opacity:0;pointer-events:none;border:0;z-index:-1}[hidden]{display:none!important}a{color:#ffb98a}
 @media(max-width:760px){main{grid-template-columns:1fr}#screen{height:auto;width:100%}}
 </style></head><body><main><section>
-<h1>Render<br>a reel</h1><p>The autopilot rides and every frame is drawn in full, so the video is smooth on any graphics card. Keep this tab open while it works.</p>
+<h1>Render<br>a reel</h1><p>The autopilot rides and every frame is drawn in full, so the video is smooth on any graphics card. Keep this tab open while it works. The preview is silent; sound is added at the end.</p>
 <form id="form">
 <label>Hook text<input id="hook" maxlength="60" value="SKIING DOWN EVEREST" autocomplete="off"></label>
+<label>Voice<select id="voice"><option value="am_michael">Michael · American</option><option value="am_fenrir">Fenrir · deep American</option><option value="af_heart">Heart · American woman</option><option value="af_bella">Bella · lively American woman</option><option value="bm_george">George · British</option><option value="own">My own voice</option><option value="">No voice</option></select></label>
+<div id="says"><button type="button" class="quiet" id="talk" hidden>Record voice</button><button type="button" class="quiet" id="hear">Hear voice</button></div>
 <div class="two">
 <label>Start at<select id="zone"><option value="">Everest summit</option><option value="face">Lhotse Face</option><option value="icefall">Khumbu Icefall</option><option value="couloir">Golden Couloir</option><option value="storm">Whiteout</option><option value="night">Aurora Bowl</option><option value="forest">Pine Line</option></select></label>
 <label>Length<select id="length"><option value="15">15 seconds</option><option value="22" selected>22 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
@@ -27,4 +29,5 @@ iframe{position:fixed;left:0;top:0;width:200px;height:200px;opacity:0;pointer-ev
 </form>
 <div id="status" role="status"></div><progress id="bar" max="1" value="0" hidden></progress>
 </section><div id="screen"><canvas id="preview" width="540" height="960"></canvas><video id="result" controls loop playsinline hidden></video></div></main>
-<script type="module" src="reel.js?v=1"></script></body></html>
+<script type="importmap">{"imports":{"mediabunny":"./vendor/mediabunny.mjs"}}</script>
+<script type="module" src="reel.js?v=3"></script></body></html>
