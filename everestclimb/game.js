@@ -1,17 +1,18 @@
-import {resolution} from './detail.js?v=24'
-import {use,climate,levels,supplies,evacuate,lastCamp} from './expedition.js?v=24'
-import {hazards} from './hazards.js?v=24'
-import {events} from './events.js?v=24'
-import {settings,keep,medal,medals,best,record,clock as mmss,gamepad} from './play.js?v=24'
-import {expedition} from './team.js?v=24'
+import {resolution} from './detail.js?v=25'
+import {constrained} from './profile.js?v=25'
+import {use,climate,levels,supplies,evacuate,lastCamp} from './expedition.js?v=25'
+import {hazards} from './hazards.js?v=25'
+import {events} from './events.js?v=25'
+import {settings,keep,medal,medals,best,record,clock as mmss,gamepad} from './play.js?v=25'
+import {expedition} from './team.js?v=25'
 let team,day=1,angle=0,hour=7,cover=0,lamp=true,beam,quality=false
-import {route,legs,clamp} from './route.js?v=24'
-import {build} from './world.js?v=24'
-import {gear} from './gear.js?v=24'
-import {physics,havok} from './physics.js?v=24'
-import {effects} from './effects.js?v=24'
-import {start,toggle,sound,volume,rumble,step} from './audio.js?v=24'
-import {stride} from './stride.js?v=24'
+import {route,legs,clamp} from './route.js?v=25'
+import {build} from './world.js?v=25'
+import {gear} from './gear.js?v=25'
+import {physics,havok} from './physics.js?v=25'
+import {effects} from './effects.js?v=25'
+import {start,toggle,sound,volume,rumble,step} from './audio.js?v=25'
+import {stride} from './stride.js?v=25'
 const B=BABYLON,V=B.Vector3,$=id=>document.getElementById(id)
 const canvas=$('view'),keys=new Set(),select=$('select')
 // The render page drives this module frame by frame with its own camera. It
@@ -95,6 +96,7 @@ async function load(id,z=0){
  loader.update(66,"Fitting flags and equipment")
  await new Promise(f=>requestAnimationFrame(f))
  gfx=world.gfx
+ scene.metadata={...scene.metadata,shade:gfx.shade}
  kit=gear(scene,cam,r,world.casters,world.contact)
  world.finish()
  gfx.setup(world.casters)
@@ -134,6 +136,44 @@ uniform float screenLight;
 uniform float budget;
 uniform vec2 frustum;
 uniform highp sampler2D depthMap;
+uniform vec4 lens;
+uniform vec4 glare;
+// How a camera sees it: light spills a little from the brightest snow and the
+// sun, the corners fall off, and the sensor leaves a fine grain.
+float bright(vec3 c){return smoothstep(.80,1.,dot(c,vec3(.2126,.7152,.0722)));}
+vec3 photograph(vec3 c){
+ vec2 wide=vec2(pixel.x/pixel.y,1.);
+ float n=fract(52.9829189*fract(dot(floor(vUV/pixel),vec2(.06711056,.00583715))));
+ if(lens.y>.001){
+  float spill=0.;
+  for(int i=0;i<8;i++){
+   float a=(float(i)+n)*2.399963,r=.004+.030*(float(i)+n)*.125;
+   spill+=bright(textureLod(textureSampler,vUV+vec2(cos(a),sin(a))*r*wide,0.).rgb);
+  }
+  c+=(1.-c)*vec3(1.,.97,.93)*spill*.125*lens.y*(1.-bright(c));
+ }
+ if(glare.z>.001){
+  // Five looks at the sun decide whether a ridge covers it.
+  float seen=0.;
+  for(int i=0;i<5;i++){
+   float a=float(i)*2.399963,r=.0035*sqrt(float(i));
+   seen+=bright(textureLod(textureSampler,clamp(glare.xy+vec2(cos(a),sin(a))*r*wide,0.,1.),0.).rgb);
+  }
+  float d=length((vUV-glare.xy)/wide);
+  c+=(1.-c)*vec3(1.,.86,.66)*glare.z*seen*.2*(.30*exp(-d*5.)+.22*exp(-d*18.));
+ }
+ // Film contrast, with sunlight a touch warm and shade a touch blue.
+ if(lens.x>.001){
+  c=clamp(c,0.,1.);c=mix(c,c*c*(3.-2.*c),.34);
+  c*=mix(vec3(.96,.995,1.055),vec3(1.012,1.002,.988),smoothstep(.12,.85,dot(c,vec3(.2126,.7152,.0722))));
+ }
+ c*=1.-lens.x*smoothstep(.35,1.05,length((vUV-.5)*vec2(1.25,1.15))*1.25);
+ // Grain is strongest in the middle tones, as on a real sensor.
+ vec2 cell=floor(vUV/pixel);
+ float g=fract(sin(dot(cell,vec2(12.9898,78.233))+lens.w)*43758.5453)+fract(sin(dot(cell,vec2(39.346,11.135))+lens.w*1.7)*24634.6345)-1.;
+ float l=dot(c,vec3(.2126,.7152,.0722));
+ return c+g*lens.z*(.35+2.6*l*(1.-l));
+}
 vec3 cameraPoint(vec2 uv){
  float z=clamp(textureLod(depthMap,uv,0.).r,0.,48.);
  return vec3((uv-.5)*frustum,1.)*z;
@@ -214,7 +254,7 @@ void main(){
  vec3 resolve=mix(edge,.25*(a+b+d+e),.22);
  vec3 color=mix(detail,resolve,smoothstep(.14,.42,contrast)*.56);
  if(screenLight>.5)color=bounceLight(color,1.-source.a);
- gl_FragColor=vec4(color,1.);
+ gl_FragColor=vec4(clamp(photograph(color),0.,1.),1.);
 }`
 // Accumulate subpixel samples while stationary. Reject history on camera
 // movement and avoid carrying samples between loads or view changes.
@@ -251,15 +291,23 @@ function configureDepth(){
 }
 function installResolve(){
  frameCost=16;lightBudget=1;temporal=null;depth=null;configureDepth()
+ const weak=constrained(engine)
  // One full-resolution pass for both modes. Switching quality never destroys
  // or rebuilds a camera pipeline, and the scene owns its lifetime.
  // WebGPU validates every declared binding, including disabled shader paths.
  // Always bind a real texture on startup and after disabling cinematic mode.
  const neutralDepth=B.RawTexture.CreateRGBATexture(new Uint8Array([255,255,255,255]),1,1,scene,false,false,B.Texture.NEAREST_SAMPLINGMODE)
- const resolve=new B.PostProcess('Screen detail','everestResolve',['pixel','strength','frustum','screenLight','budget'],['depthMap'],1,cam,B.Texture.BILINEAR_SAMPLINGMODE,engine)
+ const resolve=new B.PostProcess('Screen detail','everestResolve',['pixel','strength','frustum','screenLight','budget','lens','glare'],['depthMap'],1,cam,B.Texture.BILINEAR_SAMPLINGMODE,engine)
  resolve.onApply=effect=>{
   effect.setFloat('budget',lightBudget)
   effect.setFloat('screenLight',depth?1:0)
+  // The reels have their own finish. Weak machines skip the light spill.
+  const on=reel?0:1,spill=weak||lightBudget<.75?0:.55
+  effect.setFloat4('lens',.26*on,spill*on,.024*on,clock*7%61)
+  const s=gfx.sun,m=scene.getTransformMatrix().m,w=s.x*m[3]+s.y*m[7]+s.z*m[11]
+  const u=.5+.5*(s.x*m[0]+s.y*m[4]+s.z*m[8])/w,v=.5+.5*(s.x*m[1]+s.y*m[5]+s.z*m[9])/w
+  const inside=w>0?clamp(1.15-Math.max(Math.abs(u-.5),Math.abs(v-.5))*2,0,.15)/.15:0
+  effect.setFloat4('glare',u,v,inside*day*(1-storm)*on,0)
   effect.setTexture('depthMap',depth||neutralDepth)
   const y=2*Math.tan(cam.fov*.5)
   effect.setFloat2('frustum',y*resolve.width/resolve.height,y)
@@ -603,7 +651,7 @@ function renderFrame(){
  }
  for(const item of [kit.axe,kit.left,kit.second,kit.body,...kit.boots])item.setEnabled(active&&(item===kit.second?sim.state.hand===-1:item!==kit.left||sim.state.hand!==-1))
  fx.update(storm,wind,clock,day,active,sim.state,sim.p,heading,third||finale>0)
- show.update(danger.out,day)
+ show.update(danger.out,day,cam)
  lighting();sound(wind,yaw,sim.state,active,r.id,clock,cover);scene.render()
  if(loading){loading=false;loader.done()}
  if(firstFrame){

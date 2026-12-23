@@ -41,6 +41,28 @@ uniform vec3 sun;
 uniform float daylight;
 uniform float frost;
 uniform float storm;
+uniform sampler2D localDepth;
+uniform vec3 axisX;
+uniform vec3 axisY;
+uniform vec3 nearCenter;
+uniform float shaded;
+uniform vec4 wall;
+uniform vec3 bounce;
+uniform vec3 sunlight;
+// The terrain's own shadow map, read the way light.js reads it. The climber
+// is not drawn into that map, so nothing here can shade itself.
+float shadeTap(vec2 at,float z){
+ vec2 depth=textureLod(localDepth,at,0.).rg;
+ return smoothstep(.0,.004,z-dot(depth,vec2(1.,.00392157))-.0022);
+}
+float mountainShade(vec3 n){
+ vec3 d=P+n*.05-nearCenter;
+ vec3 s=.5+vec3(dot(d,axisX),dot(d,axisY),-dot(d,sun)*.33)/48.;
+ float edge=1.-smoothstep(.44,.49,max(abs(s.x-.5),abs(s.y-.5)));
+ vec2 o=vec2(1.3)/vec2(textureSize(localDepth,0));
+ float t=.25*(shadeTap(s.xy+o*vec2(1.,.4),s.z)+shadeTap(s.xy+o*vec2(-1.,-.4),s.z)+shadeTap(s.xy+o*vec2(-.4,1.),s.z)+shadeTap(s.xy+o*vec2(.4,-1.),s.z));
+ return t*edge*shaded;
+}
 float hash(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.54);}
 float noise(vec3 p){
  vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -114,7 +136,8 @@ void main(){
  float powder=smoothstep(.42,.95,n.y+.35*noise(rest*60.)-.1)*min(1.,frost*1.7)*ao*(1.-.8*skin);
  c=mix(c,vec3(.72,.82,.93),powder);rough=mix(rough,.9,powder);metal*=1.-powder;
  float raw=dot(n,sun),nl=max(raw,0.),nv=max(dot(n,v),.02);
- vec3 light=vec3(1.,.90,.77)*2.35*(1.-.86*storm);
+ float hidden=mountainShade(n);
+ vec3 light=sunlight*2.35*(1.-.86*storm)*(1.-.94*hidden);
  vec3 diffuse=mix(vec3(nl),clamp((raw+vec3(.42,.17,.09))/vec3(1.42,1.17,1.09),0.,1.),skin);
  vec3 hv=normalize(v+sun);
  float nh=max(0.,dot(n,hv)),a2=pow(rough,4.),k=(rough+1.)*(rough+1.)*.125;
@@ -122,10 +145,14 @@ void main(){
  vec3 F0=mix(vec3(.04),c,metal),F=F0+(1.-F0)*pow(1.-max(dot(hv,v),0.),5.);
  vec3 spec=D*F*.25/(mix(nv,1.,k)*mix(max(nl,.02),1.,k))*nl;
  // Snow below throws back almost as much light as the sky.
- vec3 sky=mix(vec3(.50,.56,.64),vec3(.36,.52,.80),n.y*.5+.5)*(1.-.25*storm);
+ vec3 sky=mix(bounce*(1.-.34*hidden),vec3(.36,.52,.80),n.y*.5+.5)*(1.-.25*storm);
+ // Ice beside the climber hides part of the sky and glows blue instead.
+ float facing=wall.w*smoothstep(-.25,.9,dot(n,wall.xyz));
+ sky=mix(sky,vec3(.15,.40,.56)*(1.-.35*hidden)*(1.-.4*storm),facing*.72);
  vec3 mirror=reflect(-v,n);
  vec3 horizon=mix(vec3(.62,.70,.80),vec3(.10,.24,.52),smoothstep(-.05,.6,mirror.y));
- horizon=mix(vec3(.72,.78,.86),horizon,smoothstep(-.12,.05,mirror.y));
+ horizon=mix(vec3(.72,.78,.86)*(1.-.4*hidden),horizon,smoothstep(-.12,.05,mirror.y));
+ horizon=mix(horizon,vec3(.20,.48,.64),wall.w*.7*smoothstep(.1,.8,dot(mirror,wall.xyz)));
  vec3 Fr=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
  vec3 radiance=c*(1.-metal)*(sky*ao+light*diffuse*mix(.55,1.,ao)/3.14159*1.35);
  radiance+=spec*light*ao+horizon*Fr*(1.-rough*rough*.75)*ao;
@@ -136,7 +163,7 @@ void main(){
  gl_FragColor=vec4(pow(clamp(radiance,0.,1.),vec3(1./2.2)),1.);
 }`
 export async function alpine(scene){
- const res=await fetch(new URL('./climber.bin?v=24',import.meta.url))
+ const res=await fetch(new URL('./climber.bin?v=25',import.meta.url))
  if(!res.ok)throw Error('Climber mesh '+res.status)
  const data=await res.arrayBuffer()
  if(scene.isDisposed)return
@@ -166,8 +193,8 @@ export async function alpine(scene){
  skeleton.useTextureToStoreBoneMatrices=scene.getEngine().isWebGPU
  const bones=meta.bones.map(name=>new B.Bone(name,skeleton,null,B.Matrix.Identity()))
  const mat=mesh.material=new B.ShaderMaterial('climber',scene,{vertexSource,fragmentSource},{
-  attributes:['position','normal','uv','color'],uniforms:['world','viewProjection','eye','sun','frost','daylight','storm'],
-  samplers:['weave']})
+  attributes:['position','normal','uv','color'],uniforms:['world','viewProjection','eye','sun','frost','daylight','storm','axisX','axisY','nearCenter','shaded','wall','bounce','sunlight'],
+  samplers:['weave','localDepth']})
  mat.backFaceCulling=false
  const texture=new B.Texture('twill.webp',scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE)
  texture.anisotropicFilteringLevel=4;mat.setTexture('weave',texture)
@@ -177,11 +204,17 @@ export async function alpine(scene){
   bone.rotationQuaternion=q
   bone.position=target.subtract(anchor.applyRotationQuaternion(q))
  }
- function light(cover){
+ const blank=B.RawTexture.CreateRGBATexture(new Uint8Array([255,255,0,255]),1,1,scene,false,false,B.Texture.NEAREST_SAMPLINGMODE)
+ function light(cover,around){
   const by=name=>scene.getLightByName(name)
   mat.setVector3('eye',scene.activeCamera.globalPosition).setVector3('sun',by('sun').direction.scale(-1))
    .setFloat('daylight',Math.min(1,by('sky light').intensity)).setFloat('frost',cover)
    .setFloat('storm',1-Math.min(1,by('sun').intensity))
+  const shade=around&&scene.metadata?.shade
+  mat.setTexture('localDepth',shade?shade.map:blank).setFloat('shaded',shade?1:0)
+   .setVector3('axisX',shade?shade.axisX:B.Vector3.Right()).setVector3('axisY',shade?shade.axisY:B.Vector3.Up()).setVector3('nearCenter',shade?shade.center:B.Vector3.Zero())
+   .setVector4('wall',new B.Vector4(...(around?.wall||[0,0,0,0])))
+   .setVector3('bounce',B.Vector3.FromArray(around?.bounce||[.50,.56,.64])).setVector3('sunlight',B.Vector3.FromArray(around?.light||[1,.90,.77]))
  }
  return {mesh,meta,bind,light}
 }

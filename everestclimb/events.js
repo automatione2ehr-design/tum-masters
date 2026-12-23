@@ -1,3 +1,5 @@
+import {constrained} from './profile.js?v=25'
+import {powder,blocks,front} from './powder.js?v=25'
 const B=BABYLON,V=B.Vector3
 // Visuals for the hazard director: powder fronts, falling blocks and the
 // shadow that marks where each one will land.
@@ -12,14 +14,9 @@ export function events(scene,r){
  }
  const flake=B.RawTexture.CreateRGBATexture(bytes,size,size,scene,true,false,B.Texture.TRILINEAR_SAMPLINGMODE)
  flake.hasAlpha=true
- const powder=new B.ParticleSystem('avalanche',700,scene)
- powder.particleTexture=flake;powder.emitter=V.Zero();powder.blendMode=B.ParticleSystem.BLENDMODE_STANDARD
- powder.minEmitBox=new V(-16,0,-3);powder.maxEmitBox=new V(16,3,4)
- powder.direction1=new V(-2,1,-15);powder.direction2=new V(2,5,-8)
- powder.addSizeGradient(0,4);powder.addSizeGradient(1,13)
- powder.minInitialRotation=0;powder.maxInitialRotation=6.28;powder.minAngularSpeed=-.7;powder.maxAngularSpeed=.7
- powder.minLifeTime=.8;powder.maxLifeTime=2;powder.updateSpeed=.0167
- powder.emitRate=0;powder.start()
+ // Weaker machines get a thinner cloud with the same shape.
+ const weak=constrained(scene.getEngine()),count=weak?90:260
+ const cloud=powder(scene,count),run=front(5,count),chunks=blocks(scene,28),out=[],lumps=[]
  const icy=r.id!==6
  const stone=new B.StandardMaterial('falling block',scene)
  stone.diffuseColor=B.Color3.FromHexString(icy?'#c3dce8':'#54504d');stone.specularColor.scaleInPlace(icy?.5:.08)
@@ -38,16 +35,29 @@ export function events(scene,r){
   block.setEnabled(false);shade.setEnabled(false)
   return {block,shade}
  })
- function update(out,day){
-  const a=out.slide
-  powder.emitRate=0
+ function avalanche(a,day,cam){
+  out.length=lumps.length=0
   if(a){
-   const z=Math.max(-10,a.front),x=r.line(z)
-   powder.emitter.set(x,r.ground(x,z)+1.2,z)
-   powder.emitRate=a.t<a.warn+.8?260:0
-   const c=.25+.7*day
-   powder.color1=new B.Color4(c,c,c*1.04,.8);powder.color2=new B.Color4(c*.86,c*.92,c,.6);powder.colorDead=new B.Color4(c,c,c,0)
+   // It grows as it comes, rolls over the climber and thins out behind them.
+   const near=Math.min(1,a.t/a.warn),fade=1-Math.min(1,Math.max(0,a.t-a.warn-.7)/1.6),x0=r.line(Math.max(0,a.front))
+   run(a.t*.55,{at:a.front,speed:0,x0,width:46,height:4+5*near,ground:r.ground,out})
+   const eye=cam.position
+   for(const p of out){
+    // A puff the size of the view costs the most and shows the least.
+    const d=Math.hypot(p[0]-eye.x,p[1]-eye.y,p[2]-eye.z)
+    p[6]*=fade*Math.min(1,Math.max(0,d/p[3]-.35)/.5)
+   }
+   for(let i=0;i<28;i++){
+    const u=i*.618%1,v=i*.377%1,z=a.front-1+5*v,x=x0+(u-.5)*30,s=.06+.26*(i*.733%1)**3
+    if(fade>.6)lumps.push([x,r.ground(x,z)+s*.5+Math.abs(Math.sin(a.t*5+i))*(.5+1.7*v),z,s,a.t*6+i,a.t*5+i*2])
+   }
   }
+  const c=.10+.90*day,sun=scene.getLightByName('sun').direction.scale(-1)
+  cloud.draw(out,cam,{sun,bright:[c,c,c],shade:[.73*c,.79*c,.87*c],clear:[.4,2]})
+  chunks.mesh.material.emissiveColor.set(.15*c,.20*c,.28*c);chunks.draw(lumps)
+ }
+ function update(out,day,cam){
+  avalanche(out.slide,day,cam)
   pool.forEach(({block,shade},i)=>{
    const k=out.rocks[i];block.setEnabled(!!k);shade.setEnabled(!!k)
    if(!k)return

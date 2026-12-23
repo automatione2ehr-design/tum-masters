@@ -3,7 +3,8 @@
 // counter-rotates, and each hand has a job: swing, lean on the axe, slide
 // along a ladder rope or hang from a planted pick. Nothing here feeds back
 // into the physics.
-import {clamp} from './route.js?v=24'
+import {clamp} from './route.js?v=25'
+import {ambience} from './ambience.js?v=25'
 const B=BABYLON,V=B.Vector3,Q=B.Quaternion,{sin,cos,atan,atan2,exp,hypot,sqrt,min,max,abs,PI,floor}=Math
 const X=V.Right(),Y=V.Up(),Z=V.Forward()
 const turn=(axis,a)=>Q.RotationAxis(axis,a)
@@ -37,6 +38,8 @@ export function body(rig,r){
    // A planted pick, and the swing that moves it to the next hold.
    hold:null,from:null,goal:null,swing:1,pace:.4,struck:false}
  })
+ // The reels keep the light they were graded with.
+ const around=globalThis.everestReel?null:ambience(r)
  const ease={}
  const follow=(key,value,rate,dt)=>ease[key]=key in ease?ease[key]+(value-ease[key])*(1-exp(-rate*dt)):value
  function reset(){for(const k in ease)delete ease[k];for(const a of sides){a.hold=a.from=a.goal=null;a.swing=1;a.struck=false;a.cane=a.kneeOut=a.elbowOut=null;a.line=null;a.peel=a.kick=0}}
@@ -317,7 +320,7 @@ export function body(rig,r){
    }
    put(a.axe,V.Zero(),place,q)
   }
-  rig.light(cover)
+  rig.light(cover,around?.(p,rig.mesh.getScene().metadata?.shade?.sun.y??.5))
   return root.add(spin(new V(0,.02,.16),hips))
  }
  return {pose,reset,sides}
