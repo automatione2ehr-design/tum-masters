@@ -1,5 +1,5 @@
-import {constrained} from './profile.js?v=25'
-import {powder,blocks,front} from './powder.js?v=25'
+import {constrained} from './profile.js?v=26'
+import {powder,blocks,front} from './powder.js?v=26'
 const B=BABYLON,V=B.Vector3
 // Visuals for the hazard director: powder fronts, falling blocks and the
 // shadow that marks where each one will land.
