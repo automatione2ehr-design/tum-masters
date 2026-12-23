@@ -115,17 +115,32 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms))
 // A message task keeps the page responsive without the clamping that
 // background tabs apply to timers.
 const channel=new MessageChannel(),breathe=()=>new Promise(r=>{channel.port1.onmessage=r;channel.port2.postMessage(0)})
+// The score is stored as AAC and copied into the video as it is. Browsers that
+// cannot encode AAC would save Opus, which phones and many players keep silent.
+const RATE=48000
+async function load(file){
+ const reply=await fetch(new URL(file,import.meta.url))
+ if(!reply.ok)throw Error('The soundtrack did not load. Reload the page and try again.')
+ return reply
+}
+function packets(file){
+ const found=[]
+ for(let at=0;at+7<=file.length;){
+  const size=(file[at+3]&3)<<11|file[at+4]<<3|file[at+5]>>5
+  if(file[at]!==255||(file[at+1]&0xf6)!==0xf0||size<8)throw Error('The soundtrack is damaged. Reload the page and try again.')
+  found.push(file.slice(at+(file[at+1]&1?7:9),at+size));at+=size
+ }
+ return found
+}
 async function render(g){
  const base={width:W,height:H,framerate:FPS,bitrate:14e6,latencyMode:'quality'}
  const [videoCodec,video]=await pick(VideoEncoder,[
   ...['avc1.640028','avc1.4d0028','avc1.42e028'].map(codec=>['avc',{...base,codec,avc:{format:'avc'}}]),
   ['vp9',{...base,codec:'vp09.00.41.08'}]])
  if(!videoCodec)throw Error('This browser cannot encode video. Use a current version of Chrome or Edge.')
- const sound=await new OfflineAudioContext(2,48000,48000).decodeAudioData(await (await fetch(new URL('score.mp3?v=2',import.meta.url))).arrayBuffer())
- const tone={sampleRate:48000,numberOfChannels:2,bitrate:192000}
- const [audioCodec,audio]=await pick(AudioEncoder,[['aac',{...tone,codec:'mp4a.40.2'}],['opus',{...tone,codec:'opus'}]])
+ const music=packets(new Uint8Array(await (await load('score.aac?v=1')).arrayBuffer()))
  const target=new ArrayBufferTarget()
- const muxer=new Muxer({target,fastStart:'in-memory',firstTimestampBehavior:'offset',video:{codec:videoCodec,width:W,height:H,frameRate:FPS},...(audioCodec&&{audio:{codec:audioCodec,numberOfChannels:2,sampleRate:48000}})})
+ const muxer=new Muxer({target,fastStart:'in-memory',firstTimestampBehavior:'offset',video:{codec:videoCodec,width:W,height:H,frameRate:FPS},audio:{codec:'aac',numberOfChannels:2,sampleRate:RATE}})
  let failure
  const error=e=>failure=e
  const pictures=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error});pictures.configure(video)
@@ -155,20 +170,14 @@ async function render(g){
  }
  status('Finishing the video',1)
  await pictures.flush()
- if(audioCodec){
-  const voice=new AudioEncoder({output:(c,m)=>muxer.addAudioChunk(c,m),error});voice.configure(audio)
-  const total=min(sound.length,Math.round(FRAMES/FPS*48000)),left=sound.getChannelData(0),right=sound.getChannelData(min(1,sound.numberOfChannels-1))
-  for(let at=0;at<total;at+=4800){
-   const count=min(4800,total-at),data=new Float32Array(count*2)
-   data.set(left.subarray(at,at+count));data.set(right.subarray(at,at+count),count)
-   const chunk=new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:count,numberOfChannels:2,timestamp:Math.round(at/48000*1e6),data})
-   voice.encode(chunk);chunk.close()
-  }
-  await voice.flush()
+ const decoderConfig={codec:'mp4a.40.2',sampleRate:RATE,numberOfChannels:2,description:new Uint8Array([0x11,0x90])}
+ for(const [n,packet] of music.entries()){
+  if(n*1024/RATE>=FRAMES/FPS)break
+  muxer.addAudioChunkRaw(packet,'key',n*1024e6/RATE,1024e6/RATE,{decoderConfig})
  }
  if(failure)throw failure
  muxer.finalize()
- return {blob:new Blob([target.buffer],{type:'video/mp4'}),videoCodec,audioCodec}
+ return {blob:new Blob([target.buffer],{type:'video/mp4'}),videoCodec}
 }
 let started=false,lock
 const fail=e=>{console.error(e);status(e?.message||String(e));$('start').textContent='Reload';$('start').disabled=false;$('start').onclick=()=>location.reload()}
@@ -178,12 +187,12 @@ const reel=window.everestReel={first:shots[0].id,width:Math.round(W*SCALE),heigh
    await document.fonts.load('100px Barlow')
    captions=shots.map(caption)
    shade=layer(W,H,c=>{const s=c.createLinearGradient(0,0,0,1120);s.addColorStop(0,'#05102200');s.addColorStop(.5,'#05102290');s.addColorStop(1,'#05102200');c.fillStyle=s;c.fillRect(0,0,W,1120)})
-   const {blob,videoCodec,audioCodec}=await render(g)
+   const {blob,videoCodec}=await render(g)
    const url=URL.createObjectURL(blob),video=$('result')
    video.src=url;video.hidden=false;out.hidden=true;video.play().catch(()=>{})
    $('save').href=url;$('save').hidden=false;$('start').hidden=true
-   window.reelResult={size:blob.size,videoCodec,audioCodec}
-   status('Done · '+(blob.size/1e6).toFixed(1)+' MB'+(videoCodec==='avc'&&audioCodec==='aac'?'':' · This browser saved '+[videoCodec,audioCodec||'no sound'].join(' + ').toUpperCase()+'. Use Chrome or Edge on Windows or Mac for the format Instagram expects.'))
+   window.reelResult={size:blob.size,videoCodec}
+   status('Done · '+(blob.size/1e6).toFixed(1)+' MB'+(videoCodec==='avc'?'':' · This browser saved '+videoCodec.toUpperCase()+' video. Use Chrome or Edge on Windows or Mac for the format Instagram expects.'))
   }catch(e){fail(e)}finally{lock?.release().catch(()=>{})}
  }}
 // The game reports loading through this interface.
@@ -193,7 +202,7 @@ $('start').onclick=async()=>{
  if(started)return
  started=true;$('start').disabled=true;$('start').textContent='Rendering…'
  try{
-  if(!window.VideoEncoder||!window.AudioEncoder)throw Error('This browser cannot export video. Use a current version of Chrome or Edge, over https or localhost.')
+  if(!window.VideoEncoder)throw Error('This browser cannot export video. Use a current version of Chrome or Edge, over https or localhost.')
   lock=await navigator.wakeLock?.request('screen').catch(()=>null)
   status('Loading 3D engine');await Promise.all(['babylon','HavokPhysics_umd'].map(script))
   await import('../game.js?v=24')
