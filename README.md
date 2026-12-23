@@ -42,7 +42,8 @@ the icefall instead of the summit, or `?scale=.2` on a machine without a graphic
 
 It writes a 1080 × 1920 PNG and a `.blend` beside the `.glb`, using OptiX or Metal when
 there is one. `--scale 50 --samples 64` makes a quick test, and `--sun`, `--exposure` and
-`--fstop` change the light and focus. Works in Blender 4.2 or later. The look was set in
+`--fstop` change the light and focus. `--seconds 4` makes a moving shot instead: the camera
+drifts, the flags and snow blow, and the frames are joined into an MP4. Works in Blender 4.2 or later. The look was set in
 5.3, and 4.2 draws a greyer sky and rougher snow.
 
 ### Everest climber

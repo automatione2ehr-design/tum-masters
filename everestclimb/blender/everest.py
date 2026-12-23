@@ -2,9 +2,11 @@
 
     blender -b -P everest.py -- everest-summit.glb
     blender -b -P everest.py -- everest-summit.glb --samples 64 --scale 50
+    blender -b -P everest.py -- everest-summit.glb --seconds 4 --no-render
 
 Writes a PNG and a .blend beside the .glb. Open the .blend to change the light,
-camera or materials by hand. Needs Blender 4.2 or later.
+camera or materials by hand. With --seconds it makes a moving shot: numbered
+frames in a folder, and a second scene called "Make MP4" that joins them. Needs Blender 4.2 or later.
 """
 import argparse
 import json
@@ -27,6 +29,7 @@ parser.add_argument("--device", default="auto", choices=["auto", "OPTIX", "CUDA"
 parser.add_argument("--exposure", type=float, default=0, help="stops brighter or darker")
 parser.add_argument("--fstop", type=float, default=2.8, help="lower blurs the background more")
 parser.add_argument("--sun", type=float, help="sun height in degrees, instead of the game's")
+parser.add_argument("--seconds", type=float, default=0, help="make a moving shot this long, at 24 fps")
 parser.add_argument("--no-render", action="store_true", help="only write the .blend")
 args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])
 if bpy.app.version < (4, 2):
@@ -34,7 +37,7 @@ if bpy.app.version < (4, 2):
 if not args.scene.is_file():
     sys.exit(f"There is no file at {args.scene}")
 args.scene = args.scene.resolve()
-output = (args.output or args.scene.with_suffix(".png")).resolve()
+output = (args.output or args.scene.with_name(args.scene.stem + ("-shot" if args.seconds else "") + ".png")).resolve()
 
 
 # ---- Reading the file ----
@@ -353,6 +356,7 @@ materials = [material(m["name"], looks[m["name"]] if m["name"] in looks else dye
 
 
 # ---- Meshes ----
+flags = []
 for entry in gltf["meshes"]:
     part = entry["primitives"][0]
     data = {k: read(v) for k, v in part["attributes"].items()}
@@ -379,10 +383,13 @@ for entry in gltf["meshes"]:
             mesh.attributes.new(key, "FLOAT_VECTOR", "POINT").data.foreach_set("vector", value.ravel())
         elif key.startswith("_"):
             mesh.attributes.new(key, "FLOAT", "POINT").data.foreach_set("value", value)
-    if "NORMAL" in data:
+    if "NORMAL" in data and not (args.seconds and entry["name"] == "prayer flag"):
         mesh.normals_split_custom_set_from_vertices(zup(data["NORMAL"]))
     mesh.materials.append(materials[part["material"]])
-    scene.collection.objects.link(bpy.data.objects.new(entry["name"], mesh))
+    thing = bpy.data.objects.new(entry["name"], mesh)
+    scene.collection.objects.link(thing)
+    if entry["name"] == "prayer flag":
+        flags.append((thing, data["TEXCOORD_0"]))
 
 
 # ---- Camera ----
@@ -400,23 +407,113 @@ scene.camera.location = eye
 scene.camera.rotation_euler = ahead.to_track_quat("-Z", "Y").to_euler()
 scene.collection.objects.link(scene.camera)
 
-# Blown snow between the lens and the climber: one mesh of tiny crystals.
 rng = np.random.default_rng(8)
-count = 2600
-reach = rng.uniform(.5, 9, count)
-spread = math.tan(shot["fov"] / 2) * reach * 1.1
+SHAPE = np.array([[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], "f4")
+SIDES = np.array([[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [1, 0, 5], [2, 1, 5], [3, 2, 5], [0, 3, 5]])
+flake = material("flake", lambda n: n.node("MixShader", i0=.5, i1=n.node("BsdfDiffuse", Color=(.95, .97, 1)),
+                                           i2=n.node("BsdfTranslucent", Color=(.95, .97, 1))))
+
+
+def blown_snow(centre, size=1.0):
+    """One mesh of tiny crystals around the given points."""
+    count = len(centre)
+    corners = centre[:, None] + SHAPE * (size * rng.uniform(.0006, .0021, (count, 1, 1)) * rng.uniform(.5, 1, (count, 6, 1)))
+    mesh = bpy.data.meshes.new("blown snow")
+    mesh.from_pydata(corners.reshape(-1, 3).tolist(), [], (np.arange(count)[:, None, None] * 6 + SIDES).reshape(-1, 3).tolist())
+    mesh.materials.append(flake)
+    thing = bpy.data.objects.new("blown snow", mesh)
+    scene.collection.objects.link(thing)
+    return thing
+
+
 side = ahead.cross(Vector((0, 0, 1))).normalized()
-over = side.cross(ahead)
-centre = (np.array(eye) + np.outer(reach, ahead) + np.outer(spread * rng.uniform(-.6, .6, count), side)
-          + np.outer(spread * rng.uniform(-1, 1, count), over))
-shape = np.array([[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], "f4")
-corners = centre[:, None] + shape * (rng.uniform(.0006, .0021, (count, 1, 1)) * rng.uniform(.5, 1, (count, 6, 1)))
-sides = np.array([[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [1, 0, 5], [2, 1, 5], [3, 2, 5], [0, 3, 5]])
-flakes = bpy.data.meshes.new("blown snow")
-flakes.from_pydata(corners.reshape(-1, 3).tolist(), [], (np.arange(count)[:, None, None] * 6 + sides).reshape(-1, 3).tolist())
-flakes.materials.append(material("flake", lambda n: n.node("MixShader", i0=.5, i1=n.node("BsdfDiffuse", Color=(.95, .97, 1)),
-                                                           i2=n.node("BsdfTranslucent", Color=(.95, .97, 1)))))
-scene.collection.objects.link(bpy.data.objects.new("blown snow", flakes))
+if not args.seconds:
+    # Fill just the view between the lens and the climber.
+    count = 2600
+    reach = rng.uniform(.5, 9, count)
+    spread = math.tan(shot["fov"] / 2) * reach * 1.1
+    over = side.cross(ahead)
+    blown_snow(np.array(eye) + np.outer(reach, ahead) + np.outer(spread * rng.uniform(-.6, .6, count), side)
+               + np.outer(spread * rng.uniform(-1, 1, count), over))
+
+
+# ---- Movement ----
+FPS = 24
+last = max(2, round(args.seconds * FPS))
+
+
+def move():
+    """The camera drifts round the climber while wind works the flags and snow.
+
+    Every frame gets its own key, one extra at each end for motion blur, so
+    the file needs no drivers or simulation.
+    """
+    bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
+    scene.frame_start, scene.frame_end = 1, last
+    scene.render.fps = FPS
+    rig, chest = scene.camera, climber + Vector((0, 0, .6))
+    aim = eye + ahead * (chest - eye).dot(ahead)
+    arm = eye - climber
+    rig.rotation_mode = "QUATERNION"
+
+    # A wave that runs down each flag is two still shapes, a quarter turn
+    # apart, traded against each other. A second one adds the flicking hem.
+    for k, (thing, uv) in enumerate(flags):
+        mesh = thing.data
+        rest = np.empty(len(mesh.vertices) * 3, "f4")
+        mesh.vertices.foreach_get("co", rest)
+        rest = rest.reshape(-1, 3)
+        thing.shape_key_add(name="rest")
+        u, v = uv[:, 0], uv[:, 1]
+        thing["speeds"] = [rng.uniform(5.5, 7.5), rng.uniform(11, 15)]
+        thing["starts"] = [k * .7, k * 1.9]
+        for j, (size, across, along) in enumerate(((.060, 2.2, 3.6), (.020, 6.0, 8.0))):
+            for name, wave in (("sin", np.sin), ("cos", np.cos)):
+                swing = size * v ** 1.3 * wave(across * u + along * v)
+                key = thing.shape_key_add(name=f"{name} {j}")
+                key.slider_min, key.slider_max = -1, 1
+                key.data.foreach_set("co", (rest + np.outer(swing, (.15, 1, .35))).astype("f4").ravel())
+
+    # Snow comes in three sheets at different speeds. Each starts far enough
+    # upwind to keep the view full until the end.
+    wind = (side + Vector((0, 0, -.10)) + ahead * .25).normalized()
+    sheets = []
+    for speed in (.9, 1.6, 2.6):
+        run = speed * args.seconds
+        count = round(900 * (9 + run))
+        along, depth, up = rng.uniform(-4.5 - run, 4.5, count), .6 + 9 * rng.random(count) ** 1.7, rng.uniform(-2.5, 4, count)
+        level = Vector((ahead.x, ahead.y, 0)).normalized()
+        sheets.append((speed, blown_snow(np.array(eye) + np.outer(along, wind) + np.outer(depth, level) + np.outer(up, (0, 0, 1)), 2.4)))
+
+    for frame in range(0, last + 2):
+        t, part = (frame - 1) / FPS, (frame - 1) / (last - 1)
+        angle = math.radians(11) * (part - .7)
+        turned = Vector((arm.x * math.cos(angle) - arm.y * math.sin(angle), arm.x * math.sin(angle) + arm.y * math.cos(angle), arm.z))
+        # Closer by a tenth, with the slight sway of a held camera.
+        sway = Vector((math.sin(1.9 * t) + .5 * math.sin(4.3 * t + 1), math.sin(2.3 * t + 2), math.sin(2.7 * t + .5) + .4 * math.sin(5.1 * t)))
+        rig.location = climber + turned * (1.04 - .10 * part) + sway * .005
+        look = aim + sway.zxy * .006 - rig.location
+        rig.rotation_quaternion = look.to_track_quat("-Z", "Y")
+        camera.dof.focus_distance = (chest - rig.location).dot(look.normalized()) - .12
+        rig.keyframe_insert("location", frame=frame)
+        rig.keyframe_insert("rotation_quaternion", frame=frame)
+        camera.dof.keyframe_insert("focus_distance", frame=frame)
+        for thing, _ in flags:
+            keys = thing.data.shape_keys.key_blocks
+            gust = .85 + .25 * math.sin(1.3 * t + thing["starts"][0] * .3)
+            for j in (0, 1):
+                turn = thing["speeds"][j] * t + thing["starts"][j]
+                keys[f"sin {j}"].value, keys[f"cos {j}"].value = gust * math.cos(turn) * .9, -gust * math.sin(turn) * .9
+                keys[f"sin {j}"].keyframe_insert("value", frame=frame)
+                keys[f"cos {j}"].keyframe_insert("value", frame=frame)
+        for k, (speed, thing) in enumerate(sheets):
+            thing.location = wind * speed * t + Vector((0, 0, .05 * math.sin(2.1 * t + 2 * k)))
+            thing.keyframe_insert("location", frame=frame)
+    scene.frame_set(1)
+
+
+if args.seconds:
+    move()
 
 
 # ---- Light ----
@@ -493,9 +590,39 @@ scene.view_settings.look = "AgX - Medium High Contrast"
 scene.view_settings.exposure = args.exposure
 scene.render.image_settings.file_format = "PNG"
 scene.render.filepath = str(output)
+if args.seconds:
+    frames = output.stem + "-frames"
+    scene.render.filepath = f"//{frames}/"
+    scene.render.use_motion_blur, scene.render.motion_blur_shutter = True, .25
+    scene.render.use_persistent_data = True       # keep the mountain loaded between frames
+    scene.render.use_overwrite = False            # a stopped render picks up where it left off
+    cycles.use_animated_seed = True
+
+    # A second scene joins the finished frames into a video.
+    movie = bpy.data.scenes.new("Make MP4")
+    movie.frame_start, movie.frame_end, movie.render.fps = 1, last, FPS
+    # Video needs an even number of pixels each way.
+    movie.render.resolution_x, movie.render.resolution_y = (int(shot[k] * args.scale / 200) * 2 for k in ("width", "height"))
+    movie.view_settings.view_transform = "Standard"
+    if hasattr(movie.render.image_settings, "media_type"):
+        movie.render.image_settings.media_type = "VIDEO"
+    movie.render.image_settings.file_format = "FFMPEG"
+    movie.render.ffmpeg.format, movie.render.ffmpeg.codec = "MPEG4", "H264"
+    movie.render.ffmpeg.constant_rate_factor = "HIGH"
+    movie.render.filepath = f"//{output.stem}.mp4"
+    movie.render.use_file_extension = False
+    editor = movie.sequence_editor_create()
+    strips = editor.strips if hasattr(editor, "strips") else editor.sequences
+    strip = strips.new_image("frames", f"//{frames}/0001.png", 1, 1)
+    for frame in range(2, last + 1):
+        strip.elements.append(f"{frame:04d}.png")
+output.parent.mkdir(parents=True, exist_ok=True)
 bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=str(output.with_suffix(".blend")), compress=True)
 if not args.no_render:
     began = time.time()
-    bpy.ops.render.render(write_still=True)
+    bpy.ops.render.render(animation=bool(args.seconds), write_still=not args.seconds)
+    if args.seconds:
+        bpy.ops.render.render(animation=True, scene="Make MP4")
+        output = output.with_suffix(".mp4")
     print(f"Saved {output} in {time.time() - began:.0f} seconds")
