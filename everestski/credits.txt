@@ -11,3 +11,13 @@ Babylon.js 7.54.3, Apache 2.0, in ../racecar/vendor.
 The course, physics, equipment, trees, tents, music and sound effects are
 original and generated in the browser. The mountain below the summit is
 imagined. This is not a guide to skiing Everest.
+
+Reel page, in render/vendor and from npm through cdn.jsdelivr.net
+Voices: Kokoro-82M by hexgrad, Apache 2.0, ONNX conversion by onnx-community,
+packaged as kokoro-q8-shards 1.0.0. Voice styles from kokoro-js 1.2.1.
+The voices are computer generated.
+phonemizer.js 1.2.1, Apache 2.0, includes eSpeak NG (GPL 3.0 or later):
+https://github.com/xenova/phonemizer.js and https://github.com/espeak-ng/espeak-ng
+ONNX Runtime Web 1.31.1, Microsoft, MIT.
+Mediabunny and its AAC encoder 1.66.8, Vanilagy, MPL 2.0, source at
+https://github.com/Vanilagy/mediabunny. The encoder is built from FFmpeg, LGPL 2.1.

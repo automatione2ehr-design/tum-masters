@@ -3,7 +3,7 @@ import {ride,autopilot} from './ride.js'
 import {world} from './scene.js'
 import {rider} from './rider.js'
 import {effects} from './fx.js'
-import {studio} from './audio.js'
+import {studio} from './audio.js?v=5'
 const B=BABYLON,V=B.Vector3,{sin,cos,abs,min,max,exp,hypot,round,random,PI,atan2}=Math
 const $=id=>document.getElementById(id),query=new URLSearchParams(location.search)
 const offline=query.has('offline'),coarse=matchMedia('(pointer:coarse)').matches,low=query.has('low')||coarse
@@ -44,6 +44,7 @@ rushPass.onApply=f=>{f.setFloat3('rush',blur,fringe,engine.getRenderWidth()/engi
 // --- Sound -------------------------------------------------------------------
 let ac,sound,muted=store.get('muted')==='1',tap
 const log=[]
+let hookHold=2.7
 function sfx(name,p=0){if(offline)log.push([clock,name,p]);else if(sound&&mode==='play')sound.play(name,ac.currentTime+.005,p)}
 function wake(){
  if(offline)return
@@ -253,11 +254,11 @@ function draw(){
  }
  const hookT=clock-hookAt,hook=hookText.trim().toUpperCase()
  const cy=portrait?H*.27:H*.21
- let hooking=recording&&hook&&hookT<2.7
+ let hooking=recording&&hook&&hookT<hookHold
  if(hooking){
   // Set on two lines when it is long, readable from the very first frame.
   const w=hook.split(' '),rows=[''];for(const q of w){if(rows.at(-1)&&(rows.at(-1)+' '+q).length>14)rows.push(q);else rows[rows.length-1]=(rows.at(-1)+' '+q).trim()}
-  const a=1-smooth((hookT-2.35)/.35);g.globalAlpha=a;rows.forEach((r,i)=>words(g,r,mx,cy+(i-(rows.length-1)/2)*142*u,156*u,'#fff','center',W-100*u));g.globalAlpha=1
+  const a=1-smooth((hookT-hookHold+.35)/.35);g.globalAlpha=a;rows.forEach((r,i)=>words(g,r,mx,cy+(i-(rows.length-1)/2)*142*u,156*u,'#fff','center',W-100*u));g.globalAlpha=1
  }
  if(!s.crashed&&!hooking){
   const p=[...pops].reverse().find(q=>!q.small&&clock-q.t<1.7),n=[...pops].reverse().find(q=>q.small&&clock-q.t<.8)
@@ -281,17 +282,19 @@ function draw(){
 let recorder,recordFrom=0,mixer
 function startClip(){
  if(recorder||mode!=='play')return
- const type=['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>window.MediaRecorder?.isTypeSupported(t))
+ const type=['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1.640033,opus','video/mp4;codecs=avc1.42E01E,opus','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>window.MediaRecorder?.isTypeSupported(t))
  if(!type||!view.captureStream)return toast('This browser cannot record. Use Chrome, Edge or Safari.')
  const portrait=view.width<view.height,c=mixer=document.createElement('canvas');c.width=portrait?1080:1920;c.height=portrait?1920:1080;c.g=c.getContext('2d',{alpha:false});compose()
  const stream=c.captureStream(60);if(tap)for(const t of tap.stream.getAudioTracks())stream.addTrack(t)
  const parts=[],r=recorder=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:18e6,audioBitsPerSecond:192e3});recordFrom=clock;hookAt=clock
  r.ondataavailable=e=>e.data.size&&parts.push(e.data)
- r.onstop=()=>{
+ r.onstop=async()=>{
   for(const t of stream.getVideoTracks())t.stop()
-  const ext=type.includes('mp4')?'mp4':'webm',blob=new Blob(parts,{type:type.split(';')[0]}),a=document.createElement('a')
+  const ext=type.includes('mp4')?'mp4':'webm',a=document.createElement('a'),kind=r.mimeType||type;let blob=new Blob(parts,{type:type.split(';')[0]}),aac=/mp4a/.test(kind)
+  // Opus sound is silent on many phones, so swap it for AAC before saving.
+  if(ext==='mp4'&&!aac)try{toast('Finishing the sound…',0);blob=await (await import('./render/sound.js')).toAAC(blob);aac=true}catch(e){console.warn(e)}
   a.href=URL.createObjectURL(blob);a.download='everest-ski-'+Date.now()+'.'+ext;a.textContent='Save it again';a.click()
-  toast('Clip saved, '+(blob.size/1e6).toFixed(0)+' MB.'+(/avc1.*mp4a/.test(r.mimeType||type)?'':' This browser cannot save H.264 video with AAC sound, so some players will be silent. For Instagram, record in Chrome or Edge on Windows or Mac.'),12000,a);setTimeout(()=>URL.revokeObjectURL(a.href),6e4)
+  toast('Clip saved, '+(blob.size/1e6).toFixed(0)+' MB.'+(aac&&/avc1/.test(kind)?'':' This browser cannot save H.264 video with AAC sound, so some players will be silent. For Instagram, record in Chrome or Edge on Windows or Mac.'),12000,a);setTimeout(()=>URL.revokeObjectURL(a.href),6e4)
  }
  r.start(1000);$('rec').classList.add('on');$('rec').textContent='Stop'
 }
@@ -330,7 +333,7 @@ await scene.whenReadyAsync()
 let slowFrames=0,frames=0,last=performance.now(),spent=0
 function frame(dt){tick(dt);scene.render();draw();if(recorder)compose()}
 if(offline)window.ski={
- begin(w,h,{seed:n=1,hook='',text=true}={}){engine.setSize(w,h);glass.width=w;glass.height=h;mode='play';auto=true;film=!!hook;showText=text;hookText=hook;$('menu').hidden=true;$('stage').style.width=w+'px';$('stage').style.height=h+'px';clock=0;log.length=0;restart(n)},
+ begin(w,h,{seed:n=1,hook='',text=true,hold=2.7}={}){hookHold=hold;engine.setSize(w,h);glass.width=w;glass.height=h;mode='play';auto=true;film=!!hook;showText=text;hookText=hook;$('menu').hidden=true;$('stage').style.width=w+'px';$('stage').style.height=h+'px';clock=0;log.length=0;restart(n)},
  step(n,dt,render=true){for(let i=0;i<n;i++)tick(dt);if(render){scene.render();draw()}return this.state()},
  state(){const s=run.s;return {z:s.p.z,y:s.p.y,v:s.v,air:s.air,crashed:s.crashed,reason:s.reason,score:s.score,cut,clock,zone:track.zoneAt(s.p.z).b.id,slide:s.slide?.gap,err:engine._gl?.getError()}},
  blend(){const c=mixer??=document.createElement('canvas');if(c.width!==view.width||c.height!==view.height||!c.g){c.width=view.width;c.height=view.height;c.g=c.getContext('2d')}compose();return c},
@@ -348,9 +351,15 @@ if(offline)window.ski={
   for(let i=0;i<40;i++)world_.update(run.s.p,cam,time,0,999)
   const s=run.s;s.score=0;s.combo=1;s.tricks=0;pops=[];stats={score:0};log.length=0;flash=shake=0;cut=0;cutAt=clock+3;hookAt=clock;skier.reset();fx.clear();lead.yaw=s.yaw;lead.pitch=s.slope;shoot.off=null
  },
- async mix(seconds){
+ async mix(seconds,voice){
   const ctx=new OfflineAudioContext(2,Math.ceil(seconds*48000),48000),a=studio(ctx);a.begin(0);a.fill(seconds);a.master.gain.value=.8
   for(const [t,name,p] of log)if(t<seconds)name==='bed'?a.bed(t,...p):a.play(name,t,p)
+  if(voice){
+   // Speech sits on top: the music steps back until the line is over.
+   const b=ctx.createBuffer(1,voice.data.length,voice.rate),s=ctx.createBufferSource(),v=ctx.createGain(),lift=ctx.createBiquadFilter(),t=.2,end=t+voice.seconds
+   b.getChannelData(0).set(voice.data);s.buffer=b;lift.type='peaking';lift.frequency.value=3000;lift.gain.value=3;v.gain.value=.95;s.connect(lift).connect(v).connect(ctx.destination);s.start(t)
+   for(const [g,full,low] of [[a.music.gain,.62,.16],[a.fx.gain,.9,.35]]){g.setValueAtTime(low,0);g.setValueAtTime(low,end);g.linearRampToValueAtTime(full,end+.35)}
+  }
   const b=await ctx.startRendering(),L=b.getChannelData(0),R=b.getChannelData(1);let peak=.01
   for(let i=0;i<L.length;i++)peak=max(peak,abs(L[i]),abs(R[i]))
   const k=min(1.4,.95/peak);for(let i=0;i<L.length;i++){L[i]*=k;R[i]*=k}return [L,R]
