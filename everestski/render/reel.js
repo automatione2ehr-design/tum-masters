@@ -65,8 +65,8 @@ $('form').onsubmit=async e=>{
  try{
   const {blob,good,W,H,vname,aname}=await render()
   if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob)
-  $('result').src=url;$('result').hidden=false;$('preview').hidden=true;$('save').href=url;$('save').download='everest-ski-'+W+'x'+H+'.mp4';$('save').hidden=false
-  status('Done · '+W+' × '+H+' · '+(blob.size/1e6).toFixed(0)+' MB'+(good?'':' · This browser could not save H.264 video with AAC sound, which Instagram needs. Use Chrome or Edge on Windows or Mac.'),1)
+  $('result').src=url;$('result').hidden=false;$('result').play().catch(()=>{});$('preview').hidden=true;$('save').href=url;$('save').download='everest-ski-'+W+'x'+H+'.mp4';$('save').hidden=false
+  status('Done · '+W+' × '+H+' · '+(blob.size/1e6).toFixed(0)+' MB'+(good?'':' · This browser could not save H.264 video with AAC sound, so it will be silent in Instagram and some players. Use Chrome or Edge on Windows or Mac.'),1)
   window.reelBlob=blob
  }catch(e){console.error(e);status(e?.message||String(e))}
  finally{$('start').disabled=false;$('stop').hidden=true;lock?.release().catch(()=>{})}

@@ -47,9 +47,13 @@ const log=[]
 function sfx(name,p=0){if(offline)log.push([clock,name,p]);else if(sound&&mode==='play')sound.play(name,ac.currentTime+.005,p)}
 function wake(){
  if(offline)return
+ // Play on iPhones even when the ringer switch is set to silent.
+ try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
  if(!ac){ac=new AudioContext({latencyHint:'interactive'});sound=studio(ac);tap=ac.createMediaStreamDestination();sound.master.connect(tap);sound.begin(ac.currentTime+.08);sound.master.gain.value=muted?0:.8}
- ac.resume()
+ ac.resume().catch(()=>{})
 }
+// Phones and browsers can pause sound on their own. The next touch or key brings it back.
+for(const k of ['pointerdown','pointerup','touchend','keydown'])addEventListener(k,()=>{if(ac&&mode==='play'&&ac.state!=='running')ac.resume().catch(()=>{})},true)
 
 // --- Run ---------------------------------------------------------------------
 function hear(kind,d){
@@ -287,7 +291,7 @@ function startClip(){
   for(const t of stream.getVideoTracks())t.stop()
   const ext=type.includes('mp4')?'mp4':'webm',blob=new Blob(parts,{type:type.split(';')[0]}),a=document.createElement('a')
   a.href=URL.createObjectURL(blob);a.download='everest-ski-'+Date.now()+'.'+ext;a.textContent='Save it again';a.click()
-  toast('Clip saved, '+(blob.size/1e6).toFixed(0)+' MB.'+(/avc1/.test(r.mimeType||type)?'':' This browser cannot save H.264. For Instagram, record in Chrome or Edge on Windows or Mac.'),12000,a);setTimeout(()=>URL.revokeObjectURL(a.href),6e4)
+  toast('Clip saved, '+(blob.size/1e6).toFixed(0)+' MB.'+(/avc1.*mp4a/.test(r.mimeType||type)?'':' This browser cannot save H.264 video with AAC sound, so some players will be silent. For Instagram, record in Chrome or Edge on Windows or Mac.'),12000,a);setTimeout(()=>URL.revokeObjectURL(a.href),6e4)
  }
  r.start(1000);$('rec').classList.add('on');$('rec').textContent='Stop'
 }
@@ -307,6 +311,7 @@ addEventListener('resize',()=>offline||layout())
 function play(pilot){
  wake();auto=pilot;mode='play';shotMode=0;$('menu').hidden=true;$('tools').hidden=false;$('toast').hidden=true;document.activeElement?.blur();layout()
  sound?.play('drop',ac.currentTime);restart(1+(random()*1e6|0));if(film)startClip()
+ if(muted)toast(coarse?'Sound is off. Tap “Sound off” to turn it on.':'Sound is off. Press M to turn it on.',6000)
 }
 function again(){sound?.play('drop',ac.currentTime);const f=film;restart(1+(random()*1e6|0));document.activeElement?.blur();if(f)startClip()}
 function menu(){stopClip();mode='menu';auto=true;$('menu').hidden=false;$('tools').hidden=true;$('over').hidden=true;keys.clear();ac?.suspend();layout();restart(1+(random()*1e6|0));best()}
