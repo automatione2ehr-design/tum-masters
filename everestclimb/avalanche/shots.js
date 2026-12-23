@@ -1,7 +1,7 @@
 // The true story of Hillary Dawa Sherpa, May 2026, as twelve shots. Every shot
 // is drawn from the time alone: frame(t) places the people, snow and camera.
 import {actor,pose,standing,blend,track,walk,crawl,clamp,smooth,mix} from './actor.js?v=1'
-import {powder,blocks,random} from './snow.js?v=1'
+import {powder,blocks,random,front} from './snow.js?v=2'
 const B=BABYLON,V=B.Vector3,{sin,cos,min,max,abs,PI,floor,exp,hypot,sqrt}=Math
 const burst=(t,at,fade)=>t<at?0:exp(-(t-at)/fade)
 const shake=(t,k)=>new V(sin(t*61)+.6*sin(t*97+1),sin(t*73+2)+.6*sin(t*109),sin(t*67+4)).scaleInPlace(.022*k)
@@ -68,21 +68,6 @@ function chasm(scene,r){
  const floor0=layer('bed',bed),fill=layer('fill',top-FULL,1.3),lid=layer('lid',top+.18,.5)
  return {x0,top,roof,bed,floor0,fill,lid,heap,wall,
   state(which){floor0.setEnabled(which!=='full');fill.setEnabled(which==='full');lid.setEnabled(which==='closed')}}
-}
-// A powder avalanche running down the slope toward -z.
-export function front(seed,count){
- const next=random(seed),list=Array.from({length:count},()=>[next(),next(),next(),next(),next(),next()])
- return (t,{at,speed,x0,width,height,ground,out})=>{
-  const z0=at-speed*t
-  for(const [a,b,c,d,e,f] of list){
-   // Most of the snow sits in the rolling nose, where it can be seen.
-   const lag=-Math.log(1-a*.97)*4.2,grow=min(1,.34+lag/6),roll=t*(6+5*f)+e*6.28
-   const size=(.7+2.3*c*c+.8*e)*(.6+.7*grow)*height/9
-   const lobe=1+.55*sin(b*21+1)+.3*sin(b*47),x=x0+(b-.5)*width+.9*sin(roll*.6+d*9)
-   const z=z0+lag-lobe*1.6+(.5+1.1*grow)*cos(roll)*(.4+c),up=d**1.1*height*grow*(.70+.22*lobe)
-   out.push([x,ground(x,z)+size*.3+up+(.4+.7*grow)*sin(roll),z,size,roll*.2+f*6,e+f,.97,.42+.62*(up/height)])
-  }
- }
 }
 const debris=(seed,count)=>{const next=random(seed);return Array.from({length:count},()=>[next(),next(),next(),next(),next(),next()])}
 const SKY={sun:new V(-.35,.8,-.55),shade:[.50,.62,.78],bright:[1,1,1]},PIT={sun:new V(.1,1,.12),bright:[.93,.965,1],shade:[.30,.43,.62],clear:[.9,2.4]}

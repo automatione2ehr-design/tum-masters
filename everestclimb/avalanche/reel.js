@@ -1,5 +1,5 @@
 import {Muxer,ArrayBufferTarget} from '../render/mp4-muxer.js'
-import {shots,set} from './shots.js?v=1'
+import {shots,set} from './shots.js?v=2'
 const {floor,max,min}=Math,$=id=>document.getElementById(id)
 // 2K vertical. Captions are laid out on a 1080 x 1920 page and scaled up.
 const W=1440,H=2560,PAGE=1080,TALL=1920,FPS=30,query=new URLSearchParams(location.search)
@@ -185,6 +185,6 @@ $('start').onclick=async()=>{
   if(!window.VideoEncoder)throw Error('This browser cannot export video. Use a current version of Chrome or Edge, over https or localhost.')
   lock=await navigator.wakeLock?.request('screen').catch(()=>null)
   status('Loading 3D engine');await script('HavokPhysics_umd')
-  await import('../game.js?v=24')
+  await import('../game.js?v=25')
  }catch(e){fail(e)}
 }
