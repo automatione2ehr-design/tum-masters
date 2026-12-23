@@ -3,7 +3,7 @@ import {ride,autopilot} from './ride.js'
 import {world} from './scene.js'
 import {rider} from './rider.js'
 import {effects} from './fx.js'
-import {studio} from './audio.js?v=5'
+import {studio} from './audio.js?v=6'
 const B=BABYLON,V=B.Vector3,{sin,cos,abs,min,max,exp,hypot,round,random,PI,atan2}=Math
 const $=id=>document.getElementById(id),query=new URLSearchParams(location.search)
 const offline=query.has('offline'),coarse=matchMedia('(pointer:coarse)').matches,low=query.has('low')||coarse
