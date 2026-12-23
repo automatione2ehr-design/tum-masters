@@ -1,4 +1,4 @@
-import {constrained} from './profile.js?v=24'
+import {constrained} from './profile.js?v=25'
 const B=BABYLON,V=B.Vector3
 // Both shadow passes share a light basis. The local cascade follows the
 // climber in snapped increments. The coarse one covers the entire pitch.
@@ -642,5 +642,5 @@ export function lighting(scene,route,assets){
   exposure+=(meter-exposure)*(1-Math.exp(-Math.min(.12,scene.getEngine().getDeltaTime()*.001)*2.4))
   for(const m of mats)m.setFloat('cinematic',cinematic?1:0).setVector3('eye',eye).setFloat('day',day).setFloat('cover',cover).setFloat('lamp',lamp).setVector3('gaze',gaze).setFloat('time',time).setFloat('storm',storm).setFloat('exposure',exposure)
  }
- return {mats,update,setup,sun}
+ return {mats,update,setup,sun,shade:{map:near.rt,sun,axisX,axisY,center:local}}
 }
