@@ -32,6 +32,14 @@ bonuses at later gates. The personal best is stored in the browser.
 your own GPU and saves it as a 1080 × 1920 MP4. Use Chrome or Edge on Windows
 or Mac. Add `?frames=6` for a quick check of all ten scenes.
 
+### Avalanche reel
+
+`/everestclimb/avalanche/` renders a 40 second reel, 1440 × 2560, that
+reconstructs the survival of the Nepali guide Hillary Dawa Sherpa in May and
+June 2026. `shots.js` holds the twelve shots, each a function of time alone,
+`actor.js` poses the climber and `snow.js` draws the powder. Add `?at=1.9,31`
+to draw single moments, or `?scale=.3&skip=3&scenes=0,8` for a quick check.
+
 ### Everest climber
 
 `everestclimb/climber.bin` is built by `everestclimb/tools/climber.py` from the
