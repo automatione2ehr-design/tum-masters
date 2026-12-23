@@ -1,0 +1,6 @@
+data/
+tex/
+*.npz
+*.png
+*.blend*
+__pycache__/
