@@ -11,7 +11,13 @@ XMLHttpRequest.prototype.open = function (method, url, ...rest) {
   return realOpen.call(this, method, url, ...rest);
 };
 
-let landmarker;
+import { misread } from "./punch.js";
+
+let landmarker, wrong = 0, pad = 0;
+// Borders to try around the picture when the search keeps finding nonsense.
+const PADS = [1, 1.4, 1.8], framed = new OffscreenCanvas(1, 1), draw = framed.getContext("2d", { alpha: false });
+const blank = new OffscreenCanvas(64, 48);
+blank.getContext("2d").fillRect(0, 0, 64, 48);
 
 async function start() {
   const { PoseLandmarker, FilesetResolver } = await import("./vendor/vision.mjs");
@@ -34,7 +40,16 @@ async function start() {
   postMessage({ type: "ready", delegate });
 }
 
-const pick = points => points?.map(p => [p.x, p.y, p.z, p.visibility ?? 1]);
+function frameUp(frame, scale) {
+  if (scale === 1) return frame;
+  const w = Math.round(frame.width * scale), h = Math.round(frame.height * scale);
+  if (framed.width !== w || framed.height !== h) { framed.width = w; framed.height = h; }
+  draw.fillRect(0, 0, w, h);
+  draw.drawImage(frame, (w - frame.width) / 2, (h - frame.height) / 2);
+  return framed;
+}
+
+const pick = (points, scale) => points?.map(p => [p.x * scale - (scale - 1) / 2, p.y * scale - (scale - 1) / 2, p.z * scale, p.visibility ?? 1]);
 
 onmessage = ({ data }) => {
   if (data.type === "start") {
@@ -43,10 +58,15 @@ onmessage = ({ data }) => {
   }
   const began = performance.now();
   try {
-    const result = landmarker.detectForVideo(data.frame, data.time);
+    const result = landmarker.detectForVideo(frameUp(data.frame, PADS[pad]), data.time);
+    const image = pick(result.landmarks[0], PADS[pad]);
+    // An empty frame breaks a bad lock, so the next one searches from scratch
+    // with a different border. The same view would repeat the same mistake.
+    wrong = image && misread(image) ? wrong + 1 : 0;
+    if (wrong > 1) { landmarker.detectForVideo(blank, data.time + .5); wrong = 0; pad = (pad + 1) % PADS.length; }
     postMessage({
       type: "pose", time: data.time, cost: performance.now() - began,
-      image: pick(result.landmarks[0])
+      image
     });
   } catch (error) {
     postMessage({ type: "pose", time: data.time, failed: String(error?.message || error) });

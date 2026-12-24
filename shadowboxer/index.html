@@ -21,7 +21,7 @@
 <div id="pain"></div>
 
 <section id="hud" aria-label="Fight status">
-  <div class="side you"><b>You</b><div class="bar"><i id="you-late"></i><i id="you-hp"></i></div><div class="bar thin"><i id="stamina"></i></div></div>
+  <div class="side you"><b>You</b><div class="bar"><i id="you-late"></i><i id="you-hp"></i></div><div class="bar thin"><i id="stamina"></i></div><p id="guard">Guard up</p></div>
   <div class="clock"><span id="round">Round 1</span><strong id="time">1:00</strong></div>
   <div class="side foe"><b id="foe-name"></b><div class="bar"><i id="foe-late"></i><i id="foe-hp"></i></div><p id="opening"></p></div>
 </section>
@@ -49,6 +49,7 @@
 </section>
 
 <figure id="mirror" hidden><canvas width="480" height="360" aria-label="Your camera with tracking"></canvas><figcaption></figcaption></figure>
+<ul id="key" aria-label="Camera view colours"><li class="ready">Tracked</li><li class="punch">Punch counted, pull it back</li><li class="block">Blocking</li></ul>
 <nav><a href="/" aria-label="Back to games">Games</a><button id="mute" aria-pressed="false">Mute</button><button id="full">Fullscreen</button></nav>
 </body>
 </html>

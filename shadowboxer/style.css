@@ -42,6 +42,8 @@ body[data-screen=fight] #hud{opacity:1}
 .bar.thin{height:7px;margin-top:5px;width:62%}
 .bar.thin i{background:#f1c653!important}
 #opening{margin:6px 0 0;font-size:15px;font-weight:650;text-shadow:0 1px 5px #000}
+#guard{margin:6px 0 0;font-size:15px;font-weight:650;color:#8fe3a8;text-shadow:0 1px 5px #000;visibility:hidden}
+#guard.on{visibility:visible}
 .clock{text-align:center;text-shadow:0 2px 8px #000}
 .clock span{display:block;font-size:17px;line-height:1}
 .clock strong{font-size:50px;line-height:.95;font-variant-numeric:tabular-nums}
@@ -59,8 +61,13 @@ body[data-screen=fight] #hud{opacity:1}
 #mirror.big{left:auto;right:clamp(24px,6vw,96px);bottom:auto;top:50%;transform:translateY(-50%);width:min(620px,46vw)}
 #mirror.big figcaption{font-size:20px;padding:12px}
 #mirror.ok{border-color:#58c481}
+#key{display:none;position:fixed;z-index:2;margin:0;padding:0;list-style:none;right:clamp(24px,6vw,96px);width:min(620px,46vw);top:calc(50% + min(620px,46vw)*.375 + 14px);justify-content:center;flex-wrap:wrap;gap:6px 22px;font-size:14px;padding:8px 14px;border-radius:6px;background:#0d111be0}
+#mirror.big:not([hidden])~#key{display:flex}
+#key li::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;background:#4da3ff}
+#key .punch::before{background:#ffd94d}
+#key .block::before{background:#58c481}
 nav{position:fixed;z-index:4;right:24px;bottom:24px;display:flex;gap:8px}
 nav a,nav button{font-size:13px;padding:10px 13px;background:#0d111bcc}
 body[data-screen=fight] nav:not(:hover):not(:focus-within){opacity:.3}
-@media(max-width:760px){.screen{top:auto;bottom:74px;transform:none}h1{font-size:72px}#mirror.big{top:20px;right:50%;transform:translateX(50%);width:min(360px,80vw)}.side b{font-size:18px}.clock strong{font-size:34px}#combo{left:70%;font-size:30px}body:not([data-screen=fight])::before{background:#05070da8}}
+@media(max-width:760px){#mirror.big:not([hidden])~#key{display:none}.screen{top:auto;bottom:74px;transform:none}h1{font-size:72px}#mirror.big{top:20px;right:50%;transform:translateX(50%);width:min(360px,80vw)}.side b{font-size:18px}.clock strong{font-size:34px}#combo{left:70%;font-size:30px}body:not([data-screen=fight])::before{background:#05070da8}}
 @media(prefers-reduced-motion:reduce){.pop{animation-name:fade}@keyframes fade{0%,70%{opacity:1}100%{opacity:0}}}

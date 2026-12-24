@@ -1,5 +1,6 @@
 import * as THREE from "./vendor/three.js";
 import { Fighter, makeGlove, bend } from "./fighter.js";
+import { Spring3, springStep, arc, smooth, mix } from "./motion.js";
 import { makeRing } from "./ring.js";
 import { Boxer } from "./punch.js";
 import { Camera } from "./camera.js";
@@ -11,6 +12,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const pickOne = list => list[Math.random() * list.length | 0];
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+const SLIP = .3, DUCK = .35; // in shoulder widths
 const ROUNDS = 3, ROUND_TIME = 60, EYE = V(0, 1.6, 1.04);
 const DAMAGE = { straight: 5, hook: 7, uppercut: 8.5 };
 const NAMES = { straight: ["Jab", "Cross"], hook: ["Left hook", "Right hook"], uppercut: ["Left uppercut", "Right uppercut"] };
@@ -72,7 +74,7 @@ const arms = [0, 1].map(side => {
   const s = side ? 1 : -1, glove = makeGlove(0xd8281f, !side), arm = new THREE.Mesh(forearm, sleeve);
   const upper = new THREE.Mesh(upperArm, sleeve), joint = new THREE.Mesh(elbowBall, sleeve);
   eye.add(glove, arm, upper, joint);
-  return { s, glove, arm, upper, joint, at: V(s * .2, -.24, -.42), rest: V(s * .2, -.24, -.42), strike: null };
+  return { s, glove, arm, upper, joint, get at() { return this.body.at; }, body: new Spring3(V(s * .2, -.24, -.42)), push: new Spring3(), fist: V(-s * .5, .25, .4), out: .45, rest: V(s * .2, -.24, -.42), strike: null };
 });
 
 const sweat = { mesh: new THREE.InstancedMesh(new THREE.SphereGeometry(.006, 6, 5), new THREE.MeshBasicMaterial({ color: 0xcfe4ff }), 60), drops: [] };
@@ -89,7 +91,7 @@ const sound = new Sound(), boxer = new Boxer();
 boxer.sensitivity = clamp(Number(saved.get("sensitivity", 1)) || 1, .7, 1.5);
 const keys = { on: false, guard: false, lean: 0, duck: 0 };
 let level = clamp(saved.get("level", 0) | 0, 0, FOES.length - 1);
-let screen = "menu", onGo = null, holdTime = 0, holding = false, missing = 0, clock = 0, slow = 0, shake = 0, cueTimer = 0;
+let screen = "menu", onGo = null, holdTime = 0, holding = false, missing = 0, clock = 0, slow = 0, freeze = 0, shake = 0, cueTimer = 0;
 let you, foe, bout;
 const stance = { lean: 0, duck: 0, guard: false };
 
@@ -146,6 +148,7 @@ function drawBars() {
   scale("stamina", you.stamina / 100);
   const left = Math.ceil(Math.max(0, bout.time));
   $("time").textContent = `${left / 60 | 0}:${String(left % 60).padStart(2, "0")}`;
+  $("guard").classList.toggle("on", stance.guard);
   $("round").textContent = `Round ${bout.round}`;
   $("opening").textContent = bout.phase !== "fight" ? "" : foe.state === "ready" ? GUARDS[foe.guard].tip
     : foe.state === "recover" || foe.state === "hurt" ? "Wide open" : "";
@@ -154,7 +157,7 @@ function drawBars() {
 // ---------- Flow
 const camera = new Camera((image, time, aspect) => {
   const punches = boxer.update(image, time, aspect);
-  drawMirror(image);
+  drawMirror(boxer.points);
   for (const punch of punches) throwPunch(punch);
 });
 camera.onLost = () => { newBout(); goMenu("The camera stopped. Turn it on again to keep playing."); };
@@ -190,16 +193,17 @@ $("keys").onclick = () => {
 };
 
 function setup() {
-  panel({ title: "Get in frame", text: "Stand back until your head, shoulders and fists all fit. Then raise both fists to your chin.", go: "Continue", hold: true, big: true, action: warmup });
+  panel({ title: "Get in frame", text: "Stand about 1.5 metres (5 feet) from the camera so your head, shoulders and elbows fit. Then raise both fists to your chin.", go: "Continue", hold: true, big: true, action: warmup });
 }
+let guardHeld = 0;
 const drill = { on: false, done: [] };
 function warmup() {
   boxer.centre();
   drill.on = true;
-  drill.done = [false, false, false];
+  drill.done = [false, false, false, false];
   panel({
     title: "Warm up", text: "Punch at the camera, then bring your fist back to your chin.", go: "Skip warm-up", big: true, tune: true, hold: true,
-    steps: ["Punch with your left", "Punch with your right", "Slip your head sideways, or duck"], action: () => { drill.on = false; intro(); }
+    steps: ["Punch with your left", "Punch with your right", "Move your head sideways, or duck", "Hold both fists at your chin to block"], action: () => { drill.on = false; intro(); }
   });
 }
 function drillStep(i) {
@@ -302,21 +306,25 @@ function drawMirror(points) {
   ink.save();
   ink.translate(w, 0); ink.scale(-1, 1);
   ink.drawImage(video, 0, 0, w, h);
-  if (points) {
+  if (points && boxer.head) {
     ink.lineWidth = 5; ink.lineCap = "round"; ink.strokeStyle = "#ffffffb0";
     for (const [a, b] of LINKS) {
       if (points[a][3] < .4 || points[b][3] < .4) continue;
       ink.beginPath(); ink.moveTo(points[a][0] * w, points[a][1] * h); ink.lineTo(points[b][0] * w, points[b][1] * h); ink.stroke();
     }
+    // Your head, so you can see what slips and ducks are read from.
+    const { at, size } = boxer.head;
+    ink.lineWidth = 5; ink.strokeStyle = boxer.guard ? "#58c481" : "#4da3ff";
+    ink.beginPath(); ink.arc(at[0] * w, at[1] * h, Math.max(14, size * h), 0, 7); ink.stroke();
     [15, 16].forEach((i, side) => {
       if (points[i][3] < .35) return;
-      ink.fillStyle = boxer.hands[side].armed ? "#e8412f" : "#ffd94d";
+      ink.fillStyle = boxer.guard ? "#58c481" : boxer.hands[side].armed ? "#4da3ff" : "#ffd94d";
       ink.beginPath(); ink.arc(points[i][0] * w, points[i][1] * h, boxer.hands[side].armed ? 14 : 22, 0, 7); ink.fill();
     });
   }
   ink.restore();
   $("mirror").classList.toggle("ok", boxer.visible && !boxer.problem);
-  $("mirror").lastElementChild.textContent = boxer.problem;
+  $("mirror").lastElementChild.textContent = boxer.problem || (boxer.guard ? "Guard up" : boxer.tip);
 }
 
 // ---------- Fighting
@@ -324,7 +332,7 @@ function throwPunch({ side, type, power }) {
   const arm = arms[side];
   if (drill.on) drillStep(side);
   if (screen === "panel" && !drill.on) return;
-  if (arm.strike && arm.strike.t < .2) return;
+  if (arm.strike && arm.strike.t < OUT + HOLD + .04) return;
   arm.strike = { type, power, t: 0, from: arm.at.clone(), done: false };
   sound.swing();
   if (bout?.phase === "fight") {
@@ -337,13 +345,24 @@ function throwPunch({ side, type, power }) {
   }
 }
 
+// A short white flash where leather meets leather.
+const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: ring.glow, color: 0xfff1cf, blending: THREE.AdditiveBlending, depthTest: false, transparent: true, opacity: 0, fog: false }));
+scene.add(flash);
+function impact(at, size, pause = 0) {
+  flash.position.copy(at); flash.scale.setScalar(size * .6); flash.material.opacity = .32;
+  // Freezing for a few frames is what makes a hit feel heavy.
+  if (!calm) freeze = Math.max(freeze, pause);
+}
+
 function connect(arm, side) {
   const { type, power } = arm.strike;
   if (bout.phase !== "fight" || foe.state === "down") return;
   const point = fighter.worldHead(), s = arm.s;
   if (foe.state === "ready" && GUARDS[foe.guard].stops === type) {
     sound.block();
-    fighter.hit(0, -.6, 0, .5);
+    fighter.hit(0, -1.4 * power, 0, .5 * power);
+    fighter.knock(type === "hook" ? -s * 1.6 : 0, type === "uppercut" ? 1.5 : .2, -2.2 * power);
+    impact(eye.localToWorld(arm.at.clone().add(V(0, .05, -.1))), .28, .02);
     foe.guardT = Math.min(foe.guardT, .45);
     bout.combo = 0;
     return;
@@ -357,9 +376,11 @@ function connect(arm, side) {
   bout.combo++; bout.comboT = 1.4;
   bout.best = Math.max(bout.best, bout.combo);
   const force = power * Math.min(1.5, counter);
-  if (type === "straight") fighter.hit(-s * 2.5 * force, -7.5 * force, 0, 2.2 * force);
-  else if (type === "hook") fighter.hit(-s * 13 * force, -1, s * 5 * force, .8);
-  else fighter.hit(-s * 2, -12 * force, 0, 1.4 * force);
+  if (type === "straight") fighter.hit(-s * 3 * force, -8 * force, s * 1.2 * force, 1 * force);
+  else if (type === "hook") fighter.hit(-s * 12 * force, -1.5, s * 6 * force, .35 * force, -s * .8 * force);
+  else fighter.hit(-s * 2.5 * force, -11 * force, 0, .7 * force);
+  fighter.knock(-s * .7 * force, -.5 * force, -.8 * force);
+  impact(point.clone().add(V(0, 0, .12)), .34 + force * .16, .03 + force * .03);
   spray(point, V(type === "hook" ? -s * 1.2 : 0, type === "uppercut" ? 1.4 : .3, -.7), 5 + force * 7 | 0);
   sound.land(clamp(force * .75, .5, 1.2));
   sound.cheer(clamp(force * .35, 0, .8)); ring.cheer(force * .14);
@@ -371,7 +392,7 @@ function connect(arm, side) {
   if (open || force > 1.05) {
     // Heavy or well-timed punches stop an attack before it starts.
     if (foe.state === "strike") return;
-    foe.state = "hurt"; foe.t = .32; foe.queue = []; foe.attack = null; foe.slipped = false;
+    foe.state = "hurt"; foe.t = .3 + force * .12; foe.queue = []; foe.attack = null; foe.slipped = false;
     setCue("");
   } else if (Math.random() < .3) foe.guardT = 0;
 }
@@ -379,8 +400,9 @@ function connect(arm, side) {
 function dropFoe() {
   foe.hp = 0;
   foe.falls++;
-  foe.state = "down"; foe.t = 0; foe.count = 0; foe.queue = []; foe.attack = null;
+  foe.state = "down"; foe.t = 0; foe.landed = false; foe.count = 0; foe.queue = []; foe.attack = null;
   slow = .9;
+  fighter.tilt = Math.random() < .5 ? -1 : 1;
   setCue("");
   sound.thud(); sound.cheer(1.3); ring.cheer(1.4);
   call("Down!");
@@ -388,7 +410,7 @@ function dropFoe() {
 
 function takeHit(attack) {
   const move = ATTACKS[attack];
-  const dodged = stance.duck > .38 || (!move.hook && Math.abs(stance.lean) > .36);
+  const dodged = stance.duck > DUCK || (!move.hook && Math.abs(stance.lean) > SLIP);
   if (dodged) {
     foe.slipped = true;
     you.stamina = Math.min(100, you.stamina + 14);
@@ -398,12 +420,18 @@ function takeHit(attack) {
   }
   const s = move.hand ? -1 : 1; // the fighter's left hand comes from your right
   if (stance.guard) {
-    you.hp -= move.hurt * foe.spec.power * .18;
-    bout.taken += move.hurt * foe.spec.power * .18;
+    // Your gloves give, then spring back. A hook lands on the near glove.
+    const near = arms[s > 0 ? 1 : 0], far = arms[s > 0 ? 0 : 1];
+    if (move.hook) { near.push.v.set(-s * 2.1, .1, .9); far.push.v.set(-s * .7, 0, .35); view.vkick += s * 1; view.vroll -= s * .9; }
+    else { near.push.v.set(s * .45, .35, 2); far.push.v.set(-s * .35, .25, 1.6); view.vnod += .8; }
+    impact(eye.localToWorld(near.at.clone().add(V(move.hook ? s * .06 : -s * .05, .09, -.05))), .3, .035);
+    fighter.jolt.vp -= 1.2; fighter.arms[move.hand].v.z -= 2.4;
+    foe.blocked = true;
+    // A clean block costs stamina, never health.
     you.stamina = Math.max(0, you.stamina - 9);
     sound.block();
-    shake = Math.max(shake, .3);
-    setCue("Blocked", .45);
+    shake = Math.max(shake, .12);
+    setCue("Blocked", .6);
   } else {
     const damage = move.hurt * foe.spec.power;
     you.hp -= damage;
@@ -411,7 +439,8 @@ function takeHit(attack) {
     bout.combo = 0;
     sound.hurt(.8); sound.cheer(.4);
     shake = 1;
-    view.kick += s * (move.hook ? .2 : .07);
+    view.vkick += s * (move.hook ? 4.2 : 1.1); view.vroll -= s * (move.hook ? 2.6 : .7); view.vnod += move.hook ? .4 : 3.4;
+    if (!calm) freeze = Math.max(freeze, .05);
     $("pain").style.opacity = .85;
     setCue("Ouch", .45);
   }
@@ -449,10 +478,23 @@ function updateFloored(dt) {
 function updateFoe(dt) {
   const { spec } = foe, w = fighter.want;
   foe.t += foe.state === "hurt" ? -dt : dt;
-  const bob = Math.sin(clock * 3.1), step = Math.sin(clock * 1.35);
-  Object.assign(w, { x: step * .07 + bob * .012, z: Math.sin(clock * .9) * .03, crouch: .075 + bob * .014, yaw: -.32, pitch: .12, roll: step * .05, headYaw: 0, headPitch: .06, headRoll: 0 });
+  // Bouncing on the toes and drifting around. Tired fighters sag and slow down.
+  const tired = 1 - foe.hp / spec.hp, beat = clock * mix(6.2, 4.4, tired), bounce = Math.abs(Math.sin(beat / 2));
+  const drift = Math.sin(clock * .83) * .6 + Math.sin(clock * 1.37 + 1) * .4, close = Math.sin(clock * .61 + 2) * .6 + Math.sin(clock * 1.13) * .4;
+  const breath = Math.sin(clock * mix(2, 3.6, tired));
+  Object.assign(w, {
+    x: drift * .13, z: close * .06, crouch: .075 + (1 - bounce) * mix(.028, .014, tired) + tired * .02,
+    yaw: -.34 + drift * .05, pitch: .13 + tired * .05 + breath * .012, roll: -Math.cos(clock * .83) * .045,
+    // He keeps his eyes on you when you move.
+    headYaw: clamp((view.x - drift * .13) * .45, -.3, .3), headPitch: .07 - view.y * .25, headRoll: Math.sin(clock * 1.9) * .025,
+    heelL: .05 + bounce * .06, heelR: .24 + bounce * .1, turnL: 0, turnR: 0, reachL: 0, reachR: 0
+  });
   const guard = GUARDS[foe.guard];
-  let hands = guard.hands.map(h => h.clone().add(V(w.x, bob * .012, 0))), out = guard.out, speed = 14, handSpeed = 15;
+  // Hands ride on the body and never beat in step with each other.
+  const hands = guard.hands.map((h, i) => h.clone().add(V(fighter.now.x, bounce * .014 - tired * .045 + Math.sin(beat * .5 + i * 1.8) * .009, fighter.now.z + Math.sin(beat * .5 + i * 2.4) * .014)));
+  const outs = [guard.out, guard.out];
+  let speed = 11, handSpeed = 17;
+  fighter.drive[0] = fighter.drive[1] = null;
   fighter.gloves.forEach(g => g.material.emissive.setScalar(0));
 
   if (bout.phase === "fight" && foe.state !== "down") {
@@ -465,7 +507,7 @@ function updateFoe(dt) {
       if (foe.wait <= 0) { foe.queue = [...pickOne(spec.combos)]; beginAttack(); }
     } else if (foe.state === "wind") {
       const move = ATTACKS[foe.attack], glow = foe.t / foe.wind;
-      fighter.gloves[move.hand].material.emissive.setRGB(.9 * glow, .5 * glow, 0);
+      fighter.gloves[move.hand].material.emissive.setRGB(1.1 * glow, .42 * glow, 0);
       if (foe.t >= foe.wind) { foe.state = "strike"; foe.t = 0; foe.met = false; }
     } else if (foe.state === "strike") {
       if (foe.t >= .12 && !foe.met) { foe.met = true; foe.clean = takeHit(foe.attack); }
@@ -479,33 +521,61 @@ function updateFoe(dt) {
   }
 
   const move = ATTACKS[foe.attack];
-  if (foe.state === "wind") {
-    const s = move.hand ? -1 : 1;
-    speed = 10; handSpeed = 11;
-    w.yaw = move.hand ? -.6 : .25; w.crouch += .05; w.z -= .06;
-    hands[move.hand] = move.hook ? V(s * .46, 1.45, .06) : V(s * .24, 1.42, .02);
-    out = move.hook ? .9 : .4;
-  } else if (foe.state === "strike") {
-    const s = move.hand ? -1 : 1, t = clamp(foe.t / .12, 0, 1);
-    speed = 24; handSpeed = 34;
-    w.yaw = move.hand ? .55 : -.95; w.z = .14; w.pitch = .24;
-    // Aim where you started the exchange, so a slip makes it miss.
-    const target = fighter.group.worldToLocal(V(foe.aim, EYE.y - .06, EYE.z - .4));
-    hands[move.hand] = move.hook ? target.clone().add(V(s * (.34 - t * .42), -.02, -.1)) : target;
-    out = move.hook ? 2.2 : .5;
-  } else if (foe.state === "recover") {
-    w.z = .12; w.pitch = foe.slipped ? .3 : .2; w.crouch = .1;
-    hands = [V(.2, 1.32, .3), V(-.2, 1.32, .28)];
+  if (move) {
+    const i = move.hand, s = i ? -1 : 1, key = i ? "R" : "L", chin = V(-s * .085 + fighter.now.x, 1.53, .2 + fighter.now.z);
+    // The idle hand stays home on the chin.
+    if (foe.state !== "recover") hands[1 - i].copy(chin);
+    if (foe.state === "wind") {
+      // Load the hips and dip onto the punching side, away from the target.
+      const k = smooth(0, .75, foe.t / foe.wind);
+      speed = 12; handSpeed = 14;
+      w.yaw = mix(w.yaw, i ? -.72 : .12, k); w.crouch += .055 * k; w.z -= .05 * k; w.x += s * .04 * k; w.roll -= s * .07 * k;
+      w.heelL = .02; w.heelR = i ? .12 : .3;
+      hands[i] = move.hook ? V(s * mix(.2, .4, k), mix(1.52, 1.46, k), mix(.26, .12, k)) : V(s * mix(.12, .2, k), mix(1.52, 1.47, k), mix(.26, .08, k));
+      hands[i].x += fighter.now.x;
+      outs[i] = move.hook ? 1.1 : .3;
+    } else if (foe.state === "strike") {
+      const k = clamp(foe.t / .12, 0, 1), after = clamp((foe.t - .12) / .08, 0, 1);
+      speed = 26; handSpeed = 20;
+      if (!foe.launch) foe.launch = fighter.hands[i].clone();
+      // Feet, hips, shoulder, then fist. The rear heel turns out behind a right hand.
+      w.yaw = i ? .62 : move.hook ? -.95 : -.85; w.z = .15; w.pitch = move.hook ? .16 : .24; w.roll = move.hook ? -s * .06 : s * .05; w.crouch += .03;
+      w["reach" + key] = 1; w["turn" + key] = move.hook ? .35 : 1;
+      w.heelR = i ? .75 : .35; w.heelL = move.hook && !i ? .55 : .03;
+      // Aim where you started the exchange, so a slip makes it miss. Gloves in the way stop it short.
+      const target = fighter.group.worldToLocal(V(foe.aim, EYE.y - (move.hook ? .02 : .06), EYE.z - (stance.guard ? .56 : .4)));
+      if (move.hook) target.add(V(stance.guard ? s * .15 : s * mix(.1, -.14, after), 0, stance.guard ? .04 : 0));
+      const via = move.hook ? V(s * .52, 1.55, .42) : foe.launch.clone().lerp(target, .5).add(V(s * .03, .02, 0));
+      if (!foe.blocked || foe.t < .12) fighter.drive[i] = arc(V(), foe.launch, via, target, k ** 1.5);
+      else hands[i] = target.add(V(s * .05, .05, -.16));
+      outs[i] = move.hook ? 2.4 : .7;
+    }
+  }
+  if (foe.state === "recover") {
+    // A miss drags him past the target, off balance. Otherwise he snaps back.
+    const k = foe.slipped ? 1 - smooth(.55, .95, foe.t) : 1 - smooth(.05, .4, foe.t);
+    const last = foe.slipped ? foe.side : 0;
+    speed = foe.slipped ? 8 : 12; handSpeed = foe.slipped ? 10 : 16;
+    w.z = mix(w.z, .15, k); w.pitch = mix(w.pitch, foe.slipped ? .4 : .2, k); w.crouch += .05 * k; w.yaw = mix(w.yaw, last ? last * -.7 : w.yaw, k); w.roll = mix(w.roll, -last * .12, k);
+    hands.forEach((h, i) => h.lerp(V((i ? -1 : 1) * .2 + fighter.now.x, foe.slipped ? 1.24 : 1.38, .3), k));
   } else if (foe.state === "hurt") {
-    w.z = -.1; w.pitch = -.02;
-    hands = [V(.2, 1.42, .24), V(-.2, 1.4, .24)];
+    // Hands fly open, then he covers up and finds his feet.
+    const k = smooth(0, .3, foe.t);
+    speed = 9; handSpeed = 12;
+    w.z = -.09; w.pitch = mix(.2, -.02, k); w.crouch += .05 + .03 * k; w.heelL = .3 * k;
+    hands.forEach((h, i) => h.lerp(V((i ? -1 : 1) * .24 + fighter.now.x, 1.36, .24), k));
+    outs[0] = outs[1] = mix(outs[0], .7, k);
   } else if (foe.state === "down") {
-    hands = [V(.42, 1.05, .08), V(-.42, 1.05, .08)];
-    w.headPitch = -.2; w.crouch = .02; w.z = -.1; w.yaw = 0; w.pitch = 0;
+    // Knees go first, then he topples. Getting up runs through a crouch.
+    const f = fighter.fall, bent = Math.sin(clamp(f, 0, 1) * Math.PI), flat = smooth(.5, 1, f);
+    speed = 9; handSpeed = 9;
+    Object.assign(w, { x: 0, z: -.1, yaw: mix(-.2, 0, flat), pitch: mix(.25, -.03, flat), roll: 0, crouch: .05 + bent * .36, headPitch: mix(.35, -.18, flat), headYaw: fighter.tilt * .55 * flat, headRoll: fighter.tilt * .3 * flat, heelL: .1, heelR: mix(.3, 0, flat) });
+    hands[0] = V(mix(.26, .5, flat), mix(1.16, 1.12, flat), mix(.22, .02, flat)); hands[1] = V(mix(-.26, -.42, flat), mix(1.14, .98, flat), mix(.22, .02, flat));
+    outs[0] = outs[1] = .9;
     downTime(dt);
   }
-  fighter.handWant[0].copy(hands[0]); fighter.handWant[1].copy(hands[1]);
-  fighter.elbowOut[0] = fighter.elbowOut[1] = out;
+  if (foe.state !== "strike") foe.launch = null;
+  hands.forEach((h, i) => { fighter.handWant[i].copy(h); fighter.elbowOut[i] = outs[i]; });
   fighter.update(dt, speed, handSpeed);
 }
 
@@ -517,7 +587,9 @@ function rest() {
 }
 function beginAttack(quick = 1) {
   foe.attack = foe.queue.shift();
-  foe.state = "wind"; foe.t = 0; foe.slipped = false;
+  foe.state = "wind"; foe.t = 0; foe.slipped = foe.blocked = false;
+  foe.side = ATTACKS[foe.attack].hand ? -1 : 1;
+  foe.launch = null;
   foe.wind = foe.spec.tell * quick;
   foe.aim = 0;
   setCue(ATTACKS[foe.attack].cue);
@@ -528,18 +600,22 @@ function downTime(dt) {
   const last = foe.falls > foe.spec.rises, t = foe.t;
   if (bout.phase === "over") { fighter.fall = 1; return; }
   if (!last && t > 6.2) {
-    fighter.fall = Math.max(0, fighter.fall - dt * 1.25);
+    fighter.fall = Math.max(0, fighter.fall - dt * .75);
     if (!fighter.fall) { foe.hp = foe.spec.hp * .42; rest(); foe.wait = 1.4; call("Fight on"); sound.cheer(.8); }
     return;
   }
-  fighter.fall = Math.min(1, t / .75) ** 2;
+  // Buckle, topple, then one small bounce off the canvas.
+  const land = t - .85;
+  if (land > 0 && !foe.landed) { foe.landed = true; sound.thud(); shake = Math.max(shake, .35); }
+  fighter.fall = land < 0 ? (t / .85) ** 2.4 : 1 - Math.max(0, Math.sin(land * 13)) * .035 * Math.exp(-land * 5);
   const count = Math.floor((t - 1.1) / (last ? .55 : .85)) + 1;
   if (count > foe.count && count <= 10) { foe.count = count; call(String(count), true); sound.tick(); }
   if (last && count > 10) { $("call").className = ""; sound.bell(3); finish(true, "Knockout"); }
 }
 
 // ---------- Your body
-const view = { x: 0, y: 0, roll: 0, kick: 0, fall: 0, down: 0, z: 0, side: 0 };
+const view = { x: 0, y: 0, kick: 0, vkick: 0, roll: 0, vroll: 0, nod: 0, vnod: 0, twist: 0, vtwist: 0, cover: 0, fall: 0, down: 0, z: 0, side: 0 };
+const COVER = V(.122, -.1, -.34), OUT = .1, HOLD = .05, IN = .22;
 const Y = V(0, 1, 0), m = new THREE.Matrix4(), ax = V(), az = V();
 function updateYou(dt) {
   if (keys.on) {
@@ -548,65 +624,102 @@ function updateYou(dt) {
   } else {
     stance.lean = boxer.visible ? boxer.lean : 0; stance.duck = boxer.visible ? boxer.duck : 0;
     stance.guard = boxer.guard;
+    guardHeld = drill.on && stance.guard ? guardHeld + dt : 0;
+    if (guardHeld > .6) drillStep(3);
   }
-  if (Math.abs(stance.lean) > .36 || stance.duck > .38) drillStep(2);
+  if (Math.abs(stance.lean) > SLIP || stance.duck > DUCK) drillStep(2);
 
   const ease = 1 - Math.exp(-dt * 16);
   view.x += (clamp(stance.lean, -1, 1) * .36 - view.x) * ease;
   view.y += (-clamp(stance.duck, -.2, 1) * .36 - view.y) * ease;
-  view.kick *= Math.exp(-dt * 7);
+  // Neck and shoulders: hits snap your head, punches turn your body behind them.
+  const lead = arms.find(a => a.strike && a.strike.t < OUT + HOLD);
+  [view.kick, view.vkick] = springStep(view.kick, view.vkick, 0, 12, .55, dt);
+  [view.roll, view.vroll] = springStep(view.roll, view.vroll, 0, 12, .55, dt);
+  [view.nod, view.vnod] = springStep(view.nod, view.vnod, 0, 13, .55, dt);
+  [view.twist, view.vtwist] = springStep(view.twist, view.vtwist, lead ? -lead.s * (lead.strike.type === "hook" ? 1.3 : 1) : 0, 15, .75, dt);
+  view.cover += ((stance.guard ? 1 : 0) - view.cover) * (1 - Math.exp(-dt * 13));
   view.fall += ((bout?.phase === "floored" || (bout?.phase === "over" && you.hp <= 0) ? 1 : 0) - view.fall) * (1 - Math.exp(-dt * 5));
   shake *= Math.exp(-dt * 9);
   const jitter = calm ? 0 : shake * .022;
   const menu = screen !== "fight" && bout?.phase !== "over";
-  const lunge = arms.some(a => a.strike && a.strike.t < .14) ? .06 : 0;
+  const lunge = arms.some(a => a.strike && a.strike.t < OUT + HOLD) ? .08 : 0;
   view.z = view.z + ((menu ? .85 : 0) - lunge - view.z) * (1 - Math.exp(-dt * 9));
   view.side = view.side + ((menu ? -.62 : 0) - view.side) * (1 - Math.exp(-dt * 6));
-  eye.position.set(EYE.x + view.x + view.side + (Math.random() - .5) * jitter, EYE.y + view.y - view.fall * 1.2 + (Math.random() - .5) * jitter + Math.sin(clock * 2.4) * .004, EYE.z + view.z + view.fall * .5);
+  eye.position.set(EYE.x + view.x + view.side + (Math.random() - .5) * jitter, EYE.y + view.y - view.fall * 1.2 + (Math.random() - .5) * jitter + Math.sin(clock * 2.4) * .004 - view.cover * .025, EYE.z + view.z + view.fall * .5);
   view.down += ((screen === "fight" && foe.state === "down" ? fighter.fall : 0) - view.down) * (1 - Math.exp(-dt * 4));
-  eye.rotation.set(view.fall * .42 - view.y * .12 - view.down * .62, view.kick - (view.x) * -.28, -view.x * .22 + view.kick * .6 + view.fall * .35, "YXZ");
+  const turn = calm ? 0 : view.twist;
+  eye.rotation.set(view.fall * .42 - view.y * .12 - view.down * .62 + view.nod - view.cover * .02, view.kick + view.x * .28 + turn * -.022, -view.x * .22 + view.roll + turn * .02 + view.fall * .35, "YXZ");
   eye.updateMatrixWorld(true);
 
+  const threat = foe?.state === "wind" || foe?.state === "strike" ? ATTACKS[foe.attack] : null;
   arms.forEach((arm, side) => {
     const { s, rest } = arm;
+    const other = arms[1 - side].strike;
     if (keys.on || !boxer.visible) {
-      if (keys.on && stance.guard) rest.set(s * .1, -.07, -.36);
-      else rest.set(s * .2, -.23 + Math.sin(clock * 2.4 + side) * .006, -.44);
+      rest.set(s * .2, -.23 + Math.sin(clock * 2.4 + side * 1.9) * .007, -.44 + Math.sin(clock * 1.7 + side * 2.3) * .008);
+      // The hand that isn't punching comes home to the chin.
+      if (other && other.t < OUT + HOLD + .1) rest.set(s * .15, -.17, -.36);
     } else {
       // Your real fist, scaled from shoulder widths to arm's reach.
       const hand = boxer.hands[side];
       if (hand.seen) rest.set(clamp(hand.x * .3, -.62, .62), clamp(-.27 + hand.y * .27, -.62, .16), -.4 - clamp(hand.flare + .45, 0, 1) * .22);
       else rest.set(s * .24, -.4, -.4);
     }
+    if (stance.guard) {
+      // Forearms up, gloves at the cheekbones. The near glove goes out to meet a hook.
+      const cover = V(s * COVER.x, COVER.y + Math.sin(clock * 2.4 + side) * .003, COVER.z);
+      if (threat?.hook && (threat.hand ? -1 : 1) === s) cover.add(V(s * .055, .015, .02));
+      else if (threat && !threat.hook) cover.add(V(-s * .026, .01, -.03));
+      rest.lerp(cover, keys.on ? 1 : .85);
+    }
+
     const strike = arm.strike;
+    // Which way the thumb points, and how far the elbow swings out.
+    const fist = V(-s * mix(.5, .8, view.cover), mix(.25, .1, view.cover), mix(.4, .55, view.cover));
+    let out = mix(.45, .12, view.cover), quick = 16;
     if (strike) {
       strike.t += dt;
-      const { type, t } = strike, OUT = .085, HOLD = .05, IN = .2;
-      const target = eye.worldToLocal(fighter.worldHead());
+      const { type, t } = strike;
+      // With nobody standing in front of you, punch the air.
+      const target = fighter.fall > .15 || foe?.state === "down" ? V(0, -.06, -1) : eye.worldToLocal(fighter.worldHead());
       const blocked = bout?.phase === "fight" && foe.state === "ready" && GUARDS[foe.guard].stops === type;
       if (type === "straight") target.add(V(s * .02, -.02, blocked ? .34 : .17));
       else if (type === "hook") target.add(V(s * (blocked ? .3 : .15), 0, .1));
       else target.add(V(s * .02, blocked ? -.3 : -.13, .14));
-      if (t < OUT) {
-        const k = t / OUT, e = 1 - (1 - k) ** 2;
-        arm.at.lerpVectors(strike.from, target, e);
-        if (type === "hook") arm.at.x += s * Math.sin(e * Math.PI) * .26;
-        if (type === "uppercut") arm.at.y -= Math.sin(e * Math.PI) * .2;
-      } else if (t < OUT + HOLD) {
-        arm.at.copy(target);
-        if (!strike.done) { strike.done = true; if (bout) connect(arm, side); }
+      if (t < OUT + HOLD) {
+        // Fists speed up into the target and drive through it.
+        const k = Math.min(1, t / OUT), e = k ** 1.35;
+        const via = type === "straight" ? strike.from.clone().lerp(target, .5).add(V(s * .02, -.03, 0))
+          : type === "hook" ? V(s * .62, target.y - .04, target.z * .62) : V(s * .17, -.52, target.z * .62);
+        if (t < OUT) arm.body.drive(arc(V(), strike.from, via, target, e), dt);
+        else arm.body.drive(target.add(V(type === "hook" ? -s * .03 : 0, type === "uppercut" ? .03 : 0, -.02).multiplyScalar(blocked ? 0 : (t - OUT) / HOLD)), dt);
+        if (t >= OUT && !strike.done) { strike.done = true; arm.body.v.set(0, 0, 0); if (bout) connect(arm, side); }
       } else {
-        arm.at.lerp(rest, 1 - Math.exp(-dt * 17));
+        if (!strike.back) { strike.back = true; arm.body.v.set(type === "hook" ? -s * .6 : 0, type === "uppercut" ? .8 : 0, .6); }
+        arm.body.toward(rest, 15, .85, dt);
         if (t > OUT + HOLD + IN) arm.strike = null;
       }
-    } else arm.at.lerp(rest, 1 - Math.exp(-dt * 26));
+      const k = t < OUT ? t / OUT : 1 - smooth(OUT + HOLD, OUT + HOLD + .14, t);
+      // Straights turn over, hooks land thumb up, uppercuts land palm in.
+      fist.lerp(type === "straight" ? V(-s, -.3, 0) : type === "hook" ? V(-s * .2, 1, .3) : V(s, 0, .3), k);
+      out = mix(out, type === "hook" ? 6 : type === "straight" ? .6 : .2, k);
+    } else {
+      if (stance.guard) quick = 21;
+      arm.body.toward(rest, keys.on || stance.guard ? quick : 30, .85, dt);
+    }
+    arm.push.toward(V(), 17, .5, dt);
+    arm.fist.lerp(fist, 1 - Math.exp(-dt * 40));
+    arm.out += (out - arm.out) * (1 - Math.exp(-dt * 40));
 
-    const shoulder = V(s * .21, -.36, .12), wrist = arm.at.clone(), gap = wrist.distanceTo(shoulder), stretch = Math.max(1, gap / .58);
-    const hooking = strike?.type === "hook" && strike.t < .2;
-    const elbow = bend(shoulder, wrist, .3 * stretch, .29 * stretch, V(s * (hooking ? 1.4 : .45), hooking ? -.1 : -1, .1), V());
+    // Your shoulder follows the punch out.
+    const reach = strike && strike.t < OUT + HOLD ? Math.min(1, strike.t / OUT) : 0;
+    const shoulder = V(s * mix(.21, .2, view.cover), -.36, mix(.12 - reach * .14, .02, view.cover));
+    const wrist = arm.at.clone().add(arm.push.at), gap = wrist.distanceTo(shoulder), stretch = Math.max(1, gap / .58);
+    const elbow = bend(shoulder, wrist, .3 * stretch, .29 * stretch, V(s * arm.out, -1, .1 - view.cover * .7), V());
     const along = wrist.clone().sub(elbow), length = along.length();
     along.normalize();
-    az.set(s * -.5, .25, .4); az.addScaledVector(along, -az.dot(along)).normalize();
+    az.copy(arm.fist); az.addScaledVector(along, -az.dot(along)).normalize();
     ax.crossVectors(along, az);
     arm.glove.position.copy(wrist);
     arm.glove.quaternion.setFromRotationMatrix(m.makeBasis(ax, along, az));
@@ -636,6 +749,8 @@ function updateSweat(dt) {
 function tick(real) {
   let dt = real;
   if (slow > 0) { slow -= real; dt *= .35; }
+  if (freeze > 0) { freeze -= real; dt *= .06; }
+  flash.material.opacity *= Math.exp(-real * 20);
   const fighting = screen === "fight";
   if (!keys.on && camera.live && performance.now() - boxer.seenAt > 1500) {
     missing += real;
@@ -680,4 +795,4 @@ renderer.setAnimationLoop(now => {
   tick(Math.min(.05, gap / 1000));
 });
 if (new URLSearchParams(location.search).has("debug"))
-  window.debug = { boxer, camera, fighter, arms, stance, get you() { return you; }, get foe() { return foe; }, get bout() { return bout; }, get screen() { return screen; }, throwPunch };
+  window.debug = { film() { renderer.setAnimationLoop(null); return { tick, renderer }; }, view, boxer, camera, fighter, arms, stance, get you() { return you; }, get foe() { return foe; }, get bout() { return bout; }, get screen() { return screen; }, throwPunch };

@@ -1,10 +1,9 @@
 // The opponent: a sculpted body skinned to a small skeleton, posed with IK.
 import * as THREE from "./vendor/three.js";
+import { Spring3, springStep, smooth, mix } from "./motion.js";
 import { ball, limb, blend, carve, sculpt, paint } from "./sculpt.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const mix = (a, b, t) => a + (b - a) * t;
 
 // Rest pose, facing +z with arms out and down. Side 1 is the fighter's left.
 const HIPS = V(0, .98, 0), CHEST = V(0, 1.16, 0), NECK = V(0, 1.53, -.005);
@@ -192,7 +191,7 @@ export function bend(root, target, a, b, pole, joint) {
   return joint.copy(root).addScaledVector(dir, along).addScaledVector(side, out);
 }
 
-const BACK = V(0, 0, -1), FRONT = V(0, 0, 1), DOWN = V(0, -1, 0);
+const BACK = V(0, 0, -1), FRONT = V(0, 0, 1);
 
 export class Fighter {
   constructor() {
@@ -225,14 +224,22 @@ export class Fighter {
     this.gloves = [makeGlove(0xffffff, false), makeGlove(0xffffff, true)];
     this.group.add(...this.gloves);
 
-    // Everything animated eases toward `want`.
-    this.now = { x: 0, z: 0, crouch: .06, yaw: -.35, pitch: .12, roll: 0, headYaw: 0, headPitch: 0, headRoll: 0 };
+    // Everything animated springs toward `want`.
+    this.now = { x: 0, z: 0, crouch: .06, yaw: -.35, pitch: .12, roll: 0, headYaw: 0, headPitch: 0, headRoll: 0, heelL: 0, heelR: .25, turnL: 0, turnR: 0, reachL: 0, reachR: 0 };
     this.want = { ...this.now };
-    this.hands = [V(.12, 1.55, .32), V(-.1, 1.52, .24)];
+    this.speed = Object.fromEntries(Object.keys(this.now).map(key => [key, 0]));
+    this.arms = [new Spring3(V(.12, 1.55, .32)), new Spring3(V(-.1, 1.52, .24))];
+    this.hands = this.arms.map(arm => arm.at);
     this.handWant = this.hands.map(h => h.clone());
+    this.drive = [null, null];
     this.elbowOut = [.25, .25];
-    this.jolt = { yaw: 0, pitch: 0, roll: 0, z: 0, vy: 0, vp: 0, vr: 0, vz: 0 };
+    this.elbowNow = [.25, .25];
+    this.jolt = { yaw: 0, pitch: 0, roll: 0, x: 0, z: 0, vy: 0, vp: 0, vr: 0, vx: 0, vz: 0 };
+    // The body answers a beat after the head.
+    this.sway = { yaw: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0 };
+    this.feet = [1, -1].map((s, i) => ({ at: this.footHome(s, i), from: V(), to: V(), t: 1 }));
     this.fall = 0;
+    this.tilt = 0;
     this.headAt = V(0, 1.7, 0);
   }
 
@@ -260,32 +267,65 @@ export class Fighter {
     this.group.scale.setScalar(size);
   }
 
-  // Impulse from a landed punch, in radians per second.
-  hit(yaw, pitch, roll, push) {
-    const j = this.jolt;
-    j.vy += yaw; j.vp += pitch; j.vr += roll; j.vz -= push;
+  // Orthodox stance: left foot forward, right foot back and turned out.
+  footHome(s, i) {
+    const n = this.now;
+    return V(s * .155 + n.x + this.jolt.x, .1, (i ? -.21 : .17) + n.z + this.jolt.z * .8);
   }
 
-  update(dt, speed = 14, handSpeed = 16) {
-    const n = this.now, w = this.want, j = this.jolt;
-    const ease = 1 - Math.exp(-speed * dt), handEase = 1 - Math.exp(-handSpeed * dt);
-    for (const key in n) n[key] += (w[key] - n[key]) * ease;
-    this.hands.forEach((h, i) => h.lerp(this.handWant[i], handEase));
-    for (const [p, v] of [["yaw", "vy"], ["pitch", "vp"], ["roll", "vr"], ["z", "vz"]]) {
-      j[v] += (-j[p] * 130 - j[v] * 15) * dt;
-      j[p] += j[v] * dt;
+  // Impulse from a landed punch, in radians per second.
+  hit(yaw, pitch, roll, push, across = 0) {
+    const j = this.jolt;
+    j.vy += yaw; j.vp += pitch; j.vr += roll; j.vz -= push; j.vx += across;
+  }
+
+  // Knock the gloves back when a punch lands on them.
+  knock(x, y, z) { for (const arm of this.arms) { arm.v.x += x; arm.v.y += y; arm.v.z += z; } }
+
+  update(dt, speed = 11, handSpeed = 17) {
+    const n = this.now, w = this.want, v = this.speed, j = this.jolt, b = this.sway;
+    for (const key in n) [n[key], v[key]] = springStep(n[key], v[key], w[key], speed, .82, dt);
+    this.arms.forEach((arm, i) => {
+      if (this.drive[i]) arm.drive(this.drive[i], dt);
+      else arm.toward(this.handWant[i], handSpeed, .78, dt);
+      this.elbowNow[i] += (this.elbowOut[i] - this.elbowNow[i]) * (1 - Math.exp(-dt * 16));
+    });
+    for (const [p, q] of [["yaw", "vy"], ["pitch", "vp"], ["roll", "vr"]]) {
+      [j[p], j[q]] = springStep(j[p], j[q], 0, 11.5, .52, dt);
+      [b[p], b[q]] = springStep(b[p], b[q], j[p], 9, .6, dt);
     }
+    [j.x, j.vx] = springStep(j.x, j.vx, 0, 5.5, .9, dt);
+    [j.z, j.vz] = springStep(j.z, j.vz, 0, 5.5, .9, dt);
+    this.walk(dt);
     this.pose();
   }
 
+  // Feet stay planted until the body has moved off them, then step one at a time.
+  walk(dt) {
+    this.feet.forEach((foot, i) => {
+      const home = this.footHome(i ? -1 : 1, i), other = this.feet[1 - i];
+      if (this.fall > .02) { foot.at.lerp(home, 1 - Math.exp(-dt * 9)); foot.t = 1; return; }
+      if (foot.t < 1) {
+        foot.t = Math.min(1, foot.t + dt / .17);
+        foot.to.lerp(home, .3);
+        foot.at.lerpVectors(foot.from, foot.to, smooth(0, 1, foot.t));
+        foot.at.y = .1 + Math.sin(foot.t * Math.PI) * .035;
+      } else {
+        const off = foot.at.distanceTo(home), rest = other.t >= 1 ? other.at.distanceTo(this.footHome(i ? 1 : -1, 1 - i)) : 0;
+        if (other.t >= 1 && off > .055 && off >= rest) { foot.from.copy(foot.at); foot.to.copy(home); foot.t = 0; }
+        // Never let a leg be pulled out of its socket.
+        else if (off > .24) foot.at.lerp(home, 1 - .24 / off);
+      }
+    });
+  }
+
   pose() {
-    const n = this.now, j = this.jolt, bones = this.bones, q = new THREE.Quaternion();
-    const hips = V(n.x * .7, HIPS.y - n.crouch, n.z + j.z * .5);
+    const n = this.now, j = this.jolt, b = this.sway, bones = this.bones, q = new THREE.Quaternion();
+    const hips = V(n.x + j.x, HIPS.y - n.crouch - Math.abs(b.roll) * .05, n.z + j.z);
     bones[B.hips].position.copy(hips);
-    bones[B.hips].quaternion.setFromEuler(new THREE.Euler(n.pitch * .3, n.yaw * .75, 0, "YXZ"));
-    const chestQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(n.pitch + j.pitch * .25, n.yaw + j.yaw * .3, n.roll + j.roll * .3, "YXZ"));
+    bones[B.hips].quaternion.setFromEuler(new THREE.Euler(n.pitch * .3 + b.pitch * .1, n.yaw * .8 + b.yaw * .15, n.roll * .3, "YXZ"));
+    const chestQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(n.pitch + b.pitch * .42, n.yaw + b.yaw * .5, n.roll + b.roll * .55, "YXZ"));
     const chest = CHEST.clone().sub(HIPS).applyQuaternion(bones[B.hips].quaternion).add(hips);
-    chest.x += n.x * .1;
     bones[B.chest].position.copy(chest);
     bones[B.chest].quaternion.copy(chestQ);
     const onChest = p => p.clone().sub(CHEST).applyQuaternion(chestQ).add(chest);
@@ -297,8 +337,10 @@ export class Fighter {
     this.headAt.set(0, 1.71, .05).sub(NECK).applyQuaternion(bones[B.head].quaternion).add(neck);
 
     [1, -1].forEach((s, i) => {
-      const shoulder = onChest(V(...side(SHOULDER, s))), wrist = this.hands[i].clone(), elbow = V();
-      const pole = V(s * this.elbowOut[i], -1, -.25);
+      const reach = i ? n.reachR : n.reachL;
+      // The shoulder rolls up and forward to cover the chin behind a punch.
+      const shoulder = onChest(V(SHOULDER.x * s * (1 - reach * .1), SHOULDER.y + reach * .03, SHOULDER.z + reach * .06)), wrist = this.hands[i].clone(), elbow = V();
+      const pole = V(s * this.elbowNow[i], -1, -.25);
       bend(shoulder, wrist, UPPER, FORE, pole, elbow);
       const rest = [V(...side(SHOULDER, s)), V(...side(ELBOW, s)), V(...side(WRIST, s))];
       const up = bones[i ? B.upperR : B.upperL], fore = bones[i ? B.foreR : B.foreL];
@@ -310,15 +352,17 @@ export class Fighter {
       turn(fore.quaternion, rest[2].clone().sub(rest[1]), BACK, along, pole);
       const glove = this.gloves[i];
       glove.position.copy(wrist).addScaledVector(along.normalize(), .035);
-      // Thumbs point inward and up in the guard.
-      basis(m1, along, V(-s * .5, .25, -.4));
+      // Thumbs point back at the chin in the guard. A punch turns the fist over.
+      const twist = i ? n.turnR : n.turnL;
+      basis(m1, along, V(-s * mix(.5, 1, twist), mix(.25, -.35, twist), mix(-.4, 0, twist)));
       glove.quaternion.setFromRotationMatrix(m1);
     });
 
     [1, -1].forEach((s, i) => {
-      // Orthodox stance: left foot forward.
-      const foot = V(s * .15, .1, i ? -.2 : .17), hip = V(...side(HIP, s)).sub(HIPS).applyQuaternion(bones[B.hips].quaternion).add(hips), knee = V();
-      foot.z += n.z * .85; foot.x += n.x * .15;
+      const heel = Math.max(0, i ? n.heelR : n.heelL) + Math.sin(this.feet[i].t * Math.PI) * .25, face = (i ? -.65 : -.1) + (i ? n.yaw + .35 : 0) * .55;
+      // Rising onto the ball of the foot lifts and carries the ankle forward.
+      const foot = this.feet[i].at.clone().add(V(Math.sin(face), 0, Math.cos(face)).multiplyScalar(heel * .05)), hip = V(...side(HIP, s)).sub(HIPS).applyQuaternion(bones[B.hips].quaternion).add(hips), knee = V();
+      foot.y += Math.sin(heel) * .15;
       const pole = V(s * .3, 0, 1);
       bend(hip, foot, THIGH, SHIN, pole, knee);
       const thigh = bones[i ? B.thighR : B.thighL], shin = bones[i ? B.shinR : B.shinL], ankle = bones[i ? B.footR : B.footL];
@@ -327,12 +371,12 @@ export class Fighter {
       shin.position.copy(knee);
       turn(shin.quaternion, V(...side(ANKLE, s)).sub(V(...side(KNEE, s))), FRONT, foot.clone().sub(knee), pole);
       ankle.position.copy(foot);
-      ankle.quaternion.setFromAxisAngle(DOWN, i ? .65 : .1);
+      ankle.quaternion.setFromEuler(new THREE.Euler(heel, face, 0, "YXZ"));
     });
 
     // Knockdown: tip back off the heels onto the canvas.
     const f = this.fall;
-    this.group.rotation.x = -f * 1.5;
+    this.group.rotation.set(-f * 1.5, 0, this.tilt * Math.sin(f * Math.PI) * .5);
     this.group.position.y = f * .13;
     this.group.updateMatrixWorld(true);
   }
