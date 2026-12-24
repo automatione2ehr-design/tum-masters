@@ -134,6 +134,7 @@ export function makeRing(renderer) {
   let excitement = 0;
   return {
     scene,
+    glow: flashMap,
     cheer(amount) { excitement = Math.min(1.6, excitement + amount); },
     update(dt, time) {
       excitement *= Math.exp(-dt * .7);

@@ -70,6 +70,8 @@ knees to duck and keep both fists at your chin to block. Slip a punch and hit
 back for extra damage. Without a camera, use F / J, D / K and R / U to punch,
 the arrow keys to slip or duck and Space to block. About 1.5 metres from the
 camera works best. Closer than about 0.8 metres, tracking is unreliable.
+In the camera view, blue means tracked, yellow means a punch was counted and
+green means you are blocking.
 
 Body tracking runs on the player's device in `pose-worker.js`. The page's
 content security policy only allows files from this site, so it has no
