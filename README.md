@@ -32,6 +32,27 @@ bonuses at later gates. The personal best is stored in the browser.
 your own GPU and saves it as a 1080 × 1920 MP4. Use Chrome or Edge on Windows
 or Mac. Add `?frames=6` for a quick check of all ten scenes.
 
+### Everest stills in Blender
+
+`/everestclimb/blender/` saves one moment of the game as a `.glb`, and `everest.py`
+rebuilds its snow, ice, rock, clothing, sky and sun for Cycles. Add `?shot=ladder` for
+the icefall instead of the summit, or `?scale=.2` on a machine without a graphics card.
+
+    blender -b -P everestclimb/blender/everest.py -- everest-summit.glb
+
+It writes a 1080 × 1920 PNG and a `.blend` beside the `.glb`, using OptiX or Metal when
+there is one. `--scale 50 --samples 64` makes a quick test, and `--sun`, `--exposure` and
+`--fstop` change the light and focus. `--seconds 4` makes a moving shot instead: the camera
+drifts, the flags and snow blow, and the frames are joined into an MP4. Works in Blender 4.2 or later. The look was set in
+5.3, and 4.2 draws a greyer sky and rougher snow.
+
+### Everest climb in Unreal
+
+`/everestclimb/unreal/` saves the eight stages and the climber, with a skeleton and Idle,
+Walk, Ladder and Climb animations recorded from the game, as `.glb` files. Add `?only=0,climber`
+to choose some of them. In an Unreal Engine 5 Third Person project, `setup_game.py` turns them
+into one walkable level a stage. The game's rules stay in JavaScript.
+
 ### Everest climber
 
 `everestclimb/climber.bin` is built by `everestclimb/tools/climber.py` from the
