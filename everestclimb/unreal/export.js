@@ -106,7 +106,9 @@ async function stage(scene,r,id){
  let serial=0
  for(const mesh of scene.meshes){
   const m=mesh.material
-  if(!m||skip.test(mesh.name)||!mesh.isEnabled()||!mesh.isVisible||!mesh.visibility||!mesh.getTotalVertices())continue
+  // The first-person hands, boots and suit belong to the player, not the stage.
+  let up=mesh.parent;while(up&&!/^(shoulder reach|expedition suit|crampon|ice axe|left tool|free hand)$/.test(up.name))up=up.parent
+  if(up||!m||skip.test(mesh.name)||!mesh.isEnabled()||!mesh.isVisible||!mesh.visibility||!mesh.getTotalVertices())continue
   const kind=natural[m.name],plain=m.getClassName()==='StandardMaterial'
   if(!kind&&!plain)continue
   const node=mesh.name==='pitch'?'Ground':kind==='satellite'?'Himalaya':kind==='crevasse'?'Crevasses':kind?'Rocks':'Props'
