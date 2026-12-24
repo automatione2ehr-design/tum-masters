@@ -11,6 +11,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const pickOne = list => list[Math.random() * list.length | 0];
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+const SLIP = .3, DUCK = .35; // in shoulder widths
 const ROUNDS = 3, ROUND_TIME = 60, EYE = V(0, 1.6, 1.04);
 const DAMAGE = { straight: 5, hook: 7, uppercut: 8.5 };
 const NAMES = { straight: ["Jab", "Cross"], hook: ["Left hook", "Right hook"], uppercut: ["Left uppercut", "Right uppercut"] };
@@ -146,6 +147,7 @@ function drawBars() {
   scale("stamina", you.stamina / 100);
   const left = Math.ceil(Math.max(0, bout.time));
   $("time").textContent = `${left / 60 | 0}:${String(left % 60).padStart(2, "0")}`;
+  $("guard").classList.toggle("on", stance.guard);
   $("round").textContent = `Round ${bout.round}`;
   $("opening").textContent = bout.phase !== "fight" ? "" : foe.state === "ready" ? GUARDS[foe.guard].tip
     : foe.state === "recover" || foe.state === "hurt" ? "Wide open" : "";
@@ -154,7 +156,7 @@ function drawBars() {
 // ---------- Flow
 const camera = new Camera((image, time, aspect) => {
   const punches = boxer.update(image, time, aspect);
-  drawMirror(image);
+  drawMirror(boxer.points);
   for (const punch of punches) throwPunch(punch);
 });
 camera.onLost = () => { newBout(); goMenu("The camera stopped. Turn it on again to keep playing."); };
@@ -190,16 +192,17 @@ $("keys").onclick = () => {
 };
 
 function setup() {
-  panel({ title: "Get in frame", text: "Stand back until your head, shoulders and fists all fit. Then raise both fists to your chin.", go: "Continue", hold: true, big: true, action: warmup });
+  panel({ title: "Get in frame", text: "Stand about 1.5 metres (5 feet) from the camera so your head, shoulders and elbows fit. Then raise both fists to your chin.", go: "Continue", hold: true, big: true, action: warmup });
 }
+let guardHeld = 0;
 const drill = { on: false, done: [] };
 function warmup() {
   boxer.centre();
   drill.on = true;
-  drill.done = [false, false, false];
+  drill.done = [false, false, false, false];
   panel({
     title: "Warm up", text: "Punch at the camera, then bring your fist back to your chin.", go: "Skip warm-up", big: true, tune: true, hold: true,
-    steps: ["Punch with your left", "Punch with your right", "Slip your head sideways, or duck"], action: () => { drill.on = false; intro(); }
+    steps: ["Punch with your left", "Punch with your right", "Move your head sideways, or duck", "Hold both fists at your chin to block"], action: () => { drill.on = false; intro(); }
   });
 }
 function drillStep(i) {
@@ -302,12 +305,16 @@ function drawMirror(points) {
   ink.save();
   ink.translate(w, 0); ink.scale(-1, 1);
   ink.drawImage(video, 0, 0, w, h);
-  if (points) {
+  if (points && boxer.head) {
     ink.lineWidth = 5; ink.lineCap = "round"; ink.strokeStyle = "#ffffffb0";
     for (const [a, b] of LINKS) {
       if (points[a][3] < .4 || points[b][3] < .4) continue;
       ink.beginPath(); ink.moveTo(points[a][0] * w, points[a][1] * h); ink.lineTo(points[b][0] * w, points[b][1] * h); ink.stroke();
     }
+    // Your head, so you can see what slips and ducks are read from.
+    const { at, size } = boxer.head;
+    ink.lineWidth = 5; ink.strokeStyle = boxer.guard ? "#58c481" : "#ffd289";
+    ink.beginPath(); ink.arc(at[0] * w, at[1] * h, Math.max(14, size * h), 0, 7); ink.stroke();
     [15, 16].forEach((i, side) => {
       if (points[i][3] < .35) return;
       ink.fillStyle = boxer.hands[side].armed ? "#e8412f" : "#ffd94d";
@@ -316,7 +323,7 @@ function drawMirror(points) {
   }
   ink.restore();
   $("mirror").classList.toggle("ok", boxer.visible && !boxer.problem);
-  $("mirror").lastElementChild.textContent = boxer.problem;
+  $("mirror").lastElementChild.textContent = boxer.problem || (boxer.guard ? "Guard up" : boxer.tip);
 }
 
 // ---------- Fighting
@@ -388,7 +395,7 @@ function dropFoe() {
 
 function takeHit(attack) {
   const move = ATTACKS[attack];
-  const dodged = stance.duck > .38 || (!move.hook && Math.abs(stance.lean) > .36);
+  const dodged = stance.duck > DUCK || (!move.hook && Math.abs(stance.lean) > SLIP);
   if (dodged) {
     foe.slipped = true;
     you.stamina = Math.min(100, you.stamina + 14);
@@ -398,12 +405,11 @@ function takeHit(attack) {
   }
   const s = move.hand ? -1 : 1; // the fighter's left hand comes from your right
   if (stance.guard) {
-    you.hp -= move.hurt * foe.spec.power * .18;
-    bout.taken += move.hurt * foe.spec.power * .18;
+    // A clean block costs stamina, never health.
     you.stamina = Math.max(0, you.stamina - 9);
     sound.block();
-    shake = Math.max(shake, .3);
-    setCue("Blocked", .45);
+    shake = Math.max(shake, .12);
+    setCue("Blocked", .6);
   } else {
     const damage = move.hurt * foe.spec.power;
     you.hp -= damage;
@@ -548,8 +554,10 @@ function updateYou(dt) {
   } else {
     stance.lean = boxer.visible ? boxer.lean : 0; stance.duck = boxer.visible ? boxer.duck : 0;
     stance.guard = boxer.guard;
+    guardHeld = drill.on && stance.guard ? guardHeld + dt : 0;
+    if (guardHeld > .6) drillStep(3);
   }
-  if (Math.abs(stance.lean) > .36 || stance.duck > .38) drillStep(2);
+  if (Math.abs(stance.lean) > SLIP || stance.duck > DUCK) drillStep(2);
 
   const ease = 1 - Math.exp(-dt * 16);
   view.x += (clamp(stance.lean, -1, 1) * .36 - view.x) * ease;
@@ -577,6 +585,8 @@ function updateYou(dt) {
       const hand = boxer.hands[side];
       if (hand.seen) rest.set(clamp(hand.x * .3, -.62, .62), clamp(-.27 + hand.y * .27, -.62, .16), -.4 - clamp(hand.flare + .45, 0, 1) * .22);
       else rest.set(s * .24, -.4, -.4);
+      // A guard that counts should look like one.
+      if (stance.guard) rest.lerp(V(s * .1, -.07, -.36), .75);
     }
     const strike = arm.strike;
     if (strike) {

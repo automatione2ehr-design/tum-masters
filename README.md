@@ -68,7 +68,8 @@ in frame, then hold your guard to move through the menus without a mouse.
 Straights, hooks and uppercuts are read from your arms. Lean to slip, bend your
 knees to duck and keep both fists at your chin to block. Slip a punch and hit
 back for extra damage. Without a camera, use F / J, D / K and R / U to punch,
-the arrow keys to slip or duck and Space to block.
+the arrow keys to slip or duck and Space to block. About 1.5 metres from the
+camera works best. Closer than about 0.8 metres, tracking is unreliable.
 
 Body tracking runs on the player's device in `pose-worker.js`. The page's
 content security policy only allows files from this site, so it has no

@@ -42,6 +42,8 @@ body[data-screen=fight] #hud{opacity:1}
 .bar.thin{height:7px;margin-top:5px;width:62%}
 .bar.thin i{background:#f1c653!important}
 #opening{margin:6px 0 0;font-size:15px;font-weight:650;text-shadow:0 1px 5px #000}
+#guard{margin:6px 0 0;font-size:15px;font-weight:650;color:#8fe3a8;text-shadow:0 1px 5px #000;visibility:hidden}
+#guard.on{visibility:visible}
 .clock{text-align:center;text-shadow:0 2px 8px #000}
 .clock span{display:block;font-size:17px;line-height:1}
 .clock strong{font-size:50px;line-height:.95;font-variant-numeric:tabular-nums}
