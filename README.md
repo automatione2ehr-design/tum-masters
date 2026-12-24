@@ -46,6 +46,13 @@ there is one. `--scale 50 --samples 64` makes a quick test, and `--sun`, `--expo
 drifts, the flags and snow blow, and the frames are joined into an MP4. Works in Blender 4.2 or later. The look was set in
 5.3, and 4.2 draws a greyer sky and rougher snow.
 
+### Everest climb in Unreal
+
+`/everestclimb/unreal/` saves the eight stages and the climber, with a skeleton and Idle,
+Walk, Ladder and Climb animations recorded from the game, as `.glb` files. Add `?only=0,climber`
+to choose some of them. In an Unreal Engine 5 Third Person project, `setup_game.py` turns them
+into one walkable level a stage. The game's rules stay in JavaScript.
+
 ### Everest climber
 
 `everestclimb/climber.bin` is built by `everestclimb/tools/climber.py` from the

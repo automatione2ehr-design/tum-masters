@@ -3,4 +3,9 @@ tex/
 *.npz
 *.png
 *.blend*
+*.glb
 __pycache__/
+unreal/Content/
+unreal/Saved/
+unreal/Intermediate/
+unreal/DerivedDataCache/

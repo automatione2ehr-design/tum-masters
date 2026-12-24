@@ -14,6 +14,8 @@ os.makedirs(S+'tex',exist_ok=True)
 def picture(name,a,bits=8):
     p=S+f'tex/{name}.png';Image.fromarray((np.clip(a,0,1)*255+.5).astype('u1')).save(p);i=bpy.data.images.load(p);i.colorspace_settings.name='Non-Color';nodes.images[name]=i
 def terrain(name,x,y,z,keep):
+    if 'bake' in opt and name!={'Everest':'Everest, Lhotse, Nuptse','AmaDablam':'Ama Dablam and Khumbu valley','Peaks':'All peaks within 30 km','Gokyo':'Gokyo','Distant':'Distant ranges','Horizon':'Horizon'}[opt['bake']]:
+        o=bpy.data.objects.new(name,bpy.data.meshes.new(name));return o      # baking: load one piece at a time
     H,W=z.shape
     i=np.arange(H*W,dtype='i4').reshape(H,W);q=np.stack([i[1:,:-1],i[1:,1:],i[:-1,1:],i[:-1,:-1]],-1)[keep]
     used=np.zeros(H*W,bool);used[q]=True;new=np.cumsum(used,dtype='i4')-1;q=new[q].ravel()
@@ -25,6 +27,7 @@ def mat(name,f,volume=False):
 
 def haze(n,shader):
     """Air between lens and mountain: thicker low down, bluer where thin."""
+    if "bake" in opt:return shader                    # Unreal draws its own air
     cam=n.tree.nodes.new('ShaderNodeCameraData').outputs['View Distance'];z=n.split(n.node('NewGeometry'))[2]
     low=n.step(4300.,8600.,z,1.,0.)
     tau=n.mul(cam,n.add(.0000058,n.mul(low,low,.000034)))
@@ -111,6 +114,9 @@ def horizon(n):
     cov=n.step(-250.,250.,n.add(n.sub(alt,n.add(5450.,n.mul(dry,500.))),n.mul(n.sub(nz,.5),1500.),n.mul(n.sub(up,.8),900.)))
     return haze(n,n.node('BsdfPrincipled',Base_Color=n.mix(cov,ground,(.80,.83,.87)),Roughness=.9,Specular_IOR_Level=.2,Normal=n.bump(nz,120.,.9)))
 terrain('Horizon',x,y,z,keep).data.materials.append(mat('horizon',horizon))
+
+if 'bake' in opt:
+    exec(open(S+'unreal_bake.py').read());sys.exit()
 
 # ---- sun and sky, from measured values at this height ----
 A,B=math.radians(SUN_AZ),math.radians(SUN_EL);sund=Vector((math.sin(A)*math.cos(B),math.cos(A)*math.cos(B),math.sin(B)))
