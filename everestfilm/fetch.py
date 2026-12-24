@@ -29,10 +29,18 @@ def dem(name,half,res):
 def tile(t):
     n=f'Copernicus_DSM_COG_10_{t}_00_DEM';p=f'data/{t}.tif'
     if not os.path.exists(p):urllib.request.urlretrieve(f'https://copernicus-dem-30m.s3.amazonaws.com/{n}/{n}.tif',p)
+def horizon():
+    T,n=grid(125000,250);out=np.zeros((n,n),'f4')
+    for t in sorted(os.listdir('data')):
+        if t.endswith('.tif'):
+            with rasterio.open('data/'+t) as f:
+                a=np.zeros((n,n),'f4');reproject(rasterio.band(f,1),a,dst_transform=T,dst_crs='EPSG:32645',resampling=Resampling.average,dst_nodata=0);out=np.maximum(out,a)
+    np.save('data/horizon_dem.npy',out)
 if __name__=='__main__':
     os.makedirs('data',exist_ok=True)
     with ThreadPoolExecutor(8) as p:
-        list(p.map(tile,('N27_00_E086','N27_00_E087','N28_00_E086','N28_00_E087')))
-        sizes=(('hero',10000,10),('mid',22000,20),('far',44000,40))
+        list(p.map(tile,('N27_00_E086','N27_00_E087','N28_00_E086','N28_00_E087','N27_00_E085','N28_00_E085','N27_00_E088','N28_00_E088')))
+        horizon()
+        sizes=(('hero',10000,10),('mid',22000,20),('ring',34000,20),('far',44000,40))
         for s in sizes:dem(*s)
         list(p.map(band,[(n,b,h,r) for n,h,r in sizes for b in('B02','B03','B04','B11')]))

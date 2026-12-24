@@ -8,6 +8,11 @@ shared with the games.
     python prep.py hero && python prep.py mid              # erosion, rock beds and snow
     python build.py save=$PWD/everest-real.blend norender=1
 
+For the whole skyline, from Cho Oyu to Makalu with a horizon out to Kangchenjunga:
+
+    python prep.py ring && python prep.py ama && python prep.py everest
+    python skyline.py save=$PWD/everest-skyline.blend norender=1
+
 The large shapes, peak positions and snow cover are measured. Detail finer than about 30 m
 (gullies, ledges, crags) is simulated, and so are the clouds and the wind plumes.
 

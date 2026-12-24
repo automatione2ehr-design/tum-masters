@@ -5,7 +5,7 @@ from scipy.ndimage import map_coordinates,gaussian_filter as G,zoom
 from common import *
 T0=time.time();log=lambda *a:print(f'{time.time()-T0:5.0f}s',*a,flush=True)
 NAME=sys.argv[1]
-RES,X0,X1,Y0,Y1,SRC,HALF,SR={'hero':(5,-7600,4400,-6200,4000,'hero',10000,10),'mid':(15,4000,21400,-17000,5000,'mid',22000,20)}[NAME]
+RES,X0,X1,Y0,Y1,SRC,HALF,SR={'hero':(5,-7600,4400,-6200,4000,'hero',10000,10),'everest':(9,-7600,4400,-6200,4000,'hero',10000,10),'ama':(10,-13400,-1000,-21000,-9000,'ring',34000,20),'ring':(30,-33000,26000,-32000,26000,'ring',34000,20),'mid':(15,4000,21400,-17000,5000,'mid',22000,20)}[NAME]
 q=lambda metres:metres/RES
 W,H=int((X1-X0)/RES)+1,int((Y1-Y0)/RES)+1
 x=X0+np.arange(W)*RES;y=Y1-np.arange(H)*RES
@@ -125,7 +125,7 @@ tex=np.log(lum+.02)-G(np.log(lum+.02),q(40));tex=np.clip(tex,-.6,.6)          # 
 rockrgb=np.stack([b4,b3,b2],-1);w=(1-snow)**3+1e-4;rc=np.stack([G(rockrgb[...,k]*w,q(70))/G(w,q(70)) for k in range(3)],-1);rc/=rc.mean(-1,keepdims=True)
 wx=XX+22*n1+9*n2;wy=YY+22*n2-9*n1
 crag=13*facet(wx,wy*.8,1/85,1)+8*facet(wx+31,wy,1/38,2)+4.5*facet(wx,wy+17,1/18,3)
-rock+=steep*crag*np.clip(1.25-snow*.85,.3,1)
+rock+=steep*crag*(1.7 if NAME=='ama' else 1.)*np.clip(1.25-snow*.85,.3,1)
 # ---- lay the snow ----
 # It fills hollows and buries gentle ground; ribs and ledges stand out of it.
 gy,gx=np.gradient(G(rock,q(6)),RES);sl=np.hypot(gx,gy)
@@ -144,7 +144,9 @@ for t in range(12):
 top+=hard_m*steep*1.5*across;m=m+.10*steep*np.clip(1-abs(m-.5)*2,0,1)*across
 log('covered',float(m.mean()),'faces',float(m[steep>.6].mean()))
 top-=(XX**2+YY**2)/(2*R)
-np.savez(NAME+'.npz',z=top.astype('f4'),snow=m.astype('f4'),rc=rc.astype('f4'),bed=(bed(rock)+10*n2).astype('f4'),alt=rock.astype('f4'),steep=steep.astype('f4'),x=x,y=y,A=A);log('saved')
+lit3=np.stack([b4,b3,b2],-1)/(.20+1.0*(cosi*sun))[...,None];w=np.clip(1-5*snow,0,1)*np.clip(cosi*sun*3,.05,1)*np.clip((.28-lit3.mean(-1))/.08,0,1)+1e-5
+fill=np.stack([G(lit3[...,k]*w,q(200))/G(w,q(200)) for k in range(3)],-1);lit3=np.clip(lit3*w[...,None]+fill*(1-w[...,None]),.012,.24)
+np.savez(NAME+'.npz',rgb=lit3.astype('f4'),z=top.astype('f4'),snow=m.astype('f4'),rc=rc.astype('f4'),bed=(bed(rock)+10*n2).astype('f4'),alt=rock.astype('f4'),steep=steep.astype('f4'),x=x,y=y,A=A);log('saved')
 if __name__=='__main__':
     from PIL import Image
     a=slice(300,1700);gy,gx=np.gradient(top,RES);q=1/np.sqrt(1+gx**2+gy**2);S_=np.clip((gx*.8-gy*-.45*-1+.45)*q,0,1.2)
