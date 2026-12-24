@@ -26,7 +26,7 @@ def plume(n):
     d=n.mul(n.step(.47,.80,n.add(puff,n.mul(n.sub(body,.5),.30))),n.step(0.,.25,body),n.step(.34,.62,gust,.05,1.),n.step(-50.,40.,u),n.math('POWER',n.math('MAXIMUM',n.sub(1.,k),0.),1.2),2.9)
     # Light bounces hundreds of times inside bright snow dust. The glow stands
     # in for the bounces past the first few, which would take far too long.
-    return n.node('VolumePrincipled',Color=(.99,.99,1),Density=n.mul(d,.034),Anisotropy=.1,Emission_Color=(.93,.86,.84),Emission_Strength=n.mul(d,.034*.17))
+    return n.node('VolumePrincipled',Color=(.99,.99,1),Density=n.mul(d,.034),Anisotropy=.1,Emission_Color=(1,.60,.40) if SUNSET else (.93,.86,.84),Emission_Strength=n.mul(d,.034*(.13 if SUNSET else .17)))
 box('Summit plume',top_+WIND*1300+Vector((0,0,60)),(2700,1500,900),math.atan2(WIND.y,WIND.x),plume)
 small=bpy.data.objects.new('Lhotse plume',bpy.data.objects['Summit plume'].data);small.scale=(.5,.5,.42);small.rotation_euler=(0,0,math.atan2(WIND.y,WIND.x));small.location=Vector((740,-2900,8495))+WIND*650+Vector((0,0,28));scene.collection.objects.link(small)
 def cloud(name,centre,size,base,top,seed,thick,cover,scale):
@@ -38,7 +38,7 @@ def cloud(name,centre,size,base,top,seed,thick,cover,scale):
         shape=n.sub(n.add(n.mul(big,1.25),n.mul(n.sub(puff,.5),1.0)),n.add(cover,n.mul(n.math('POWER',n.math('MAXIMUM',h,0.),1.5),.42)))
         edge=n.mul(n.step(size[0]*.36,size[0]/2,n.math('ABSOLUTE',x),1.,0.),n.step(size[1]*.36,size[1]/2,n.math('ABSOLUTE',y),1.,0.),n.step(0.,.10,h),n.step(.86,1.,h,1.,0.))
         d=n.mul(n.step(0.,.20,shape),edge,thick)
-        return n.node('VolumePrincipled',Color=(.985,.987,1),Density=d,Anisotropy=.15,Emission_Color=(.86,.84,.90),Emission_Strength=n.mul(d,.27))
+        return n.node('VolumePrincipled',Color=(.985,.987,1),Density=d,Anisotropy=.15,Emission_Color=(.66,.56,.80) if SUNSET else (.86,.84,.90),Emission_Strength=n.mul(d,.085 if SUNSET else .27))
     box(name,(centre[0],centre[1],(base+top)/2),(size[0],size[1],top-base),0,f)
 if 'nocloud' not in opt:
     cloud('Valley mist',(-8500,-13500),(17000,15000,1100),4000,5250,1,.0022,.64,640)

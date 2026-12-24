@@ -7,6 +7,8 @@ from PIL import Image
 opt=dict(a.split('=') for a in sys.argv if '=' in a)
 SUN_AZ,SUN_EL=float(opt.get('az',238)),float(opt.get('el',9.5))
 LEVEL=.075
+SUNSET='sunset' in opt
+if SUNSET:SUN_AZ,SUN_EL=float(opt.get('az',242)),float(opt.get('el',2.6))
 bpy.ops.wm.read_factory_settings(use_empty=True);scene=bpy.context.scene;scene.name='Skyline'
 os.makedirs(S+'tex',exist_ok=True)
 def picture(name,a,bits=8):
@@ -27,8 +29,8 @@ def haze(n,shader):
     low=n.step(4300.,8600.,z,1.,0.)
     tau=n.mul(cam,n.add(.0000058,n.mul(low,low,.000034)))
     v=n.sub(1.,n.math('EXPONENT',n.mul(tau,-1.)))
-    col=n.mix(low,(.30,.40,.60),(.42,.43,.55))
-    return n.node('MixShader',i0=v,i1=shader,i2=n.node('Emission',Color=col,Strength=.42))
+    col=n.mix(low,(.78,.44,.46),(.27,.28,.47)) if SUNSET else n.mix(low,(.30,.40,.60),(.42,.43,.55))
+    return n.node('MixShader',i0=v,i1=shader,i2=n.node('Emission',Color=col,Strength=.20 if SUNSET else .42))
 def mountain(tag,x,y,fine):
     x0,x1,y0,y1=x[0],x[-1],y[-1],y[0];r=(x[1]-x[0])/2
     def f(n):
@@ -118,16 +120,16 @@ n.put(sky.inputs[0],n.vec(vx,vy,n.math('MAXIMUM',vz,.002)))
 pl=n.math('DIVIDE',1.,n.math('MAXIMUM',n.add(vz,.06),.03));cv=n.vec(n.add(n.mul(vx,pl,.30),n.mul(vy,pl,.10)),n.add(n.mul(vy,pl,1.0),n.mul(vx,pl,-.22)))
 warp=n.noise(cv,.9,3.);cir=n.noise(n.vec(n.add(n.split(cv)[0],n.mul(warp,.8)),n.add(n.split(cv)[1],n.mul(warp,1.1))),1.7,12.,.60)
 veil=n.mul(n.step(.50,.80,cir),n.step(.03,.20,vz),.42)
-low=n.step(0.,.22,vz,1.,0.);c=n.mix(1.,sky.outputs[0],n.mix(low,(1,1,1),(1.10,.93,.98)),'MULTIPLY');c=n.mix(veil,c,(8.5,6.9,5.9))
+low=n.step(0.,.22,vz,1.,0.);c=n.mix(1.,sky.outputs[0],n.mix(low,(1,1,1),(1.75,.86,.88) if SUNSET else (1.10,.93,.98)),'MULTIPLY');c=n.mix(veil,c,(8.6,3.1,2.0) if SUNSET else (8.5,6.9,5.9))
 n.put(n.tree.nodes.new('ShaderNodeOutputWorld').inputs[0],n.node('Background',Color=c,Strength=LEVEL))
-l=bpy.data.lights.new('sun','SUN');l.angle=math.radians(.53);l.energy=138*LEVEL;l.color=(1,.77,.53);L=bpy.data.objects.new('sun',l);L.rotation_euler=sund.to_track_quat('Z','Y').to_euler();scene.collection.objects.link(L)
+l=bpy.data.lights.new('sun','SUN');l.angle=math.radians(.53);l.energy,l.color=(112*LEVEL,(1,.43,.085)) if SUNSET else (138*LEVEL,(1,.77,.53));L=bpy.data.objects.new('sun',l);L.rotation_euler=sund.to_track_quat('Z','Y').to_euler();scene.collection.objects.link(L)
 # ---- camera ----
 cam=bpy.data.cameras.new('camera');C=bpy.data.objects.new('camera',cam);scene.collection.objects.link(C);scene.camera=C;cam.clip_start,cam.clip_end=5,250000
 C.location=eval(opt.get('cam','(-13000,-20900,6700)'));tgt=Vector(eval(opt.get('to','(-3300,-4000,6950)')));cam.angle=math.radians(float(opt.get('fov',56)));C.rotation_euler=(tgt-C.location).to_track_quat('-Z','Y').to_euler()
 exec(open(S+'skyline_extra.py').read()) if os.path.exists(S+'skyline_extra.py') else None
 scene.render.engine='CYCLES';cy=scene.cycles;cy.samples=int(opt.get('spp',24));cy.adaptive_threshold=.01;cy.use_denoising=True;cy.max_bounces=6;cy.diffuse_bounces=3;cy.sample_clamp_indirect=8
 scene.render.resolution_x,scene.render.resolution_y=(8192,1138) if VIEW=='all' else (1920,1080);scene.render.resolution_percentage=int(opt.get('pct',50))
-scene.view_settings.view_transform='AgX';scene.view_settings.look=opt.get('look','AgX - Punchy');scene.view_settings.exposure=float(opt.get('ev',.58))
+scene.view_settings.view_transform='AgX';scene.view_settings.look=opt.get('look','AgX - Punchy');scene.view_settings.exposure=float(opt.get('ev',.85 if SUNSET else .58))
 if 'crop' in opt:
     rr_=scene.render;rr_.use_border=rr_.use_crop_to_border=True;rr_.border_min_x,rr_.border_min_y,rr_.border_max_x,rr_.border_max_y=eval(opt['crop'])
 out=opt.get('out',S+'r1.png');scene.render.filepath=out

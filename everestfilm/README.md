@@ -12,6 +12,7 @@ For the whole skyline, from Cho Oyu to Makalu with a horizon out to Kangchenjung
 
     python prep.py ring && python prep.py gokyo && python prep.py ama && python prep.py everest
     python skyline.py save=$PWD/everest-skyline.blend norender=1
+    python skyline.py sunset=1 save=$PWD/everest-skyline-sunset.blend norender=1
 
 The large shapes, peak positions and snow cover are measured. Detail finer than about 30 m
 (gullies, ledges, crags) is simulated, and so are the clouds and the wind plumes.
