@@ -29,6 +29,21 @@ def plume(n):
     return n.node('VolumePrincipled',Color=(.99,.99,1),Density=n.mul(d,.034),Anisotropy=.1,Emission_Color=(.93,.86,.84),Emission_Strength=n.mul(d,.034*.17))
 box('Summit plume',top_+WIND*1300+Vector((0,0,60)),(2700,1500,900),math.atan2(WIND.y,WIND.x),plume)
 small=bpy.data.objects.new('Lhotse plume',bpy.data.objects['Summit plume'].data);small.scale=(.5,.5,.42);small.rotation_euler=(0,0,math.atan2(WIND.y,WIND.x));small.location=Vector((740,-2900,8495))+WIND*650+Vector((0,0,28));scene.collection.objects.link(small)
+def cloud(name,centre,size,base,top,seed,thick,cover,scale):
+    """Patchy cloud between two heights, thinning toward the edge of its box."""
+    def f(n):
+        p=n.node('TexCoord','Object');q,t=moving(n,p,4.);x,y,z=n.split(p);q=n.node('Mapping',Vector=q,Location=(seed*5000.,seed*900.,0))
+        big=n.noise(n.node('Mapping',Vector=q,Scale=(1,1,.5)),1/(scale*4.2),3.,.5);puff=n.node('TexNoise',Vector=q,Scale=1/scale,Detail=8.,Roughness=.60,Distortion=.35)
+        h=n.math('DIVIDE',n.add(z,size[2]/2),size[2])                      # 0 at the floor of the box, 1 at its top
+        shape=n.sub(n.add(n.mul(big,1.25),n.mul(n.sub(puff,.5),1.0)),n.add(cover,n.mul(n.math('POWER',n.math('MAXIMUM',h,0.),1.5),.42)))
+        edge=n.mul(n.step(size[0]*.36,size[0]/2,n.math('ABSOLUTE',x),1.,0.),n.step(size[1]*.36,size[1]/2,n.math('ABSOLUTE',y),1.,0.),n.step(0.,.10,h),n.step(.86,1.,h,1.,0.))
+        d=n.mul(n.step(0.,.20,shape),edge,thick)
+        return n.node('VolumePrincipled',Color=(.985,.987,1),Density=d,Anisotropy=.15,Emission_Color=(.86,.84,.90),Emission_Strength=n.mul(d,.27))
+    box(name,(centre[0],centre[1],(base+top)/2),(size[0],size[1],top-base),0,f)
+if 'nocloud' not in opt:
+    cloud('Valley mist',(-8500,-13500),(17000,15000,1100),4000,5250,1,.0022,.64,640)
+    cloud('Cloud on the Nuptse wall',(-2500,-8200),(15000,5200,1300),5350,6750,2,.0070,.68,430)
+    cloud('Cloud sea to the south',(-6000,-31500),(62000,17000,1500),3000,4500,3,.0060,.52,1500)
 scene.cycles.volume_bounces=3
 if hasattr(scene.cycles,'volume_step_rate'):scene.cycles.volume_step_rate=1.
 

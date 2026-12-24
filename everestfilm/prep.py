@@ -5,7 +5,7 @@ from scipy.ndimage import map_coordinates,gaussian_filter as G,zoom
 from common import *
 T0=time.time();log=lambda *a:print(f'{time.time()-T0:5.0f}s',*a,flush=True)
 NAME=sys.argv[1]
-RES,X0,X1,Y0,Y1,SRC,HALF,SR={'hero':(5,-7600,4400,-6200,4000,'hero',10000,10),'everest':(9,-7600,4400,-6200,4000,'hero',10000,10),'ama':(10,-13400,-1000,-21000,-9000,'ring',34000,20),'ring':(30,-33000,26000,-32000,26000,'ring',34000,20),'mid':(15,4000,21400,-17000,5000,'mid',22000,20)}[NAME]
+RES,X0,X1,Y0,Y1,SRC,HALF,SR={'hero':(5,-7600,4400,-6200,4000,'hero',10000,10),'everest':(9,-7600,4400,-6200,4000,'hero',10000,10),'ama':(10,-17400,-1000,-21300,-7400,'khumbu',21500,10),'gokyo':(18,-29000,-12400,-3500,15000,'ring',34000,20),'ring':(30,-33000,26000,-32000,26000,'ring',34000,20),'mid':(15,4000,21400,-17000,5000,'mid',22000,20)}[NAME]
 q=lambda metres:metres/RES
 W,H=int((X1-X0)/RES)+1,int((Y1-Y0)/RES)+1
 x=X0+np.arange(W)*RES;y=Y1-np.arange(H)*RES
@@ -81,10 +81,10 @@ def erode(h,K,m,dx,steps,maxs,U):
         h=f.reshape(R,C).copy()
         h+=U
     return h,A.copy().reshape(R,C)
-gy,gx=np.gradient(h0,RES);slope=np.hypot(gx,gy);steep=np.clip((slope-.45)/.7,0,1)
+gy,gx=np.gradient(h0,RES);slope=np.hypot(gx,gy);steep=np.clip((slope-.45)/.7,0,1);hill=np.clip((slope-.12)/.35,0,1)
 # Broken rock at 20-300 m scale, only where the real mountain is steep.
 n1=fbm(XX,YY,1/260,6,3,False,.58);n2=fbm(XX,YY,1/90,5,11,False,.55);log('noise')
-h=h0+steep*(15*n1+9*n2)+(1-steep)*1.5*n2
+h=h0+steep*(15*n1+9*n2)+(1-steep)*(1.5*n2+hill*7*n1)
 # Beds of the Everest series dip about 12 degrees to the north-north-east.
 dip=np.tan(np.radians(12));bed=lambda z:z+dip*(YY*np.cos(np.radians(20))+XX*np.sin(np.radians(20)))
 rng=np.random.default_rng(4);tab=np.arange(3000,12000,2.);hard=np.zeros_like(tab)
@@ -96,7 +96,7 @@ fine/=fine.std()
 B=bed(h)+14*n2;ledge=np.interp(B,tab,hard).astype('f4');h=h+steep*5*ledge
 h,A=erode(h.astype('f4'),.020,.45,RES,18,3.4,0.);log('eroded',float(np.abs(h-h0).max()))
 # Keep the surveyed mountain at large scale and only the new detail below it.
-h=G(h,.85);lo=G(h-h0,q(130));d=h-h0-lo;d=np.clip(d,-60,70);rock=h0+d*(.25+.75*steep)
+h=G(h,.85);lo=G(h-h0,q(130));d=h-h0-lo;d=np.clip(d,-60,70);rock=h0+d*np.maximum(.25+.75*steep,.95*hill)
 rock+=steep*(1.4*fbm(XX,YY,1/60,4,33,False,.55)+1.6*fbm(XX,YY,1/34,4,21,True,.6)+3.2*np.interp(bed(rock)+5*n2,tab,fine))
 log('detail rms on faces',float(d[steep>.6].std()))
 # ---- satellite ----
@@ -126,6 +126,7 @@ rockrgb=np.stack([b4,b3,b2],-1);w=(1-snow)**3+1e-4;rc=np.stack([G(rockrgb[...,k]
 wx=XX+22*n1+9*n2;wy=YY+22*n2-9*n1
 crag=13*facet(wx,wy*.8,1/85,1)+8*facet(wx+31,wy,1/38,2)+4.5*facet(wx,wy+17,1/18,3)
 rock+=steep*crag*(1.7 if NAME=='ama' else 1.)*np.clip(1.25-snow*.85,.3,1)
+rough=hill*(1-steep)*(1-np.clip(snow*1.5,0,1));rock+=rough*(2.6*facet(wx,wy,1/70,8)+1.5*facet(wx,wy+9,1/28,9)+2.2*fbm(XX,YY,1/110,5,61,False,.6))
 # ---- lay the snow ----
 # It fills hollows and buries gentle ground; ribs and ledges stand out of it.
 gy,gx=np.gradient(G(rock,q(6)),RES);sl=np.hypot(gx,gy)
@@ -141,7 +142,7 @@ gsy,gsx=np.gradient(G(h0,q(60)),RES);an=np.arctan2(-gsy,gsx);across=np.zeros_lik
 for t in range(12):
     a=t*np.pi/12;u=XX*-np.sin(a)+YY*np.cos(a);v=XX*np.cos(a)+YY*np.sin(a);d_=np.abs((an-a+np.pi/2)%np.pi-np.pi/2);w_=np.clip(1-d_/(np.pi/12),0,1)
     if w_.any():across+=w_*fbm((u/24).astype('f4'),(v/210).astype('f4'),1.,3,71+0,True,.5)
-top+=hard_m*steep*1.5*across;m=m+.10*steep*np.clip(1-abs(m-.5)*2,0,1)*across
+top+=hard_m*steep*2.6*across;m=m+.10*steep*np.clip(1-abs(m-.5)*2,0,1)*across
 log('covered',float(m.mean()),'faces',float(m[steep>.6].mean()))
 top-=(XX**2+YY**2)/(2*R)
 lit3=np.stack([b4,b3,b2],-1)/(.20+1.0*(cosi*sun))[...,None];w=np.clip(1-5*snow,0,1)*np.clip(cosi*sun*3,.05,1)*np.clip((.28-lit3.mean(-1))/.08,0,1)+1e-5

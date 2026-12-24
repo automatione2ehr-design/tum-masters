@@ -41,6 +41,6 @@ if __name__=='__main__':
     with ThreadPoolExecutor(8) as p:
         list(p.map(tile,('N27_00_E086','N27_00_E087','N28_00_E086','N28_00_E087','N27_00_E085','N28_00_E085','N27_00_E088','N28_00_E088')))
         horizon()
-        sizes=(('hero',10000,10),('mid',22000,20),('ring',34000,20),('far',44000,40))
+        sizes=(('hero',10000,10),('mid',22000,20),('ring',34000,20),('khumbu',21500,10),('far',44000,40))
         for s in sizes:dem(*s)
         list(p.map(band,[(n,b,h,r) for n,h,r in sizes for b in('B02','B03','B04','B11')]))
